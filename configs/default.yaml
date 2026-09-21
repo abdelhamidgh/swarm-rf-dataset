@@ -1,0 +1,34 @@
+# Default pipeline configuration. Override any subset with --config myconfig.yaml
+# (keys match swarmrf.config.Config).
+
+# radio / capture
+fs_hz: 60000000
+fc_hz: 2437500000.0
+
+# conditioning (Stage 1)
+activity_win_ms: 0.2
+activity_k: 5.0
+
+# TDMA overlay (Stage 2)
+slot_ms: 2.0
+min_gap_ms: 0.5
+
+# synthesis + injection (Stage 4)
+insert_prob: 0.4
+snr_min_db: -3.0
+snr_max_db: 15.0
+sps: 20
+rrc_beta: 0.35
+use_real_messages: true
+variant: easy          # easy | hard
+noise_frac: 0.05
+
+# assembly + labeling (Stage 5)
+example_ms: 5.0
+split_fracs: [0.6, 0.2, 0.2]
+
+# validation (Stage 6)
+val_trials: 10
+
+# reproducibility
+seed: 7

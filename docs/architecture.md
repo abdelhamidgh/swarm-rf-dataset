@@ -1,0 +1,56 @@
+# Architecture
+
+The pipeline is a linear chain of stages. Each stage is one module in
+`src/swarmrf/` and consumes a fixed, documented artifact from the previous one.
+Timing is in **samples** inside the code, **seconds** in metadata.
+
+```
+ raw .dat
+    │  Stage 1  conditioning.py        (was Member A / task-1)
+    ▼
+ (iq, mask, meta)  ── conditioned .npz
+    │  Stage 2  overlay.py             (was Member B / task-2)
+    ▼
+ (combined_iq, slot_map, gap_list, meta)  ── combined .npz
+    │  Stage 4  synthesis.py           (was Member 2 / task-2-phase-2)
+    ▼            uses Stage 3 protocol/  (message types + on-air bits)
+ (injected_iq, insertion_log)
+    │  Stage 5  assembly.py            (Member 3)
+    ▼
+ labeled examples (.npy) + labels.csv  (merged across all pairs, split by pair)
+    │  Stage 6  validation.py          (Member 3)
+    ▼
+ validation_report.md + DATA_CARD.md + metadata.json
+```
+
+## Data contracts
+
+| Between | Artifact | Contents |
+|---|---|---|
+| 1 → 2 | conditioned stream | `iq` (complex64), `mask` (bool), `meta {fs_hz, fc_hz, drone, condition, source_file}` |
+| 2 → 4 | overlay stream | `combined_iq`, `slot_map [{start_sample, end_sample, owner∈{D1,D2}}]`, `gap_list [{start_sample, end_sample, duration_s}]`, `meta {fs_hz, fc_hz, tdma_slot_s, drones}` |
+| 3 → 4 | protocol | `build_on_air_bits()` → preamble + repeated message bits |
+| 4 → 5 | injected stream | `injected_iq`, `insertion_log [{gap_id, inserted, msg_type, pkt_start, pkt_end, snr_db}]` |
+| 5 → 6 | dataset | `iq/*.npy`, `labels.csv` (`id, source_pair, drones_active, interdrone_present, interdrone_snr_db, split`) |
+
+## Design rules
+
+- **One source of truth per concern.** The protocol lives only in
+  `protocol/messages.py`. All parameters live only in `config.py` /
+  `configs/default.yaml`.
+- **Split by source pair, never randomly.** Whole pairs go to one of
+  train/val/test, so validation measures generalization, not memorization.
+- **SNR is referenced to the actual added noise floor**, so `snr_db` labels are real.
+- **Everything is seeded** for byte-reproducible output.
+
+## Old → new map
+
+| Old location | New home |
+|---|---|
+| task-1 / Task1_Real.ipynb | `conditioning.py`, `notebooks/` |
+| task-2 / task2.md (overlay in markdown) | `overlay.py` |
+| task-1-phase-2 / message_schema.py, PROTOCOL_SPEC.md | `protocol/` |
+| task-1-phase-2 / build_corpus.py | `swarmrf condition` + a catalog |
+| task-2-phase-2 / modulator_and_injector.py | `synthesis.py` |
+| task-3 / 01_member_C_pipeline.py, 02_member_C_batch.py | `assembly.py`, `validation.py` |
+| task-3 / 03_make_demo_corpus.py | `scripts/make_demo_corpus.py` |
