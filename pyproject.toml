@@ -17,6 +17,9 @@ dependencies = [
     "pyyaml",
 ]
 
+[project.optional-dependencies]
+dev = ["pytest"]
+
 [project.scripts]
 swarmrf = "swarmrf.cli:main"
 
