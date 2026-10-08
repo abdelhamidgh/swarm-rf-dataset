@@ -1,0 +1,22 @@
+numpy
+scipy
+pandas
+scikit-learn
+pyyaml
+matplotlib
+
+
+
+
+-->pip install scikit-learn pandas pyyaml
+
+
+
+
+------------------------------------------------------------------------------------------
+
+
+
+
+download the dataset samples you want and put them in folder called "data-sample".
+or download the folder from here https://drive.google.com/drive/folders/13NiHfzwg64ev2NH91plwsvsKpimlIqsP?usp=sharing
