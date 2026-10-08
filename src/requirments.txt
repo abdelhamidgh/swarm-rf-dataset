@@ -44,7 +44,7 @@ your_project_folder/
 │   └── protocol/
 │       ├── __init__.py
 │       └── messages.py
-└── AH Sample/
+└── data-sample/
     ├── AIR_0001_00.dat
     ├── MA1_0001_00.dat
     └── (all your other .dat files)
