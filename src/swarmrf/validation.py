@@ -1,7 +1,12 @@
 """Stage 6 — Validation + documentation  (Member 3).
 
-Report label balance, run a source-pair-held-out baseline classifier with
-repeated trials + a confidence interval, and write the data card.
+Report label balance, then score a baseline classifier the honest way:
+  * trained on the dataset's own `train` split, scored on `val` / `test`
+  * judged by balanced accuracy (50% = guessing) and ROC AUC, not plain
+    accuracy, because most examples contain no message
+  * a cross-check that tests every pair exactly once with a model trained only
+    on pairs sharing NO recording with it, with a t-distribution interval
+Also writes the data card.
 """
 import os
 from datetime import datetime, timezone
@@ -19,72 +24,115 @@ def _features(arr, fs):
     return [10 * np.log10(p.mean() + 1e-15), p.std(), flat, occ, papr]
 
 
-def validate(labels_df, iq_dir, fs, outdir, cfg):
+def _verdict(bal_acc, auc):
+    if (auc is not None and auc >= 0.99) or bal_acc > 0.98:
+        return "⚠️ Too easy: the injected packets are trivially separable (a shortcut). Widen the SNR range / add realism."
+    if bal_acc < 0.55:
+        return "⚠️ Near chance: check for a labeling bug, or the signal is invisible."
+    return "Healthy: learnable but not trivial."
+
+
+def _make_clf():
     from sklearn.linear_model import LogisticRegression
     from sklearn.preprocessing import StandardScaler
     from sklearn.pipeline import make_pipeline
-    from sklearn.metrics import accuracy_score
+    return make_pipeline(StandardScaler(),
+                         LogisticRegression(max_iter=1000, class_weight="balanced"))
+
+
+def _scores(clf, X, y):
+    from sklearn.metrics import accuracy_score, balanced_accuracy_score, roc_auc_score
+    pred = clf.predict(X)
+    out = {"n": int(len(y)), "pos": int(y.sum()),
+           "accuracy": float(accuracy_score(y, pred)),
+           "always_no": float(1 - y.mean()),
+           "balanced_accuracy": float(balanced_accuracy_score(y, pred)),
+           "roc_auc": None}
+    if len(set(y)) == 2:
+        out["roc_auc"] = float(roc_auc_score(y, clf.predict_proba(X)[:, 1]))
+    return out
+
+
+def validate(labels_df, iq_dir, fs, outdir, cfg):
+    from scipy import stats
 
     L = ["# Validation Report", "", f"Generated: {datetime.now(timezone.utc).isoformat()}", ""]
-    n = len(labels_df)
-    n_pres = int(labels_df["interdrone_present"].sum())
-    pairs = sorted(labels_df["source_pair"].unique())
+    df = labels_df.reset_index(drop=True)
+    n = len(df)
+    n_pres = int(df["interdrone_present"].sum())
+    n_part = int(df["interdrone_partial"].sum()) if "interdrone_partial" in df else 0
+    recs = sorted(set(df["rec_a"]) | set(df["rec_b"]))
     L += ["## Composition", "",
-          f"- Examples: **{n}** across **{len(pairs)}** source pair(s)",
+          f"- Examples: **{n}** from **{df['source_pair'].nunique()}** pair(s) "
+          f"built from **{len(recs)}** recording(s)",
           f"- interdrone_present=True: **{n_pres}** ({100*n_pres/max(n,1):.1f}%)",
-          f"- interdrone_present=False: **{n-n_pres}**", "",
-          "Per-pair counts:"]
-    for p, c in labels_df["source_pair"].value_counts().sort_index().items():
-        L.append(f"- `{p}`: {c}")
-    L += ["", "## Baseline classifier (source-pair-held-out, repeated trials)", ""]
+          f"- interdrone_partial (excluded from scoring): **{n_part}**", "",
+          "Per split (recordings / pairs / examples):"]
+    for sp in ("train", "val", "test"):
+        d = df[df["split"] == sp]
+        if len(d):
+            r = sorted(set(d["rec_a"]) | set(d["rec_b"]))
+            L.append(f"- `{sp}`: {len(r)} / {d['source_pair'].nunique()} / {len(d)}")
+    L.append("")
 
-    X, y, grp = [], [], []
-    for _, r in labels_df.iterrows():
-        X.append(_features(np.load(os.path.join(iq_dir, r["id"] + ".npy")), fs))
-        y.append(int(r["interdrone_present"]))
-        grp.append(r["source_pair"])
-    X, y, grp = np.array(X), np.array(y), np.array(grp)
-    uniq = sorted(set(grp))
+    keep = ~df["interdrone_partial"] if "interdrone_partial" in df else np.ones(n, bool)
+    d = df[keep].reset_index(drop=True)
+    X = np.array([_features(np.load(os.path.join(iq_dir, r + ".npy")), fs) for r in d["id"]])
+    y = d["interdrone_present"].astype(int).to_numpy()
 
-    accs = []
-    if len(uniq) >= 2 and len(set(y)) >= 2:
-        rs = np.random.default_rng(0)
-        for t in range(cfg.val_trials):
-            test_pair = uniq[t % len(uniq)]
-            te = grp == test_pair
-            tr = ~te
-            if len(set(y[tr])) < 2 or te.sum() == 0:
-                continue
-            clf = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
-            clf.fit(X[tr] + rs.normal(0, 1e-6, X[tr].shape), y[tr])
-            accs.append(accuracy_score(y[te], clf.predict(X[te])))
-
-    if accs:
-        a = np.array(accs)
-        ci = 1.96 * a.std(ddof=1) / np.sqrt(len(a)) if len(a) > 1 else 0.0
-        L += [f"- Trials: **{len(a)}**",
-              f"- Mean held-out accuracy: **{a.mean()*100:.1f}%** (95% CI ±{ci*100:.1f}%)",
-              f"- Range: {a.min()*100:.1f}%-{a.max()*100:.1f}%", ""]
-        if a.mean() > 0.98:
-            L.append("⚠️ Near-100%: likely a label leak (packets too easy).")
-        elif a.mean() < 0.55:
-            L.append("⚠️ Near chance: check for a labeling bug.")
-        else:
-            L.append("Healthy: learnable, not trivial, generalizes to an unseen pair.")
+    # --- 1) the dataset's own split -------------------------------------------
+    L += ["## Baseline classifier on the dataset split", ""]
+    tr = (d["split"] == "train").to_numpy()
+    headline = None
+    held = [sp for sp in ("val", "test") if (d["split"] == sp).any()]
+    if not held or len(set(y[tr])) < 2:
+        L += [f"_No held-out split yet ({len(recs)} recording(s)). Need >= 4 recordings "
+              f"for train/test, >= 6 for train/val/test._", ""]
     else:
-        L.append("_Need >= 2 source pairs and both classes to run a held-out test. "
-                 "Add more recordings to the catalog and re-run._")
+        clf = _make_clf().fit(X[tr], y[tr])
+        L += ["| split | n | positives | balanced acc | ROC AUC | accuracy | always-\"no\" |",
+              "|---|---|---|---|---|---|---|"]
+        for sp in held:
+            m = (d["split"] == sp).to_numpy()
+            sc = _scores(clf, X[m], y[m])
+            auc = f"{sc['roc_auc']:.3f}" if sc["roc_auc"] is not None else "n/a"
+            L.append(f"| {sp} | {sc['n']} | {sc['pos']} | {sc['balanced_accuracy']*100:.1f}% "
+                     f"| {auc} | {sc['accuracy']*100:.1f}% | {sc['always_no']*100:.1f}% |")
+            headline = sc
+        L += ["", f"Verdict (on `{held[-1]}`): {_verdict(headline['balanced_accuracy'], headline['roc_auc'])}", ""]
+
+    # --- 2) recording-disjoint cross-check ------------------------------------
+    L += ["## Cross-check: each pair tested once, trained on pairs sharing no recording", ""]
+    per_pair = []
+    for pair, g in d.groupby("source_pair"):
+        ra, rb = g["rec_a"].iloc[0], g["rec_b"].iloc[0]
+        trm = ~(d["rec_a"].isin([ra, rb]) | d["rec_b"].isin([ra, rb])).to_numpy()
+        tem = (d["source_pair"] == pair).to_numpy()
+        if len(set(y[trm])) < 2 or len(set(y[tem])) < 2:
+            continue
+        sc = _scores(_make_clf().fit(X[trm], y[trm]), X[tem], y[tem])
+        per_pair.append(sc["balanced_accuracy"])
+    if len(per_pair) >= 2:
+        a = np.array(per_pair)
+        half = stats.t.ppf(0.975, len(a) - 1) * a.std(ddof=1) / np.sqrt(len(a))
+        L += [f"- Pairs evaluated: **{len(a)}**",
+              f"- Mean balanced accuracy: **{a.mean()*100:.1f}%** (95% t-interval ±{half*100:.1f}%)",
+              f"- Range: {a.min()*100:.1f}%-{a.max()*100:.1f}%", ""]
+    else:
+        L += [f"_Needs >= 4 recordings (and both classes) so some pairs share no "
+              f"recording. Currently {len(recs)}._", ""]
 
     path = os.path.join(outdir, "validation_report.md")
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(L))
-    return path, (float(np.mean(accs)) if accs else None)
+    return path, (headline["balanced_accuracy"] if headline else None)
 
 
 def write_data_card(outdir, labels_df, insertions_df, fs, cfg):
     n = len(labels_df)
     n_pres = int(labels_df["interdrone_present"].sum())
     pairs = sorted(labels_df["source_pair"].unique())
+    recs = sorted(set(labels_df["rec_a"]) | set(labels_df["rec_b"]))
     card = f"""# DATA CARD - Synthetic Drone-Swarm RF Dataset
 
 ## This is a SIMULATED swarm, not a real capture.
@@ -93,7 +141,7 @@ turn-taking, with synthetic inter-drone messages inserted into silent gaps. No
 real multi-drone capture and no real inter-drone protocol were used.
 
 ## Scale
-- Source pairs: {len(pairs)} ({", ".join(pairs)})
+- Recordings: {len(recs)}; pairs: {len(pairs)}
 - Examples: {n}  (interdrone_present: {n_pres} = {100*n_pres/max(n,1):.1f}%)
 - Sample rate: {fs:,} Hz
 
@@ -101,11 +149,21 @@ real multi-drone capture and no real inter-drone protocol were used.
 - TDMA slot: {cfg.slot_ms} ms; example length: {cfg.example_ms} ms
 - Insert probability: {cfg.insert_prob}; SNR: [{cfg.snr_min_db}, {cfg.snr_max_db}] dB
 - Messages: {"real protocol" if cfg.use_real_messages else "random QPSK"}; variant: {cfg.variant}
-- Seed: {cfg.seed} (all parameters saved in metadata.json)
+- A packet counts as present if >= {cfg.min_packet_overlap:.0%} of it is inside the
+  example; smaller pieces are flagged `interdrone_partial`.
+- A drone counts as active if it transmits >= {cfg.min_active_frac:.0%} of the example.
+- Seed: {cfg.seed} (all parameters saved in metadata.json; output is reproducible)
+
+## SNR definition
+`interdrone_snr_db` = packet power / background power measured in the same gap,
+over the full recorded bandwidth. Inside the packet's own narrower band the SNR
+is higher (about 12 dB at the default settings). For examples with several
+packets, it is the highest SNR among the counted packets.
 
 ## Split
-`split` column assigns WHOLE source pairs to train/val/test, so evaluation
-measures generalization to unseen pairs, not memorization.
+RECORDINGS are assigned to train/val/test first, and pairs are only built from
+two recordings in the same split, so no recording's signal appears in more than
+one split.
 
 ## Known limitations
 - Strict TDMA (no overlap/collisions) simplifies real channel access.

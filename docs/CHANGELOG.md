@@ -1,3 +1,20 @@
+# 2026-10-09 — Pipeline bug fixes (found by M. Ghabboun)
+
+Implements the 8 fixes from "Pipeline bug fixes" (Oct 9). Each has a regression test in `tests/test_pipeline.py`.
+
+1. **Reproducible output** — per-pair seed uses `zlib.crc32`, not `hash()` (which changed every Python run).
+2. **No train/test leakage** — recordings are split first; pairs only within a split. Repeated models get `#1`, `#2`. Needs >= 4 recordings for train/test, >= 6 for train/val/test.
+3. **Packet slivers** — a packet counts only if >= `min_packet_overlap` (50%) is inside the example; smaller pieces set `interdrone_partial`. New column `interdrone_overlap_frac`.
+4. **Max SNR** — `interdrone_snr_db` is the highest SNR among counted packets; new `num_packets`.
+5. **Real activity** — from each drone's Stage-1 mask inside its own slots; new `drone_a_active_frac` / `drone_b_active_frac`; active if >= `min_active_frac` (2%).
+6. **SNR label** — hard-mode noise is added before packets; each packet is scaled against the background measured in its gap (logged as `noise_power`). Old easy-mode labels were off by ~12 dB in our test.
+7. **No duplicate trials** — cross-check tests each pair once with a model trained on pairs sharing no recording; t-distribution interval. `val_trials` removed.
+8. **Honest scoring** — trains on `train`, scores `val`/`test`; verdict uses balanced accuracy and ROC AUC (too-easy if AUC >= 0.99); report shows plain accuracy next to always-"no"; class weighting; partial examples excluded.
+
+Also merged `src/run_all.py` + requirements (mo2325). Demo corpus now has 8 recordings so the split and cross-check run.
+
+---
+
 # Phase 2 — fixes and cleanups by Member 3
 
 Reviewed Member 1's and Member 2's Phase-2 code, fixed two real bugs, and tidied

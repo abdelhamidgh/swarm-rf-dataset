@@ -1,48 +1,123 @@
-"""End-to-end + SNR-reference tests (Stages 2, 4, 5)."""
+"""End-to-end + regression tests for the 8 pipeline bug fixes (Stages 4-6)."""
 import os
+import subprocess
+import sys
 import numpy as np
-import pandas as pd
 
 from swarmrf.config import Config
-from swarmrf.synthesis import synthesize_and_insert, noise_floor_power
+from swarmrf.synthesis import synthesize_and_insert
+from swarmrf.assembly import (pair_seed, recording_ids, assign_recording_splits,
+                              cut_and_label_pair)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def _combined_with_gap():
-    """A stream with two active regions and one big silent gap in the middle."""
-    iq = np.zeros(2_000_000, dtype=np.complex64)
+def _stream_with_gap(noise=0.05):
+    """Two active regions with a silent gap (holding only receiver noise) between."""
     rng = np.random.default_rng(0)
-    iq[:400_000] = (rng.standard_normal(400_000) + 1j * rng.standard_normal(400_000)).astype(np.complex64)
-    iq[1_600_000:] = (rng.standard_normal(400_000) + 1j * rng.standard_normal(400_000)).astype(np.complex64)
+    n = 2_000_000
+    iq = (noise * (rng.standard_normal(n) + 1j * rng.standard_normal(n)) / np.sqrt(2)).astype(np.complex64)
+    for a, b in ((0, 400_000), (1_600_000, n)):
+        iq[a:b] += (rng.standard_normal(b - a) + 1j * rng.standard_normal(b - a)).astype(np.complex64)
     gaps = [{"start_sample": 400_000, "end_sample": 1_600_000, "duration_s": 0.02}]
     return iq, gaps
 
 
-def test_snr_reference_is_the_added_noise_floor():
-    cfg = Config(insert_prob=1.0, snr_min_db=14.0, snr_max_db=14.0, fs_hz=60_000_000)
-    iq, gaps = _combined_with_gap()
-    floor = noise_floor_power(iq, cfg.noise_frac)
-    out, ins = synthesize_and_insert(iq, gaps, cfg, np.random.default_rng(1), cfg.fs_hz)
-    rec = [r for r in ins if r["inserted"]][0]
-    # implied packet power = floor * 10^(snr/10); logged snr must be the real one
-    assert abs(rec["snr_db"] - 14.0) < 1e-6
-    assert floor > 0
+# --- bug 1: reproducible across Python processes -----------------------------
+def test_pair_seed_is_stable_across_processes():
+    code = ("import sys; sys.path.insert(0, %r); "
+            "from swarmrf.assembly import pair_seed; print(pair_seed('A__B', 7))"
+            % os.path.join(ROOT, "src"))
+    outs = {subprocess.run([sys.executable, "-c", code], capture_output=True,
+                           text=True, env={**os.environ, "PYTHONHASHSEED": str(s)}).stdout
+            for s in (1, 2, 3)}
+    assert len(outs) == 1 and outs.pop().strip() == str(pair_seed("A__B", 7))
 
 
+# --- bug 2: no recording in two splits; same-model recordings get distinct ids
+def test_recording_split_has_no_overlap():
+    import pandas as pd
+    cat = pd.DataFrame({"drone_model": ["A", "B", "C", "D", "E", "Mavic", "Mavic"]})
+    ids = recording_ids(cat)
+    assert "Mavic#1" in ids and "Mavic#2" in ids and len(set(ids)) == 7
+    split, _ = assign_recording_splits(ids, np.random.default_rng(0))
+    for sp in set(split.values()):
+        assert sum(v == sp for v in split.values()) >= 2   # each split can form a pair
+
+
+def test_few_recordings_give_no_held_out_split():
+    split, note = assign_recording_splits(["A", "B", "C"], np.random.default_rng(0))
+    assert set(split.values()) == {"train"} and note
+
+
+# --- bugs 3, 4, 5: packet slivers, max SNR, real activity --------------------
+def _label(packets, mask1, mask2, cfg=Config(fs_hz=1000, example_ms=100.0)):
+    N = 400                                                # 4 examples of 100 samples
+    slot_map = [{"start_sample": s, "end_sample": s + 20, "owner": "D1" if (s // 20) % 2 == 0 else "D2"}
+                for s in range(0, N, 20)]
+    ins = [{"inserted": True, "pkt_start": a, "pkt_end": b, "snr_db": snr} for a, b, snr in packets]
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        return cut_and_label_pair(np.zeros(N, np.complex64), ins, slot_map, mask1, mask2,
+                                  1000, ["A", "B"], 0.1, d, "A__B", cfg)
+
+
+def test_packet_sliver_is_partial_not_present():
+    m = np.zeros(400, bool)
+    rows = _label([(90, 130, 5.0)], m, m)       # 25% in example 0, 75% in example 1
+    assert not rows[0]["interdrone_present"] and rows[0]["interdrone_partial"]
+    assert rows[1]["interdrone_present"] and not rows[1]["interdrone_partial"]
+    assert abs(rows[1]["interdrone_overlap_frac"] - 0.75) < 1e-9
+
+
+def test_snr_is_max_over_counted_packets():
+    m = np.zeros(400, bool)
+    rows = _label([(110, 120, -2.0), (150, 160, 12.0)], m, m)
+    assert rows[1]["num_packets"] == 2 and rows[1]["interdrone_snr_db"] == 12.0
+
+
+def test_activity_uses_real_mask_not_whole_slot():
+    m1 = np.zeros(400, bool); m1[0:2] = True    # D1 transmits 2 samples (2% of example 0)
+    m2 = np.zeros(400, bool)
+    rows = _label([], m1, m2)
+    assert abs(rows[0]["drone_a_active_frac"] - 0.02) < 1e-9
+    assert rows[0]["drones_active"] == "A"
+    assert rows[1]["drones_active"] == "none"   # old code called D1 active for its whole slot
+
+
+# --- bug 6: logged SNR matches the real signal -------------------------------
+def test_logged_snr_matches_measured_snr():
+    for variant in ("easy", "hard"):
+        cfg = Config(insert_prob=1.0, snr_min_db=6.0, snr_max_db=6.0,
+                     fs_hz=60_000_000, variant=variant)
+        iq, gaps = _stream_with_gap()
+        out, ins = synthesize_and_insert(iq, gaps, cfg, np.random.default_rng(1), cfg.fs_hz)
+        r = [x for x in ins if x["inserted"]][0]
+        bg = np.mean(np.abs(out[r["gap_start"]:r["pkt_start"]]) ** 2)
+        pkt = np.mean(np.abs(out[r["pkt_start"]:r["pkt_end"]]) ** 2) - bg
+        measured = 10 * np.log10(pkt / bg)
+        assert abs(measured - r["snr_db"]) < 0.5, (variant, measured, r["snr_db"])
+
+
+# --- end to end (+ bugs 7, 8 via the validation report) ----------------------
 def test_full_demo_build(tmp_path):
-    import sys
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    sys.path.insert(0, os.path.join(root, "scripts"))
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
     import make_demo_corpus
     catalog = make_demo_corpus.build(str(tmp_path / "corpus"))
 
     from swarmrf.assembly import run_batch
+    from swarmrf.validation import validate
     cfg = Config(fs_hz=2_000_000, example_ms=5.0)
     iq_dir = str(tmp_path / "iq")
     labels, insertions, fs = run_batch(catalog, cfg, iq_dir)
 
     assert labels is not None and len(labels) > 0
-    assert labels["source_pair"].nunique() == 3          # 3 recordings -> 3 pairs
-    assert set(labels["split"]) <= {"train", "val", "test"}
-    # no pair is split across train/val/test
-    for _, g in labels.groupby("source_pair"):
-        assert g["split"].nunique() == 1
+    assert set(labels["split"]) == {"train", "val", "test"}
+    for sp, g in labels.groupby("split"):            # no recording shared across splits
+        others = labels[labels["split"] != sp]
+        assert not (set(g["rec_a"]) | set(g["rec_b"])) & (set(others["rec_a"]) | set(others["rec_b"]))
+
+    report, bal = validate(labels, iq_dir, fs, str(tmp_path), cfg)
+    text = open(report).read()
+    assert "balanced acc" in text and "always-" in text and "t-interval" in text
+    assert bal is not None

@@ -1,11 +1,12 @@
 """Stage 5 — Batch assembly  (Member 3).
 
-Loop over every drone pair in the catalog, run overlay + synthesis on each,
-cut into fixed-length labeled examples, merge into one dataset with source
-tracking, and split WHOLE pairs into train/val/test (never randomly).
+Assign RECORDINGS to train/val/test, build pairs only from two recordings in
+the same split, run overlay + synthesis on each pair, cut into fixed-length
+labeled examples, and merge into one dataset with source tracking.
 """
 import itertools
 import os
+import zlib
 import numpy as np
 import pandas as pd
 
@@ -14,23 +15,75 @@ from .overlay import tdma_overlay
 from .synthesis import synthesize_and_insert
 
 
-def build_activity_tracks(N, slot_map, gap_list):
-    """Per-drone active mask rebuilt from slot_map + gap_list (the contract data)."""
-    owner = np.full(N, "", dtype=object)
+def pair_seed(pair_id, seed):
+    """Per-pair RNG seed that is identical across Python runs (unlike hash())."""
+    return zlib.crc32(pair_id.encode("utf-8")) ^ seed
+
+
+def recording_ids(catalog):
+    """Unique id per recording. Repeated drone models get #1, #2, ..."""
+    names = list(catalog["drone_model"])
+    counts = pd.Series(names).value_counts()
+    seen, ids = {}, []
+    for n in names:
+        if counts[n] > 1:
+            seen[n] = seen.get(n, 0) + 1
+            ids.append(f"{n}#{seen[n]}")
+        else:
+            ids.append(n)
+    return ids
+
+
+def assign_recording_splits(rec_ids, rng, fracs=(0.6, 0.2, 0.2)):
+    """Assign whole RECORDINGS to splits so no signal appears in two splits.
+
+    Every non-empty split needs >= 2 recordings (a pair needs two):
+      < 4 recordings -> all train (no held-out test possible)
+      4-5            -> train / test
+      >= 6           -> train / val / test
+    Returns (split_by_recording, note_or_None).
+    """
+    recs = sorted(rec_ids)
+    rng.shuffle(recs)
+    n = len(recs)
+    if n < 4:
+        return {r: "train" for r in recs}, (
+            f"only {n} recording(s): need >= 4 for a train/test split, "
+            f">= 6 for train/val/test")
+    if n < 6:
+        n_te = max(2, round(fracs[2] / (fracs[0] + fracs[2]) * n))
+        n_tr = n - n_te
+        out = {r: ("train" if i < n_tr else "test") for i, r in enumerate(recs)}
+        return out, f"{n} recordings: train/test only (need >= 6 for a val split)"
+    n_va = max(2, round(fracs[1] * n))
+    n_te = max(2, round(fracs[2] * n))
+    n_tr = n - n_va - n_te
+    out = {}
+    for i, r in enumerate(recs):
+        out[r] = "train" if i < n_tr else ("val" if i < n_tr + n_va else "test")
+    return out, None
+
+
+def _owner_tracks(N, slot_map):
+    owner = np.zeros(N, dtype=np.int8)          # 1 = D1, 2 = D2
     for s in slot_map:
-        owner[int(s["start_sample"]):int(s["end_sample"])] = s["owner"]
-    silent = np.zeros(N, dtype=bool)
-    for g in gap_list:
-        silent[int(g["start_sample"]):int(g["end_sample"])] = True
-    return {d: (owner == d) & (~silent) for d in ("D1", "D2")}
+        owner[int(s["start_sample"]):int(s["end_sample"])] = 1 if s["owner"] == "D1" else 2
+    return owner
 
 
-def cut_and_label_pair(iq, insertions, slot_map, gap_list, fs, drones,
-                       example_len_s, iq_dir, pair_id):
-    """Slice one pair's injected stream into labeled examples in the shared dir."""
+def cut_and_label_pair(iq, insertions, slot_map, mask1, mask2, fs, drones,
+                       example_len_s, iq_dir, pair_id, cfg):
+    """Slice one pair's injected stream into labeled examples in the shared dir.
+
+    Activity comes from each drone's real Stage-1 mask, kept only inside its own
+    slots. A packet counts as present only if >= cfg.min_packet_overlap of it is
+    inside the example; smaller pieces are flagged as interdrone_partial.
+    """
     N = len(iq)
     ex_len = int(example_len_s * fs)
-    active = build_activity_tracks(N, slot_map, gap_list)
+    owner = _owner_tracks(N, slot_map)
+    act1 = mask1[:N] & (owner == 1)
+    act2 = mask2[:N] & (owner == 2)
     packets = [r for r in insertions if r["inserted"]]
 
     rows, idx = [], 0
@@ -39,14 +92,21 @@ def cut_and_label_pair(iq, insertions, slot_map, gap_list, fs, drones,
         idx += 1
         ex_id = f"{pair_id}_ex{idx:05d}"
 
-        names = [drones[0] if d == "D1" else drones[1]
-                 for d in ("D1", "D2") if active[d][start:end].any()]
+        fa = float(act1[start:end].mean())
+        fb = float(act2[start:end].mean())
+        names = [d for d, f in ((drones[0], fa), (drones[1], fb)) if f >= cfg.min_active_frac]
 
-        present, snr = False, np.nan
+        counted_snrs, best_frac, partial = [], 0.0, False
         for p in packets:
-            if min(end, p["pkt_end"]) > max(start, p["pkt_start"]):
-                present, snr = True, p["snr_db"]
-                break
+            ov = min(end, p["pkt_end"]) - max(start, p["pkt_start"])
+            if ov <= 0:
+                continue
+            frac = ov / (p["pkt_end"] - p["pkt_start"])
+            best_frac = max(best_frac, frac)
+            if frac >= cfg.min_packet_overlap:
+                counted_snrs.append(p["snr_db"])
+            else:
+                partial = True
 
         np.save(os.path.join(iq_dir, ex_id + ".npy"), iq[start:end].astype(np.complex64))
         rows.append({"id": ex_id, "source_pair": pair_id,
@@ -55,61 +115,60 @@ def cut_and_label_pair(iq, insertions, slot_map, gap_list, fs, drones,
                      "duration_s": example_len_s,
                      "drones_active": ";".join(names) if names else "none",
                      "num_drones_active": len(names),
-                     "interdrone_present": present, "interdrone_snr_db": snr})
+                     "drone_a_active_frac": fa, "drone_b_active_frac": fb,
+                     "interdrone_present": bool(counted_snrs),
+                     "num_packets": len(counted_snrs),
+                     "interdrone_snr_db": max(counted_snrs) if counted_snrs else np.nan,
+                     "interdrone_overlap_frac": best_frac,
+                     "interdrone_partial": partial and not counted_snrs})
     return rows
-
-
-def assign_splits(pair_ids, rng, fracs=(0.6, 0.2, 0.2)):
-    """Assign WHOLE pairs to train/val/test so no pair is split across sets."""
-    pairs = sorted(pair_ids)
-    rng.shuffle(pairs)
-    n = len(pairs)
-    if n < 3:
-        return {p: "train" for p in pairs}
-    n_tr = min(max(1, round(fracs[0] * n)), n - 2)
-    n_va = max(1, round(fracs[1] * n))
-    out = {}
-    for i, p in enumerate(pairs):
-        out[p] = "train" if i < n_tr else ("val" if i < n_tr + n_va else "test")
-    return out
 
 
 def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
     """Full Stage 5. Writes example .npy files into iq_dir.
     Returns (labels_df, insertions_df, fs)."""
     os.makedirs(iq_dir, exist_ok=True)
-    catalog = read_catalog(catalog_path)
-    combos = list(itertools.combinations(range(len(catalog)), 2))
+    catalog = read_catalog(catalog_path).reset_index(drop=True)
+    catalog["recording_id"] = recording_ids(catalog)
+
+    split_of, note = assign_recording_splits(
+        catalog["recording_id"], np.random.default_rng(cfg.seed), cfg.split_fracs)
+    if note:
+        print(f"  [NOTE] {note}")
+    catalog["split"] = catalog["recording_id"].map(split_of)
+
+    combos = [(i, j) for i, j in itertools.combinations(range(len(catalog)), 2)
+              if catalog.at[i, "split"] == catalog.at[j, "split"]]
     if max_pairs > 0:
         combos = combos[:max_pairs]
+    print(f"  {len(catalog)} recordings -> {len(combos)} same-split pair(s)")
 
     all_rows, all_ins, fs = [], [], None
-
     for i, j in combos:
         ra, rb = catalog.iloc[i], catalog.iloc[j]
-        pair_id = f"{ra['drone_model']}__{rb['drone_model']}"
+        pair_id = f"{ra['recording_id']}__{rb['recording_id']}"
         iq1, m1, meta1 = load_conditioned(ra["conditioned_npz_path"])
         iq2, m2, meta2 = load_conditioned(rb["conditioned_npz_path"])
+        meta1["drone"], meta2["drone"] = ra["recording_id"], rb["recording_id"]
 
         combined, slot_map, gap_list, meta = tdma_overlay(iq1, m1, meta1, iq2, m2, meta2, cfg)
         fs = meta["fs_hz"]
-        rng = np.random.default_rng(abs(hash(pair_id)) % (2**32) ^ cfg.seed)
+        rng = np.random.default_rng(pair_seed(pair_id, cfg.seed))
         injected, insertions = synthesize_and_insert(combined, gap_list, cfg, rng, fs)
 
-        rows = cut_and_label_pair(injected, insertions, slot_map, gap_list, fs,
-                                  meta["drones"], cfg.example_ms / 1000.0, iq_dir, pair_id)
+        rows = cut_and_label_pair(injected, insertions, slot_map, m1, m2, fs,
+                                  meta["drones"], cfg.example_ms / 1000.0,
+                                  iq_dir, pair_id, cfg)
+        for r in rows:
+            r["rec_a"], r["rec_b"], r["split"] = ra["recording_id"], rb["recording_id"], ra["split"]
         all_rows += rows
         for r in insertions:
             r["source_pair"] = pair_id
         all_ins += insertions
         n_ins = sum(1 for r in insertions if r["inserted"])
-        print(f"  [{pair_id}] {len(gap_list)} gaps, {n_ins} inserted, {len(rows)} examples")
+        print(f"  [{pair_id}] ({ra['split']}) {len(gap_list)} gaps, "
+              f"{n_ins} inserted, {len(rows)} examples")
 
     if not all_rows:
         return None, None, fs
-
-    labels = pd.DataFrame(all_rows)
-    split = assign_splits(labels["source_pair"].unique(), np.random.default_rng(cfg.seed),
-                          cfg.split_fracs)
-    labels["split"] = labels["source_pair"].map(split)
-    return labels, pd.DataFrame(all_ins), fs
+    return pd.DataFrame(all_rows), pd.DataFrame(all_ins), fs

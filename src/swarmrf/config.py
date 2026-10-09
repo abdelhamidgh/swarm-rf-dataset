@@ -32,10 +32,9 @@ class Config:
 
     # --- assembly + labeling (Stage 5) ---
     example_ms: float = 5.0          # length of each labeled example
-    split_fracs: tuple = (0.6, 0.2, 0.2)   # train / val / test, by source pair
-
-    # --- validation (Stage 6) ---
-    val_trials: int = 10             # leave-one-pair-out repeated trials
+    split_fracs: tuple = (0.6, 0.2, 0.2)   # train / val / test, by RECORDING
+    min_packet_overlap: float = 0.5  # packet counts only if >= this fraction is inside the example
+    min_active_frac: float = 0.02    # drone counts as active if it transmits >= this fraction of the example
 
     # --- reproducibility ---
     seed: int = 7

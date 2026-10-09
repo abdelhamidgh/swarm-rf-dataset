@@ -25,10 +25,9 @@ noise_frac: 0.05
 
 # assembly + labeling (Stage 5)
 example_ms: 5.0
-split_fracs: [0.6, 0.2, 0.2]
-
-# validation (Stage 6)
-val_trials: 10
+split_fracs: [0.6, 0.2, 0.2]   # assigned per recording, not per pair
+min_packet_overlap: 0.5
+min_active_frac: 0.02
 
 # reproducibility
 seed: 7

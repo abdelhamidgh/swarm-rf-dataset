@@ -12,7 +12,11 @@ from swarmrf.conditioning import normalize, activity_mask   # noqa: E402
 from swarmrf import io as sio                                # noqa: E402
 
 FS, FC, DUR_S = 2_000_000, 2.4375e9, 0.30
-DRONES = [("DEMO_Air", 55_000), ("DEMO_Mavic", 80_000), ("DEMO_Phantom", 30_000)]
+# 8 recordings (two of the same model) so the recording-level split can make
+# train/val/test and the cross-check has pairs that share no recording.
+DRONES = [("DEMO_Air", 55_000), ("DEMO_Mavic", 80_000), ("DEMO_Phantom", 30_000),
+          ("DEMO_Inspire", 120_000), ("DEMO_Mini", 95_000), ("DEMO_Mavic2", 65_000),
+          ("DEMO_Parrot", 140_000), ("DEMO_Mavic", 82_000)]
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "demo_corpus")
 
 
@@ -39,7 +43,7 @@ def build(out=OUT):
         mask = activity_mask(iq, FS)
         meta = {"fs_hz": FS, "fc_hz": FC, "drone": name,
                 "condition": "clean", "source_file": f"{name}.dat"}
-        npz = os.path.join(out, f"drone{name}_conditioned.npz")
+        npz = os.path.join(out, f"drone{name}_{len(rows)}_conditioned.npz")
         sio.save_conditioned(npz, iq, mask, meta)
         rows.append({"drone_model": name, "condition": "clean",
                      "source_file": f"{name}.dat", "conditioned_npz_path": npz,

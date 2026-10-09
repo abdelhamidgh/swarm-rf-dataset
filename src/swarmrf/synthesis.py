@@ -3,9 +3,9 @@
 Turn protocol messages into baseband IQ bursts and inject them into a subset of
 the silent gaps at controlled, correctly-referenced SNRs.
 
-SNR fix: every packet is scaled against ONE consistent noise-floor power (the
-same floor added to the stream), so the logged snr_db is the SNR the packet
-actually has -- not the power of whatever sat next to the gap.
+SNR: each packet is scaled against the background power measured in its own
+gap (after any "hard" noise floor is added), so the logged snr_db matches the
+signal a receiver actually sees.
 """
 import random
 import numpy as np
@@ -75,19 +75,35 @@ def generate_packet(cfg, rng, fs, max_cfo_hz=500.0):
 
 
 def noise_floor_power(combined_iq, noise_frac):
-    """One consistent noise-floor power = fraction of active signal power.
-    This is the reference every packet's SNR is measured against."""
+    """Power of the extra noise floor added in "hard" mode: a fraction of the
+    stream's average signal power."""
     return (float(np.mean(np.abs(combined_iq) ** 2)) + 1e-12) * noise_frac
+
+
+def gap_background_power(iq, s, e):
+    """Measured background power inside a silent gap. This is what the receiver
+    actually hears there, so it is the reference for the packet's SNR."""
+    return float(np.mean(np.abs(iq[s:e]) ** 2)) + 1e-12
 
 
 def synthesize_and_insert(combined_iq, gap_list, cfg, rng, fs):
     """Inject packets into a subset of gaps -> (injected_iq, insertion_log).
 
+    SNR definition: packet power / background power measured in the same gap,
+    over the full recorded bandwidth. In "hard" mode the extra noise floor is
+    added FIRST, so the measured background already includes it.
+
     insertion_log is the ground truth: one record per gap, marking whether a
-    packet went in and (if so) its type, location, and true SNR.
+    packet went in and (if so) its type, location, true SNR and the measured
+    background power (noise_power).
     """
     iq = combined_iq.copy()
-    floor_p = noise_floor_power(combined_iq, cfg.noise_frac)
+
+    if cfg.variant == "hard":
+        floor_p = noise_floor_power(combined_iq, cfg.noise_frac)
+        noise = (rng.standard_normal(len(iq)) + 1j * rng.standard_normal(len(iq))).astype(np.complex64)
+        iq = iq + noise * np.sqrt(floor_p / 2)
+
     margin = int(0.1e-3 * fs)
     insertions = []
 
@@ -100,17 +116,14 @@ def synthesize_and_insert(combined_iq, gap_list, cfg, rng, fs):
             packet, name = generate_packet(cfg, rng, fs)
             plen = len(packet)
             if plen <= usable:
+                noise_p = gap_background_power(iq, s, e)   # measured before this packet goes in
                 offset = s + margin + int(rng.integers(0, usable - plen + 1))
                 snr_db = rng.uniform(cfg.snr_min_db, cfg.snr_max_db)
-                packet = packet * np.sqrt(floor_p * (10 ** (snr_db / 10)))
+                packet = packet * np.sqrt(noise_p * (10 ** (snr_db / 10)))
                 iq[offset:offset + plen] += packet.astype(np.complex64)
                 rec.update({"inserted": True, "msg_type": name,
                             "pkt_start": int(offset), "pkt_end": int(offset + plen),
-                            "snr_db": float(snr_db)})
+                            "snr_db": float(snr_db), "noise_power": noise_p})
         insertions.append(rec)
-
-    if cfg.variant == "hard":
-        noise = (rng.standard_normal(len(iq)) + 1j * rng.standard_normal(len(iq))).astype(np.complex64)
-        iq = iq + noise * np.sqrt(floor_p / 2)
 
     return iq, insertions

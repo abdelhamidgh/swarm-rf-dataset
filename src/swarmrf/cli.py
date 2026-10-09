@@ -56,15 +56,17 @@ def _run_build(cfg, catalog, outdir, max_pairs=0):
     with open(os.path.join(outdir, "metadata.json"), "w") as f:
         json.dump({"fs_hz": int(fs), "n_examples": int(len(labels)),
                    "n_source_pairs": int(labels["source_pair"].nunique()),
-                   "split_by": "source_pair", "config": cfg.to_dict()}, f, indent=2)
+                   "n_recordings": int(len(set(labels["rec_a"]) | set(labels["rec_b"]))),
+                   "split_by": "recording", "config": cfg.to_dict()}, f, indent=2)
     report, acc = validate(labels, iq_dir, fs, outdir, cfg)
     write_data_card(outdir, labels, insertions, fs, cfg)
     np_pairs = labels["source_pair"].nunique()
     print(f"\nDone: {len(labels)} examples from {np_pairs} pair(s) -> {outdir}")
     print("  labels.csv, insertion_log.csv, metadata.json, DATA_CARD.md, validation_report.md")
-    if np_pairs < 3:
-        print(f"  [NOTE] only {np_pairs} pair(s): add more recordings to the catalog "
-              f"for a source-held-out generalization test.")
+    n_recs = len(set(labels["rec_a"]) | set(labels["rec_b"]))
+    if n_recs < 4:
+        print(f"  [NOTE] only {n_recs} recording(s): need >= 4 for a held-out test "
+              f"(>= 6 for train/val/test). See validation_report.md.")
 
 
 def cmd_build(args):
