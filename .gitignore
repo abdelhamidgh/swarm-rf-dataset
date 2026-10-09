@@ -1,10 +1,12 @@
+# Large data - never commit
+*.dat
+*.npz
+*.npy
+data-sample/
+corpus/
+dataset_final/iq/
+
+# Python
 __pycache__/
 *.pyc
-*.egg-info/
-build/
-dist/
-demo_corpus/
-demo_out/
-dataset_*/
-*.npz
-.venv/
+.ipynb_checkpoints/
