@@ -1,3 +1,33 @@
+# 2026-10-30 — Clean message insertion (Member 3)
+
+Part of the one-week clean-pipeline plan (`docs/WEEK_PLAN.md`): the pipeline adds
+**no noise**; noise becomes a separate, later stage on top of the validated output.
+
+**Removed (all were noise or impairments):**
+- Added background noise (the old `variant: hard` mode).
+- Random message loudness (SNR from -3 to 15 dB per message).
+- Carrier frequency drift (up to ±500 Hz per message).
+
+**Changed:**
+- Every message is inserted at one fixed power, `msg_power` (default 1.0;
+  recordings are normalized to average power 1.0).
+- Settings: removed `snr_min_db`, `snr_max_db`, `variant`, `noise_frac`; added `msg_power`.
+- Labels: `interdrone_snr_db` replaced by `interdrone_msg_types` (which message types are inside).
+- Insertion log: stores `msg_power` and each gap's natural `gap_background_power`
+  (measured only, for the later noise stage).
+
+**Kept:** QPSK + RRC waveform, 40% of gaps get a message, 0.1 ms edge margin,
+random seeded position, 50% overlap rule for labels.
+
+**Tests:** new `test_clean_insertion_adds_nothing_but_messages` proves nothing changes
+outside the messages and every message has exactly the fixed power. 13/13 pass.
+On the real Mavic Air + Mavic Pro data: 94 messages inserted, all at power 1.0.
+
+**Open question for the team:** QPSK vs GFSK modulation (GFSK would change the
+protocol's message lengths; decide with Member 2 after this week).
+
+---
+
 # 2026-10-09 — Pipeline bug fixes (found by M. Ghabboun)
 
 Implements the 8 fixes from "Pipeline bug fixes" (Oct 9). Each has a regression test in `tests/test_pipeline.py`.
