@@ -17,7 +17,7 @@ from . import io as sio
 
 def _load_cfg(args):
     cfg = Config.from_yaml(args.config) if getattr(args, "config", None) else Config()
-    for k in ("seed", "variant", "insert_prob", "example_ms"):
+    for k in ("seed", "insert_prob", "example_ms"):
         v = getattr(args, k, None)
         if v is not None:
             setattr(cfg, k, v)
@@ -100,7 +100,6 @@ def main(argv=None):
 
     b = sub.add_parser("build", help="Stages 4-6: batch build + validate the dataset")
     b.add_argument("--catalog", required=True); b.add_argument("--outdir", required=True)
-    b.add_argument("--variant", choices=["easy", "hard"])
     b.add_argument("--insert-prob", type=float, dest="insert_prob")
     b.add_argument("--example-ms", type=float, dest="example_ms")
     b.add_argument("--max-pairs", type=int, default=0)
@@ -108,7 +107,6 @@ def main(argv=None):
 
     d = sub.add_parser("demo", help="build a tiny stand-in corpus and run the full build")
     d.add_argument("--outdir", required=True)
-    d.add_argument("--variant", choices=["easy", "hard"])
     d.set_defaults(func=cmd_demo)
 
     args = ap.parse_args(argv)

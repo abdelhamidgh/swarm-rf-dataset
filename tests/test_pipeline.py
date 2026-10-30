@@ -50,12 +50,12 @@ def test_few_recordings_give_no_held_out_split():
     assert set(split.values()) == {"train"} and note
 
 
-# --- bugs 3, 4, 5: packet slivers, max SNR, real activity --------------------
+# --- packet slivers, message-type labels, real activity ----------------------
 def _label(packets, mask1, mask2, cfg=Config(fs_hz=1000, example_ms=100.0)):
     N = 400                                                # 4 examples of 100 samples
     slot_map = [{"start_sample": s, "end_sample": s + 20, "owner": "D1" if (s // 20) % 2 == 0 else "D2"}
                 for s in range(0, N, 20)]
-    ins = [{"inserted": True, "pkt_start": a, "pkt_end": b, "snr_db": snr} for a, b, snr in packets]
+    ins = [{"inserted": True, "pkt_start": a, "pkt_end": b, "msg_type": t} for a, b, t in packets]
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         return cut_and_label_pair(np.zeros(N, np.complex64), ins, slot_map, mask1, mask2,
@@ -64,16 +64,17 @@ def _label(packets, mask1, mask2, cfg=Config(fs_hz=1000, example_ms=100.0)):
 
 def test_packet_sliver_is_partial_not_present():
     m = np.zeros(400, bool)
-    rows = _label([(90, 130, 5.0)], m, m)       # 25% in example 0, 75% in example 1
+    rows = _label([(90, 130, "BEACON")], m, m)  # 25% in example 0, 75% in example 1
     assert not rows[0]["interdrone_present"] and rows[0]["interdrone_partial"]
     assert rows[1]["interdrone_present"] and not rows[1]["interdrone_partial"]
     assert abs(rows[1]["interdrone_overlap_frac"] - 0.75) < 1e-9
 
 
-def test_snr_is_max_over_counted_packets():
+def test_message_types_are_labeled():
     m = np.zeros(400, bool)
-    rows = _label([(110, 120, -2.0), (150, 160, 12.0)], m, m)
-    assert rows[1]["num_packets"] == 2 and rows[1]["interdrone_snr_db"] == 12.0
+    rows = _label([(110, 120, "BEACON"), (150, 160, "ACK")], m, m)
+    assert rows[1]["num_packets"] == 2 and rows[1]["interdrone_msg_types"] == "BEACON;ACK"
+    assert rows[0]["interdrone_msg_types"] == "none"
 
 
 def test_activity_uses_real_mask_not_whole_slot():
@@ -85,18 +86,23 @@ def test_activity_uses_real_mask_not_whole_slot():
     assert rows[1]["drones_active"] == "none"   # old code called D1 active for its whole slot
 
 
-# --- bug 6: logged SNR matches the real signal -------------------------------
-def test_logged_snr_matches_measured_snr():
-    for variant in ("easy", "hard"):
-        cfg = Config(insert_prob=1.0, snr_min_db=6.0, snr_max_db=6.0,
-                     fs_hz=60_000_000, variant=variant)
-        iq, gaps = _stream_with_gap()
-        out, ins = synthesize_and_insert(iq, gaps, cfg, np.random.default_rng(1), cfg.fs_hz)
-        r = [x for x in ins if x["inserted"]][0]
-        bg = np.mean(np.abs(out[r["gap_start"]:r["pkt_start"]]) ** 2)
-        pkt = np.mean(np.abs(out[r["pkt_start"]:r["pkt_end"]]) ** 2) - bg
-        measured = 10 * np.log10(pkt / bg)
-        assert abs(measured - r["snr_db"]) < 0.5, (variant, measured, r["snr_db"])
+# --- clean insertion: no noise, one fixed message power -----------------------
+def test_clean_insertion_adds_nothing_but_messages():
+    cfg = Config(insert_prob=1.0, fs_hz=60_000_000, msg_power=2.0)
+    iq, gaps = _stream_with_gap()
+    gaps = [{"start_sample": a, "end_sample": a + 100_000, "duration_s": 0}
+            for a in range(400_000, 1_500_000, 150_000)]          # several gaps
+    out, ins = synthesize_and_insert(iq, gaps, cfg, np.random.default_rng(1), cfg.fs_hz)
+    placed = [r for r in ins if r["inserted"]]
+    assert len(placed) >= 2
+
+    outside = np.ones(len(iq), bool)
+    for r in placed:
+        outside[r["pkt_start"]:r["pkt_end"]] = False
+        added = out[r["pkt_start"]:r["pkt_end"]] - iq[r["pkt_start"]:r["pkt_end"]]
+        assert abs(np.mean(np.abs(added) ** 2) - 2.0) < 1e-3      # exactly the fixed power
+        assert r["msg_power"] == 2.0
+    assert np.array_equal(out[outside], iq[outside])               # no noise anywhere else
 
 
 # --- end to end (+ bugs 7, 8 via the validation report) ----------------------

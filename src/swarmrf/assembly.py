@@ -96,7 +96,7 @@ def cut_and_label_pair(iq, insertions, slot_map, mask1, mask2, fs, drones,
         fb = float(act2[start:end].mean())
         names = [d for d, f in ((drones[0], fa), (drones[1], fb)) if f >= cfg.min_active_frac]
 
-        counted_snrs, best_frac, partial = [], 0.0, False
+        counted, best_frac, partial = [], 0.0, False   # counted = message types inside
         for p in packets:
             ov = min(end, p["pkt_end"]) - max(start, p["pkt_start"])
             if ov <= 0:
@@ -104,7 +104,7 @@ def cut_and_label_pair(iq, insertions, slot_map, mask1, mask2, fs, drones,
             frac = ov / (p["pkt_end"] - p["pkt_start"])
             best_frac = max(best_frac, frac)
             if frac >= cfg.min_packet_overlap:
-                counted_snrs.append(p["snr_db"])
+                counted.append(p.get("msg_type", "UNKNOWN"))
             else:
                 partial = True
 
@@ -116,11 +116,11 @@ def cut_and_label_pair(iq, insertions, slot_map, mask1, mask2, fs, drones,
                      "drones_active": ";".join(names) if names else "none",
                      "num_drones_active": len(names),
                      "drone_a_active_frac": fa, "drone_b_active_frac": fb,
-                     "interdrone_present": bool(counted_snrs),
-                     "num_packets": len(counted_snrs),
-                     "interdrone_snr_db": max(counted_snrs) if counted_snrs else np.nan,
+                     "interdrone_present": bool(counted),
+                     "num_packets": len(counted),
+                     "interdrone_msg_types": ";".join(counted) if counted else "none",
                      "interdrone_overlap_frac": best_frac,
-                     "interdrone_partial": partial and not counted_snrs})
+                     "interdrone_partial": partial and not counted})
     return rows
 
 

@@ -22,13 +22,10 @@ class Config:
 
     # --- synthesis + injection (Stage 4) ---
     insert_prob: float = 0.4         # fraction of silent gaps that get a packet
-    snr_min_db: float = -3.0
-    snr_max_db: float = 15.0
     sps: int = 20                    # samples per QPSK symbol
     rrc_beta: float = 0.35           # root-raised-cosine roll-off
     use_real_messages: bool = True   # True: real protocol msgs; False: random bits
-    variant: str = "easy"            # "easy" | "hard" (hard adds a noise floor)
-    noise_frac: float = 0.05         # noise-floor power as a fraction of signal power
+    msg_power: float = 1.0           # fixed message power; recordings are normalized to average power 1.0
 
     # --- assembly + labeling (Stage 5) ---
     example_ms: float = 5.0          # length of each labeled example

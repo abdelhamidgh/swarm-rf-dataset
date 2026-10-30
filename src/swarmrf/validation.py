@@ -147,18 +147,19 @@ real multi-drone capture and no real inter-drone protocol were used.
 
 ## Build parameters
 - TDMA slot: {cfg.slot_ms} ms; example length: {cfg.example_ms} ms
-- Insert probability: {cfg.insert_prob}; SNR: [{cfg.snr_min_db}, {cfg.snr_max_db}] dB
-- Messages: {"real protocol" if cfg.use_real_messages else "random QPSK"}; variant: {cfg.variant}
+- Insert probability: {cfg.insert_prob}; message power: {cfg.msg_power} (fixed, same for all)
+- Messages: {"real protocol" if cfg.use_real_messages else "random QPSK"}
+- CLEAN stage: no noise, no SNR variation and no radio impairments were added
 - A packet counts as present if >= {cfg.min_packet_overlap:.0%} of it is inside the
   example; smaller pieces are flagged `interdrone_partial`.
 - A drone counts as active if it transmits >= {cfg.min_active_frac:.0%} of the example.
 - Seed: {cfg.seed} (all parameters saved in metadata.json; output is reproducible)
 
-## SNR definition
-`interdrone_snr_db` = packet power / background power measured in the same gap,
-over the full recorded bandwidth. Inside the packet's own narrower band the SNR
-is higher (about 12 dB at the default settings). For examples with several
-packets, it is the highest SNR among the counted packets.
+## Message power
+Every message is inserted with the same fixed power (`msg_power`). The
+recordings are normalized to average power 1.0, so 1.0 means "as loud as the
+recording on average". `insertion_log.csv` also stores each gap's natural
+background power (`gap_background_power`) for the later noise stage.
 
 ## Split
 RECORDINGS are assigned to train/val/test first, and pairs are only built from

@@ -1,11 +1,11 @@
 """Stage 4 — Message synthesis + injection  (Members 2 / C).
 
-Turn protocol messages into baseband IQ bursts and inject them into a subset of
-the silent gaps at controlled, correctly-referenced SNRs.
+Turn protocol messages into baseband IQ bursts and insert them into a subset of
+the silent gaps.
 
-SNR: each packet is scaled against the background power measured in its own
-gap (after any "hard" noise floor is added), so the logged snr_db matches the
-signal a receiver actually sees.
+Clean stage: messages are inserted with one fixed power and no added noise.
+Noise, SNR and radio impairments are applied later, in a separate stage, on
+top of this validated clean output.
 """
 import random
 import numpy as np
@@ -46,11 +46,12 @@ def _qpsk_shape(bits, sps, beta):
     return pulse / np.sqrt(p) if p > 0 else pulse
 
 
-def generate_packet(cfg, rng, fs, max_cfo_hz=500.0):
+def generate_packet(cfg, rng, fs):
     """Make one inter-drone packet -> (iq_burst, msg_type_name).
 
-    Real protocol message (default) or a random-bit QPSK burst. Adds a small
-    carrier-frequency offset for realism. Returns unit average power.
+    Real protocol message (default) or a random-bit QPSK burst. Clean: no
+    frequency drift or other impairments (those belong to the later noise
+    stage). Returns unit average power.
     """
     if cfg.use_real_messages:
         std_rng = random.Random(int(rng.integers(0, 1_000_000)))
@@ -65,46 +66,29 @@ def generate_packet(cfg, rng, fs, max_cfo_hz=500.0):
         bits = rng.integers(0, 2, size=nsym * 2)
         name = "RANDOM_QPSK"
 
-    pulse = _qpsk_shape(bits, cfg.sps, cfg.rrc_beta)
-    # carrier frequency offset (hardware drift)
-    cfo = rng.uniform(-max_cfo_hz, max_cfo_hz)
-    t = np.arange(len(pulse)) / fs
-    pulse = pulse * np.exp(1j * 2 * np.pi * cfo * t).astype(np.complex64)
-    p = np.mean(np.abs(pulse) ** 2)
-    return (pulse / np.sqrt(p) if p > 0 else pulse), name
-
-
-def noise_floor_power(combined_iq, noise_frac):
-    """Power of the extra noise floor added in "hard" mode: a fraction of the
-    stream's average signal power."""
-    return (float(np.mean(np.abs(combined_iq) ** 2)) + 1e-12) * noise_frac
+    return _qpsk_shape(bits, cfg.sps, cfg.rrc_beta), name
 
 
 def gap_background_power(iq, s, e):
-    """Measured background power inside a silent gap. This is what the receiver
-    actually hears there, so it is the reference for the packet's SNR."""
+    """Natural background power inside a silent gap (what the receiver hears
+    there). Logged for information only -- the later noise stage uses it."""
     return float(np.mean(np.abs(iq[s:e]) ** 2)) + 1e-12
 
 
 def synthesize_and_insert(combined_iq, gap_list, cfg, rng, fs):
-    """Inject packets into a subset of gaps -> (injected_iq, insertion_log).
+    """Insert protocol messages into a subset of the silent gaps (CLEAN).
 
-    SNR definition: packet power / background power measured in the same gap,
-    over the full recorded bandwidth. In "hard" mode the extra noise floor is
-    added FIRST, so the measured background already includes it.
+    Clean means: no noise is added and every message has the same, fixed
+    power (cfg.msg_power). Signals add up in the air, so inserting a message
+    is simply adding its samples onto the stream.
 
-    insertion_log is the ground truth: one record per gap, marking whether a
-    packet went in and (if so) its type, location, true SNR and the measured
-    background power (noise_power).
+    Returns (injected_iq, insertion_log). The insertion log is the ground
+    truth: one record per gap, saying whether a message went in and, if so,
+    its type, exact position, power, and the gap's natural background power.
     """
     iq = combined_iq.copy()
-
-    if cfg.variant == "hard":
-        floor_p = noise_floor_power(combined_iq, cfg.noise_frac)
-        noise = (rng.standard_normal(len(iq)) + 1j * rng.standard_normal(len(iq))).astype(np.complex64)
-        iq = iq + noise * np.sqrt(floor_p / 2)
-
-    margin = int(0.1e-3 * fs)
+    margin = int(0.1e-3 * fs)          # keep 0.1 ms away from the gap edges
+    amp = np.sqrt(cfg.msg_power)       # power = amplitude squared
     insertions = []
 
     for gi, gap in enumerate(gap_list):
@@ -116,14 +100,13 @@ def synthesize_and_insert(combined_iq, gap_list, cfg, rng, fs):
             packet, name = generate_packet(cfg, rng, fs)
             plen = len(packet)
             if plen <= usable:
-                noise_p = gap_background_power(iq, s, e)   # measured before this packet goes in
+                background = gap_background_power(iq, s, e)
                 offset = s + margin + int(rng.integers(0, usable - plen + 1))
-                snr_db = rng.uniform(cfg.snr_min_db, cfg.snr_max_db)
-                packet = packet * np.sqrt(noise_p * (10 ** (snr_db / 10)))
-                iq[offset:offset + plen] += packet.astype(np.complex64)
+                iq[offset:offset + plen] += (amp * packet).astype(np.complex64)
                 rec.update({"inserted": True, "msg_type": name,
                             "pkt_start": int(offset), "pkt_end": int(offset + plen),
-                            "snr_db": float(snr_db), "noise_power": noise_p})
+                            "msg_power": float(cfg.msg_power),
+                            "gap_background_power": background})
         insertions.append(rec)
 
     return iq, insertions
