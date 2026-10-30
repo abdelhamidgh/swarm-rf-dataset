@@ -155,6 +155,12 @@ real multi-drone capture and no real inter-drone protocol were used.
 - A drone counts as active if it transmits >= {cfg.min_active_frac:.0%} of the example.
 - Seed: {cfg.seed} (all parameters saved in metadata.json; output is reproducible)
 
+## Label meanings
+- `drones_active`, `drone_a_active_frac`, `drone_b_active_frac`: each drone's
+  link to its **controller** (from the real recordings).
+- `interdrone_present`, `num_packets`, `interdrone_msg_types`, `interdrone_links`:
+  the inserted **drone-to-drone** messages; `interdrone_links` shows sender->receiver.
+
 ## Message power
 Every message is inserted with the same fixed power (`msg_power`). The
 recordings are normalized to average power 1.0, so 1.0 means "as loud as the

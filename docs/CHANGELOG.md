@@ -16,12 +16,23 @@ Part of the one-week clean-pipeline plan (`docs/WEEK_PLAN.md`): the pipeline add
 - Insertion log: stores `msg_power` and each gap's natural `gap_background_power`
   (measured only, for the later noise stage).
 
+**Improvements (review):**
+- Both drones send: a random drone sends each message to the other one, with
+  its own sequence number. New labels: `interdrone_links` (e.g. `A->B`); new
+  log fields `src_id`, `dst_id`, `seq_no`. Before, every message went 1 -> 2.
+- Every gap without a message records why: `not_selected`, `gap_too_short`, `did_not_fit`.
+- `drones_active` is documented as the drone-to-CONTROLLER link (inter-drone
+  activity is in the `interdrone_*` labels). Name kept so validation code doesn't break.
+- Random-bit packets now have a fixed 0.2 ms length (removed code that read a
+  setting that did not exist).
+
 **Kept:** QPSK + RRC waveform, 40% of gaps get a message, 0.1 ms edge margin,
 random seeded position, 50% overlap rule for labels.
 
 **Tests:** new `test_clean_insertion_adds_nothing_but_messages` proves nothing changes
-outside the messages and every message has exactly the fixed power. 13/13 pass.
-On the real Mavic Air + Mavic Pro data: 94 messages inserted, all at power 1.0.
+outside the messages and every message has exactly the fixed power; new tests cover both directions, sequence numbers, skip reasons
+and the links label. 15/15 pass. Real Mavic Air + Mavic Pro data: 95 messages
+(48 from drone 1, 47 from drone 2), all at power 1.0.
 
 **Open question for the team:** QPSK vs GFSK modulation (GFSK would change the
 protocol's message lengths; decide with Member 2 after this week).

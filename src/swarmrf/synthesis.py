@@ -12,6 +12,8 @@ import numpy as np
 
 from .protocol.messages import MsgType, make_random_message
 
+RANDOM_PACKET_S = 0.2e-3   # random-bit packets last as long as a real protocol message
+
 
 def rrc_taps(beta, sps, span_symbols=8):
     """Root-raised-cosine filter taps (narrowband, distinguishable from bursts)."""
@@ -46,23 +48,22 @@ def _qpsk_shape(bits, sps, beta):
     return pulse / np.sqrt(p) if p > 0 else pulse
 
 
-def generate_packet(cfg, rng, fs):
+def generate_packet(cfg, rng, fs, src_id=1, dst_id=2, seq_no=0):
     """Make one inter-drone packet -> (iq_burst, msg_type_name).
 
-    Real protocol message (default) or a random-bit QPSK burst. Clean: no
-    frequency drift or other impairments (those belong to the later noise
-    stage). Returns unit average power.
+    Real protocol message (default) from drone `src_id` to drone `dst_id`, or a
+    random-bit QPSK burst of the same length (~0.2 ms). Clean: no frequency
+    drift or other impairments (those belong to the later noise stage).
+    Returns unit average power.
     """
     if cfg.use_real_messages:
         std_rng = random.Random(int(rng.integers(0, 1_000_000)))
         mt = std_rng.choice(list(MsgType))
-        msg = make_random_message(mt, std_rng, src_id=1, dst_id=2)
+        msg = make_random_message(mt, std_rng, src_id=src_id, dst_id=dst_id, seq_no=seq_no)
         bits = np.array([int(b) for b in msg.build_on_air_bits()])
         name = mt.value
     else:
-        dur = rng.uniform(cfg.packet_min_ms * 1e-3 if hasattr(cfg, "packet_min_ms") else 0.2e-3,
-                          0.5e-3)
-        nsym = max(4, int(dur * fs / cfg.sps))
+        nsym = int(RANDOM_PACKET_S * fs / cfg.sps)          # same length as a real message
         bits = rng.integers(0, 2, size=nsym * 2)
         name = "RANDOM_QPSK"
 
@@ -83,12 +84,14 @@ def synthesize_and_insert(combined_iq, gap_list, cfg, rng, fs):
     is simply adding its samples onto the stream.
 
     Returns (injected_iq, insertion_log). The insertion log is the ground
-    truth: one record per gap, saying whether a message went in and, if so,
-    its type, exact position, power, and the gap's natural background power.
+    truth: one record per gap, saying whether a message went in (and if not,
+    why), and if so: its type, sender and receiver drone, sequence number,
+    exact position, power, and the gap's natural background power.
     """
     iq = combined_iq.copy()
     margin = int(0.1e-3 * fs)          # keep 0.1 ms away from the gap edges
     amp = np.sqrt(cfg.msg_power)       # power = amplitude squared
+    seq = {1: 0, 2: 0}                 # each drone counts its own messages (like a real radio)
     insertions = []
 
     for gi, gap in enumerate(gap_list):
@@ -96,17 +99,28 @@ def synthesize_and_insert(combined_iq, gap_list, cfg, rng, fs):
         usable = (e - s) - 2 * margin
         rec = {"gap_id": gi, "gap_start": s, "gap_end": e, "inserted": False}
 
-        if rng.random() < cfg.insert_prob and usable > 0:
-            packet, name = generate_packet(cfg, rng, fs)
+        if rng.random() >= cfg.insert_prob:
+            rec["skip_reason"] = "not_selected"          # the coin said no
+        elif usable <= 0:
+            rec["skip_reason"] = "gap_too_short"         # no room after the margins
+        else:
+            src = int(rng.integers(1, 3))                # drone 1 or drone 2 sends ...
+            dst = 2 if src == 1 else 1                   # ... to the other drone
+            packet, name = generate_packet(cfg, rng, fs, src, dst, seq[src] % 256)
             plen = len(packet)
-            if plen <= usable:
+            if plen > usable:
+                rec["skip_reason"] = "did_not_fit"       # message longer than the gap
+            else:
                 background = gap_background_power(iq, s, e)
                 offset = s + margin + int(rng.integers(0, usable - plen + 1))
                 iq[offset:offset + plen] += (amp * packet).astype(np.complex64)
-                rec.update({"inserted": True, "msg_type": name,
+                rec.update({"inserted": True, "skip_reason": "",
+                            "msg_type": name, "src_id": src, "dst_id": dst,
+                            "seq_no": seq[src] % 256,
                             "pkt_start": int(offset), "pkt_end": int(offset + plen),
                             "msg_power": float(cfg.msg_power),
                             "gap_background_power": background})
+                seq[src] += 1
         insertions.append(rec)
 
     return iq, insertions

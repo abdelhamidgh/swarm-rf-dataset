@@ -76,7 +76,10 @@ def cut_and_label_pair(iq, insertions, slot_map, mask1, mask2, fs, drones,
     """Slice one pair's injected stream into labeled examples in the shared dir.
 
     Activity comes from each drone's real Stage-1 mask, kept only inside its own
-    slots. A packet counts as present only if >= cfg.min_packet_overlap of it is
+    slots. NOTE: `drones_active` / `drone_*_active_frac` describe each drone's
+    link to its CONTROLLER (the real recordings). Drone-to-drone messages are
+    described separately by the `interdrone_*` labels (`interdrone_links` says
+    which drone sent each one). A packet counts as present only if >= cfg.min_packet_overlap of it is
     inside the example; smaller pieces are flagged as interdrone_partial.
     """
     N = len(iq)
@@ -96,7 +99,7 @@ def cut_and_label_pair(iq, insertions, slot_map, mask1, mask2, fs, drones,
         fb = float(act2[start:end].mean())
         names = [d for d, f in ((drones[0], fa), (drones[1], fb)) if f >= cfg.min_active_frac]
 
-        counted, best_frac, partial = [], 0.0, False   # counted = message types inside
+        counted, links, best_frac, partial = [], [], 0.0, False   # message types / sender->receiver inside
         for p in packets:
             ov = min(end, p["pkt_end"]) - max(start, p["pkt_start"])
             if ov <= 0:
@@ -105,6 +108,8 @@ def cut_and_label_pair(iq, insertions, slot_map, mask1, mask2, fs, drones,
             best_frac = max(best_frac, frac)
             if frac >= cfg.min_packet_overlap:
                 counted.append(p.get("msg_type", "UNKNOWN"))
+                if "src_id" in p:                    # drone ids 1/2 -> drone names
+                    links.append(f"{drones[p['src_id'] - 1]}->{drones[p['dst_id'] - 1]}")
             else:
                 partial = True
 
@@ -119,6 +124,7 @@ def cut_and_label_pair(iq, insertions, slot_map, mask1, mask2, fs, drones,
                      "interdrone_present": bool(counted),
                      "num_packets": len(counted),
                      "interdrone_msg_types": ";".join(counted) if counted else "none",
+                     "interdrone_links": ";".join(links) if links else "none",
                      "interdrone_overlap_frac": best_frac,
                      "interdrone_partial": partial and not counted})
     return rows

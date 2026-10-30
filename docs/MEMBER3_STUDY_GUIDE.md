@@ -71,8 +71,9 @@ QPSK takes **2 bits at a time** and picks **1 of 4 positions** for the wave:
 So 1,250 bits → 625 symbols. The receiver reads the position back to get the bits.
 
 **Step 3 — Stretch it in time (upsampling).**
-Each symbol is held for **20 samples** (`sps = 20`). At 60 MS/s, that is
-3 million symbols per second.
+Each symbol gets **20 samples** of time (`sps = 20`): the code puts the symbol
+in every 20th slot, with zeros in between, and step 4 fills the zeros in
+smoothly. At 60 MS/s, that is 3 million symbols per second.
 
 **Step 4 — Smooth it (RRC filter).**
 Jumping between positions instantly would spread the signal over a huge range of
@@ -106,7 +107,11 @@ For **each silent gap**:
    *Why the square root?* Power = amplitude². To get power 1.0, multiply the
    wave's size by √1.0.
 6. **Add it** onto the stream at that spot.
-7. **Write it down** in the **insertion log**: gap, start, end, type, power.
+   *Who sends?* A random drone (1 or 2) sends to the other one, so both
+   directions exist. Each drone numbers its own messages (sequence number).
+7. **Write it down** in the **insertion log**: gap, start, end, type, sender,
+   receiver, power. If a gap gets no message, the log says why
+   (`not_selected`, `gap_too_short`, `did_not_fit`).
    This is the **answer key** (ground truth).
 
 **Clean version (this week):**
@@ -129,11 +134,12 @@ Code: `cut_and_label_pair` in `src/swarmrf/assembly.py`.
 
 | label | meaning |
 |---|---|
-| `drones_active` | which drones transmit in this piece (only if ≥ 2% of the time) |
+| `drones_active` | which drones talk to their **controller** in this piece (only if ≥ 2% of the time) |
 | `drone_a_active_frac` / `drone_b_active_frac` | how much of the piece each drone transmits |
 | `interdrone_present` | is a message inside? |
 | `num_packets` | how many messages |
 | `interdrone_msg_types` | which ones (e.g. `BEACON;ACK`) |
+| `interdrone_links` | who sent each message to whom (e.g. `Mavic_Air->Mavic_Pro`) |
 | `interdrone_overlap_frac` | how much of the message is inside this piece |
 | `interdrone_partial` | only a small sliver is inside (excluded from scoring) |
 
@@ -145,38 +151,41 @@ so calling it "present" would be a wrong label.
 
 ## 5. The code, line by line
 
-### `synthesize_and_insert` (synthesis.py, line 78)
+### `synthesize_and_insert` (synthesis.py, line 79)
 
 | line | code | what it does |
 |---|---|---|
-| 89 | `iq = combined_iq.copy()` | work on a copy, never change the input |
-| 90 | `margin = int(0.1e-3 * fs)` | 0.1 ms in samples = 6,000 samples |
-| 91 | `amp = np.sqrt(cfg.msg_power)` | loudness: amplitude = √power |
-| 94 | `for gi, gap in enumerate(gap_list):` | go through every silent gap |
-| 96 | `usable = (e - s) - 2 * margin` | room left after the two margins |
-| 97 | `rec = {..., "inserted": False}` | start a log entry: nothing inserted yet |
-| 99 | `if rng.random() < cfg.insert_prob` | the 40% coin flip |
-| 100 | `generate_packet(cfg, rng, fs)` | build the radio burst (section 2) |
-| 102 | `if plen <= usable:` | only insert if it fits |
-| 103 | `gap_background_power(...)` | measure the gap's natural background (saved for the later noise step) |
-| 104 | `offset = s + margin + random` | random start position inside the gap |
-| 105 | `iq[offset:...] += amp * packet` | **the insertion**: add the message onto the stream |
-| 106–109 | `rec.update({...})` | write the answer key entry |
-| 110 | `insertions.append(rec)` | keep the entry (even if nothing was inserted) |
+| 91 | `iq = combined_iq.copy()` | work on a copy, never change the input |
+| 92 | `margin = int(0.1e-3 * fs)` | 0.1 ms in samples = 6,000 samples |
+| 93 | `amp = np.sqrt(cfg.msg_power)` | loudness: amplitude = √power |
+| 94 | `seq = {1: 0, 2: 0}` | each drone counts its own messages |
+| 97 | `for gi, gap in enumerate(gap_list):` | go through every silent gap |
+| 99 | `usable = (e - s) - 2 * margin` | room left after the two margins |
+| 100 | `rec = {..., "inserted": False}` | start a log entry: nothing inserted yet |
+| 102 | `if rng.random() >= cfg.insert_prob` | the 40% coin flip (if "no", log `not_selected`) |
+| 107–108 | `src = ...`, `dst = ...` | pick a random sender drone; the other one receives |
+| 109 | `generate_packet(cfg, rng, fs, src, dst, ...)` | build the radio burst (section 2) |
+| 111 | `if plen > usable:` | too long for the gap? log `did_not_fit` |
+| 114 | `gap_background_power(...)` | measure the gap's natural background (for the later noise step) |
+| 115 | `offset = s + margin + random` | random start position inside the gap |
+| 116 | `iq[offset:...] += amp * packet` | **the insertion**: add the message onto the stream |
+| 117–122 | `rec.update({...})` | write the answer key entry (type, sender, receiver, position, power) |
+| 123 | `seq[src] += 1` | the sender's next message gets the next number |
+| 124 | `insertions.append(rec)` | keep the entry (even if nothing was inserted) |
 
-### `generate_packet` (synthesis.py, line 49)
-- Line 58: pick a random message type (BEACON, ACK, POSITION_REPORT,
+### `generate_packet` (synthesis.py, line 51)
+- Line 61: pick a random message type (BEACON, ACK, POSITION_REPORT,
   COLLISION_WARNING, TASK_ASSIGN).
-- Line 59: build that message with Member 2's protocol code.
-- Line 60: turn it into bits.
-- Line 69: turn the bits into a radio burst (`_qpsk_shape`).
+- Line 62: build that message with Member 2's protocol code (sender, receiver, sequence number).
+- Line 63: turn it into bits.
+- Line 70: turn the bits into a radio burst (`_qpsk_shape`).
 
-### `_qpsk_shape` (synthesis.py, line 35)
-- Line 39: group bits in pairs → number 0–3.
-- Line 40: the 4 QPSK positions.
-- Line 43: hold each symbol for 20 samples.
-- Line 44: smooth with the RRC filter.
-- Line 46: normalize to power 1.
+### `_qpsk_shape` (synthesis.py, line 37)
+- Line 41: group bits in pairs → number 0–3.
+- Line 42: the 4 QPSK positions.
+- Line 45: put each symbol every 20th slot (upsampling).
+- Line 46: smooth with the RRC filter.
+- Line 48: normalize to power 1.
 
 **Randomness is seeded.** `rng` starts from a fixed seed, so running the
 pipeline twice gives **exactly** the same dataset.
@@ -235,4 +244,6 @@ A test (`test_clean_insertion_adds_nothing_but_messages`) proves that:
 - Real drone radios may not use QPSK; the waveform is our choice.
 - Messages never overlap the drones (they sit only in gaps). Real radios sometimes collide.
 - Only 2 drones and 2 recordings for now.
+- `drones_active` only covers the drone-to-controller link; a drone sending an
+  inter-drone message shows up in `interdrone_links`, not in `drones_active`.
 - Message power 1.0 is a reasonable choice, not a measured real value.

@@ -30,8 +30,8 @@ Timing is in **samples** inside the code, **seconds** in metadata.
 | 1 → 2 | conditioned stream | `iq` (complex64), `mask` (bool), `meta {fs_hz, fc_hz, drone, condition, source_file}` |
 | 2 → 4 | overlay stream | `combined_iq`, `slot_map [{start_sample, end_sample, owner∈{D1,D2}}]`, `gap_list [{start_sample, end_sample, duration_s}]`, `meta {fs_hz, fc_hz, tdma_slot_s, drones}` |
 | 3 → 4 | protocol | `build_on_air_bits()` → preamble + repeated message bits |
-| 4 → 5 | injected stream | `injected_iq`, `insertion_log [{gap_id, inserted, msg_type, pkt_start, pkt_end, msg_power, gap_background_power}]` |
-| 5 → 6 | dataset | `iq/*.npy`, `labels.csv` (`id, source_pair, rec_a, rec_b, split, drones_active, drone_a/b_active_frac, interdrone_present, num_packets, interdrone_msg_types, interdrone_overlap_frac, interdrone_partial`) |
+| 4 → 5 | injected stream | `injected_iq`, `insertion_log [{gap_id, inserted, skip_reason, msg_type, src_id, dst_id, seq_no, pkt_start, pkt_end, msg_power, gap_background_power}]` |
+| 5 → 6 | dataset | `iq/*.npy`, `labels.csv` (`id, source_pair, rec_a, rec_b, split, drones_active, drone_a/b_active_frac, interdrone_present, num_packets, interdrone_msg_types, interdrone_links, interdrone_overlap_frac, interdrone_partial`) |
 
 ## Design rules
 

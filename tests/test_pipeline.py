@@ -105,6 +105,34 @@ def test_clean_insertion_adds_nothing_but_messages():
     assert np.array_equal(out[outside], iq[outside])               # no noise anywhere else
 
 
+def test_both_drones_send_with_reasons_and_sequence_numbers():
+    cfg = Config(insert_prob=0.6, fs_hz=60_000_000)
+    iq, _ = _stream_with_gap()
+    gaps = [{"start_sample": a, "end_sample": a + 60_000, "duration_s": 0}
+            for a in range(400_000, 1_550_000, 70_000)]
+    gaps.append({"start_sample": 1_590_000, "end_sample": 1_595_000, "duration_s": 0})  # too short
+    _, ins = synthesize_and_insert(iq, gaps, cfg, np.random.default_rng(3), cfg.fs_hz)
+    placed = [r for r in ins if r["inserted"]]
+    assert {r["src_id"] for r in placed} == {1, 2}                 # both directions exist
+    assert all(r["dst_id"] != r["src_id"] for r in placed)
+    for d in (1, 2):                                              # each drone counts 0, 1, 2, ...
+        seqs = [r["seq_no"] for r in placed if r["src_id"] == d]
+        assert seqs == list(range(len(seqs)))
+    reasons = {r["skip_reason"] for r in ins if not r["inserted"]}
+    assert reasons <= {"not_selected", "gap_too_short", "did_not_fit"} and reasons
+
+
+def test_links_label_names_sender_and_receiver():
+    m = np.zeros(400, bool)
+    ins = [{"inserted": True, "pkt_start": 110, "pkt_end": 120, "msg_type": "ACK", "src_id": 2, "dst_id": 1}]
+    slot_map = [{"start_sample": 0, "end_sample": 400, "owner": "D1"}]
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        rows = cut_and_label_pair(np.zeros(400, np.complex64), ins, slot_map, m, m, 1000,
+                                  ["A", "B"], 0.1, d, "A__B", Config(fs_hz=1000))
+    assert rows[1]["interdrone_links"] == "B->A" and rows[0]["interdrone_links"] == "none"
+
+
 # --- end to end (+ bugs 7, 8 via the validation report) ----------------------
 def test_full_demo_build(tmp_path):
     sys.path.insert(0, os.path.join(ROOT, "scripts"))
