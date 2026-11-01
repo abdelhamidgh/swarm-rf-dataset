@@ -8,6 +8,8 @@ Scope: week plan, "Drones overlapping + finding gaps".
 We take two real single-drone recordings from DroneDetect and put them on one
 shared channel. The old pipeline forced the drones to take strict turns (TDMA).
 The new overlap mode lets them transmit at the same time, like real drones.
+The recordings stay as recorded and may overlap; TDMA (taking turns) applies
+only to the inter-drone messages, not to the recordings (supervisor decision).
 Then it finds every **gap**: a stretch of time where **neither drone is
 transmitting**. Gaps are the only places where inter-drone messages may be
 inserted later (Member 3). The result is a gap file plus checks that prove the
