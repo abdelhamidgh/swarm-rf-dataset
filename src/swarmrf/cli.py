@@ -73,6 +73,11 @@ def cmd_build(args):
     _run_build(_load_cfg(args), args.catalog, args.outdir, args.max_pairs)
 
 
+# The demo corpus is 2 MS/s (real data: 60 MS/s). With sps=2 a message lasts
+# ~0.6 ms, so it fits in a 2 ms message slot like real messages (~0.2 ms) do.
+DEMO_SPS = 2
+
+
 def cmd_demo(args):
     import runpy
     here = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -80,7 +85,10 @@ def cmd_demo(args):
     ns = runpy.run_path(demo_script, run_name="__main__")
     catalog = ns["CATALOG_PATH"]
     print(f"demo corpus at {catalog}; running build ...")
-    _run_build(_load_cfg(args), catalog, args.outdir)
+    cfg = _load_cfg(args)
+    cfg.fs_hz = ns["FS"]
+    cfg.sps = DEMO_SPS
+    _run_build(cfg, catalog, args.outdir)
 
 
 def main(argv=None):

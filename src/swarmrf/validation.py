@@ -136,8 +136,9 @@ def write_data_card(outdir, labels_df, insertions_df, fs, cfg):
     card = f"""# DATA CARD - Synthetic Drone-Swarm RF Dataset
 
 ## This is a SIMULATED swarm, not a real capture.
-Built from clean single-drone DroneDetect recordings combined under strict TDMA
-turn-taking, with synthetic inter-drone messages inserted into silent gaps. No
+Built from clean single-drone DroneDetect recordings combined as recorded (the
+drones may overlap in time), with synthetic inter-drone messages inserted into
+silent gaps under a TDMA rule (messages only). No
 real multi-drone capture and no real inter-drone protocol were used.
 
 ## Scale
@@ -146,7 +147,11 @@ real multi-drone capture and no real inter-drone protocol were used.
 - Sample rate: {fs:,} Hz
 
 ## Build parameters
-- TDMA slot: {cfg.slot_ms} ms; example length: {cfg.example_ms} ms
+- Recordings: kept as recorded, may overlap; background: {cfg.background}
+  ("zero" = Level 0, exact silence between bursts)
+- Messages follow TDMA: {cfg.slot_ms} ms slots alternating drone 1 / drone 2; a message
+  sits inside a gap AND inside its sender's slot (else skipped as `outside_slot`)
+- Example length: {cfg.example_ms} ms
 - Insert probability: {cfg.insert_prob}; message power: {cfg.msg_power} (fixed, same for all)
 - Messages: {"real protocol" if cfg.use_real_messages else "random QPSK"}
 - CLEAN stage: no noise, no SNR variation and no radio impairments were added
@@ -173,7 +178,8 @@ two recordings in the same split, so no recording's signal appears in more than
 one split.
 
 ## Known limitations
-- Strict TDMA (no overlap/collisions) simplifies real channel access.
+- Messages follow strict TDMA and never overlap the drone bursts; real radios
+  can collide.
 - The inter-drone packet models no real manufacturer protocol.
 - drones_active labels inherit Stage-1 activity-detector accuracy.
 """

@@ -11,7 +11,7 @@ Timing is in **samples** inside the code, **seconds** in metadata.
  (iq, mask, meta)  ── conditioned .npz
     │  Stage 2  overlay.py             (was Member B / task-2)
     ▼
- (combined_iq, slot_map, gap_list, meta)  ── combined .npz
+ (combined_iq, gap_list, meta)  ── recordings overlap freely (no turns)
     │  Stage 4  synthesis.py           (was Member 2 / task-2-phase-2)
     ▼            uses Stage 3 protocol/  (message types + on-air bits)
  (injected_iq, insertion_log)
@@ -28,9 +28,9 @@ Timing is in **samples** inside the code, **seconds** in metadata.
 | Between | Artifact | Contents |
 |---|---|---|
 | 1 → 2 | conditioned stream | `iq` (complex64), `mask` (bool), `meta {fs_hz, fc_hz, drone, condition, source_file}` |
-| 2 → 4 | overlay stream | `combined_iq`, `slot_map [{start_sample, end_sample, owner∈{D1,D2}}]`, `gap_list [{start_sample, end_sample, duration_s}]`, `meta {fs_hz, fc_hz, tdma_slot_s, drones}` |
+| 2 → 4 | overlap stream | `combined_iq` (Level 0: exact zeros between bursts), `gap_list [{start_sample, end_sample, duration_s}]` (where NEITHER drone transmits), `meta {fs_hz, fc_hz, drones, overlap_fraction, mode}` |
 | 3 → 4 | protocol | `build_on_air_bits()` → preamble + repeated message bits |
-| 4 → 5 | injected stream | `injected_iq`, `insertion_log [{gap_id, inserted, skip_reason, msg_type, src_id, dst_id, seq_no, pkt_start, pkt_end, msg_power, gap_background_power}]` |
+| 4 → 5 | injected stream | `injected_iq`, `insertion_log [{gap_id, inserted, skip_reason, slot_index, slot_owner, msg_type, src_id, dst_id, seq_no, pkt_start, pkt_end, msg_power, gap_background_power}]` — messages follow TDMA slots (`slot_ms`, D1/D2 alternating); sender = slot owner |
 | 5 → 6 | dataset | `iq/*.npy`, `labels.csv` (`id, source_pair, rec_a, rec_b, split, drones_active, drone_a/b_active_frac, interdrone_present, num_packets, interdrone_msg_types, interdrone_links, interdrone_overlap_frac, interdrone_partial`) |
 
 ## Design rules

@@ -83,36 +83,51 @@ def synthesize_and_insert(combined_iq, gap_list, cfg, rng, fs):
     power (cfg.msg_power). Signals add up in the air, so inserting a message
     is simply adding its samples onto the stream.
 
+    TDMA applies to the MESSAGES only: time is cut into slots of cfg.slot_ms,
+    alternating drone 1, drone 2, drone 1, ... from sample 0. A drone's message
+    must sit inside a silent gap AND inside its own slot; otherwise it is skipped
+    (`outside_slot`). The slot owner is the sender.
+
     Returns (injected_iq, insertion_log). The insertion log is the ground
     truth: one record per gap, saying whether a message went in (and if not,
-    why), and if so: its type, sender and receiver drone, sequence number,
-    exact position, power, and the gap's natural background power.
+    why: not_selected / gap_too_short / did_not_fit / outside_slot), the slot
+    and its owner, and if inserted: type, sender, receiver, sequence number,
+    exact position, power, and the gap's background power.
     """
     iq = combined_iq.copy()
     margin = int(0.1e-3 * fs)          # keep 0.1 ms away from the gap edges
     amp = np.sqrt(cfg.msg_power)       # power = amplitude squared
+    slot_len = int(cfg.slot_ms * 1e-3 * fs)
     seq = {1: 0, 2: 0}                 # each drone counts its own messages (like a real radio)
     insertions = []
 
     for gi, gap in enumerate(gap_list):
         s, e = int(gap["start_sample"]), int(gap["end_sample"])
-        usable = (e - s) - 2 * margin
+        a, b = s + margin, e - margin  # where a message may go inside this gap
         rec = {"gap_id": gi, "gap_start": s, "gap_end": e, "inserted": False}
 
         if rng.random() >= cfg.insert_prob:
             rec["skip_reason"] = "not_selected"          # the coin said no
-        elif usable <= 0:
+        elif b <= a:
             rec["skip_reason"] = "gap_too_short"         # no room after the margins
         else:
-            src = int(rng.integers(1, 3))                # drone 1 or drone 2 sends ...
-            dst = 2 if src == 1 else 1                   # ... to the other drone
+            # TDMA for messages: slot k belongs to drone 1 if k is even, drone 2 if odd.
+            spot = int(rng.integers(a, b))               # random spot in the gap ...
+            k = spot // slot_len                         # ... decides whose slot (turn) it is
+            src = 1 if k % 2 == 0 else 2
+            dst = 2 if src == 1 else 1
+            lo = max(a, k * slot_len)                    # the part of the gap inside
+            hi = min(b, (k + 1) * slot_len)              # the sender's own slot
             packet, name = generate_packet(cfg, rng, fs, src, dst, seq[src] % 256)
             plen = len(packet)
-            if plen > usable:
-                rec["skip_reason"] = "did_not_fit"       # message longer than the gap
+            rec.update({"slot_index": k, "slot_owner": src})
+            if plen > b - a:
+                rec["skip_reason"] = "did_not_fit"       # longer than the whole gap
+            elif plen > hi - lo:
+                rec["skip_reason"] = "outside_slot"      # fits the gap, not the sender's slot
             else:
                 background = gap_background_power(iq, s, e)
-                offset = s + margin + int(rng.integers(0, usable - plen + 1))
+                offset = lo + int(rng.integers(0, hi - lo - plen + 1))
                 iq[offset:offset + plen] += (amp * packet).astype(np.complex64)
                 rec.update({"inserted": True, "skip_reason": "",
                             "msg_type": name, "src_id": src, "dst_id": dst,

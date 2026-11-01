@@ -53,12 +53,10 @@ def test_few_recordings_give_no_held_out_split():
 # --- packet slivers, message-type labels, real activity ----------------------
 def _label(packets, mask1, mask2, cfg=Config(fs_hz=1000, example_ms=100.0)):
     N = 400                                                # 4 examples of 100 samples
-    slot_map = [{"start_sample": s, "end_sample": s + 20, "owner": "D1" if (s // 20) % 2 == 0 else "D2"}
-                for s in range(0, N, 20)]
     ins = [{"inserted": True, "pkt_start": a, "pkt_end": b, "msg_type": t} for a, b, t in packets]
     import tempfile
     with tempfile.TemporaryDirectory() as d:
-        return cut_and_label_pair(np.zeros(N, np.complex64), ins, slot_map, mask1, mask2,
+        return cut_and_label_pair(np.zeros(N, np.complex64), ins, mask1, mask2,
                                   1000, ["A", "B"], 0.1, d, "A__B", cfg)
 
 
@@ -77,13 +75,14 @@ def test_message_types_are_labeled():
     assert rows[0]["interdrone_msg_types"] == "none"
 
 
-def test_activity_uses_real_mask_not_whole_slot():
+def test_activity_comes_from_the_masks_and_drones_can_overlap():
     m1 = np.zeros(400, bool); m1[0:2] = True    # D1 transmits 2 samples (2% of example 0)
-    m2 = np.zeros(400, bool)
+    m2 = np.zeros(400, bool); m2[0:50] = True   # D2 transmits at the SAME time (overlap)
     rows = _label([], m1, m2)
     assert abs(rows[0]["drone_a_active_frac"] - 0.02) < 1e-9
-    assert rows[0]["drones_active"] == "A"
-    assert rows[1]["drones_active"] == "none"   # old code called D1 active for its whole slot
+    assert abs(rows[0]["drone_b_active_frac"] - 0.50) < 1e-9
+    assert rows[0]["drones_active"] == "A;B"    # both active together: no turns for recordings
+    assert rows[1]["drones_active"] == "none"
 
 
 # --- clean insertion: no noise, one fixed message power -----------------------
@@ -119,16 +118,42 @@ def test_both_drones_send_with_reasons_and_sequence_numbers():
         seqs = [r["seq_no"] for r in placed if r["src_id"] == d]
         assert seqs == list(range(len(seqs)))
     reasons = {r["skip_reason"] for r in ins if not r["inserted"]}
-    assert reasons <= {"not_selected", "gap_too_short", "did_not_fit"} and reasons
+    assert reasons <= {"not_selected", "gap_too_short", "did_not_fit", "outside_slot"} and reasons
+
+
+def test_messages_stay_inside_the_senders_own_slot():
+    slot = int(Config().slot_ms * 1e-3 * 60_000_000)               # 120,000 samples
+    iq, _ = _stream_with_gap()
+    gaps = [{"start_sample": a, "end_sample": a + 60_000, "duration_s": 0}
+            for a in range(400_000, 1_550_000, 70_000)]
+    for seed in range(5):
+        _, ins = synthesize_and_insert(iq, gaps, Config(insert_prob=1.0, fs_hz=60_000_000),
+                                       np.random.default_rng(seed), 60_000_000)
+        for r in [r for r in ins if r["inserted"]]:
+            k = r["pkt_start"] // slot
+            assert (r["pkt_end"] - 1) // slot == k                # never crosses into the next slot
+            assert r["src_id"] == (1 if k % 2 == 0 else 2) == r["slot_owner"]   # sender owns the slot
+
+
+def test_message_that_cannot_fit_its_slot_is_logged_outside_slot():
+    # the gap's usable part is 10,000 samples in slot 0 + 10,000 in slot 1:
+    # big enough for a ~12,500-sample message overall, but not inside one slot
+    slot = 120_000
+    gap = [{"start_sample": slot - 16_000, "end_sample": slot + 16_000, "duration_s": 0}]
+    iq, _ = _stream_with_gap()
+    for seed in range(5):
+        _, ins = synthesize_and_insert(iq, gap, Config(insert_prob=1.0, fs_hz=60_000_000),
+                                       np.random.default_rng(seed), 60_000_000)
+        assert not ins[0]["inserted"] and ins[0]["skip_reason"] == "outside_slot"
+        assert ins[0]["slot_owner"] in (1, 2)
 
 
 def test_links_label_names_sender_and_receiver():
     m = np.zeros(400, bool)
     ins = [{"inserted": True, "pkt_start": 110, "pkt_end": 120, "msg_type": "ACK", "src_id": 2, "dst_id": 1}]
-    slot_map = [{"start_sample": 0, "end_sample": 400, "owner": "D1"}]
     import tempfile
     with tempfile.TemporaryDirectory() as d:
-        rows = cut_and_label_pair(np.zeros(400, np.complex64), ins, slot_map, m, m, 1000,
+        rows = cut_and_label_pair(np.zeros(400, np.complex64), ins, m, m, 1000,
                                   ["A", "B"], 0.1, d, "A__B", Config(fs_hz=1000))
     assert rows[1]["interdrone_links"] == "B->A" and rows[0]["interdrone_links"] == "none"
 
@@ -141,7 +166,8 @@ def test_full_demo_build(tmp_path):
 
     from swarmrf.assembly import run_batch
     from swarmrf.validation import validate
-    cfg = Config(fs_hz=2_000_000, example_ms=5.0)
+    from swarmrf.cli import DEMO_SPS
+    cfg = Config(fs_hz=2_000_000, example_ms=5.0, sps=DEMO_SPS)
     iq_dir = str(tmp_path / "iq")
     labels, insertions, fs = run_batch(catalog, cfg, iq_dir)
 

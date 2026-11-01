@@ -1,3 +1,20 @@
+# 2026-11-01 — Supervisor's rule: recordings overlap, messages take turns (Member 3)
+
+- Merged `main` (Member 1's overlap mode). Assembly now uses `overlap_overlay`:
+  the recordings stay as recorded and may overlap; `tdma_overlay` is no longer used.
+- Drone activity labels come straight from `mask1` / `mask2` (no slot map).
+- TDMA for inter-drone MESSAGES only: `slot_ms` (2 ms) slots alternate drone 1 /
+  drone 2 from sample 0. A message must sit inside a gap AND inside its sender's
+  slot; the slot owner is the sender. New skip reason `outside_slot`; insertion
+  log adds `slot_index` and `slot_owner`.
+- New setting `background`: `zero` (Level 0, exact silence) or `recorded`.
+- Demo uses `sps = 2` (its corpus is 2 MS/s) so messages fit a 2 ms slot.
+- Tests: 25 pass (2 new: messages never leave their sender's slot; `outside_slot`
+  when a message can't fit the slot). Real data: 594 gaps, 225 messages
+  (120 / 105), sender = slot owner for all, 190/400 pieces with both drones active.
+
+---
+
 # 2026-10-30 — Clean message insertion (Member 3)
 
 Part of the one-week clean-pipeline plan (`docs/WEEK_PLAN.md`): the pipeline adds

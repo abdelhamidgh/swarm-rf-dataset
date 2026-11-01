@@ -12,7 +12,14 @@ to each other. Nobody has recorded that, so we **build** it:
 
 ```
 real drone recordings → combine 2 drones → find silent gaps → [YOU] insert messages → [YOU] cut + label
+                        (they may overlap)   (neither drone on)  (messages take turns)
 ```
+
+**The supervisor's rule:** the recordings stay exactly as recorded, so the two
+drones can talk to their controllers at the same time (overlap). **Only the
+drone-to-drone messages take turns (TDMA):** time is cut into 2 ms slots,
+drone 1, drone 2, drone 1, ... A message goes in only if it is inside a silent
+gap **and** inside its sender's own slot.
 
 Your two jobs:
 1. **Insert** drone-to-drone messages into the silent gaps.
@@ -43,8 +50,13 @@ averaged over time. Bigger power = louder.
 **sum** of both waves. So in our code, putting a message into the stream is
 literally **adding** its numbers onto the stream. This is real physics, not a trick.
 
-**Silent gap.** A stretch of time where neither drone is transmitting. The
-receiver only hears the weak natural background there.
+**Silent gap.** A stretch of time where neither drone is transmitting. At
+Level 0 (`background: zero`) it is exact silence (all zeros); with
+`background: recorded` it holds the recordings' weak natural background.
+
+**TDMA (Time-Division Multiple Access).** A way to share one channel by taking
+turns: time is cut into slots, and each slot belongs to one radio. Here it is
+used only for the drone-to-drone messages.
 
 ---
 
@@ -99,20 +111,25 @@ For **each silent gap**:
    messages, or a model can't learn the difference.
 2. **Keep away from the edges** (0.1 ms margin on each side).
    *Why?* So the message never touches a real drone burst.
-3. **Make a message** (section 2) and check it **fits** in the gap.
-4. **Pick a random spot** inside the gap.
-   *Why random?* So messages don't always appear at the same position (a pattern
-   a model could cheat with).
-5. **Set the loudness**: multiply by `√msg_power`.
+3. **Pick a random spot in the gap. Its slot decides who sends.** Slots are
+   2 ms long and alternate: even slots = drone 1, odd slots = drone 2. The
+   slot's owner is the sender; the other drone is the receiver.
+4. **Make that drone's message** (section 2). Each drone numbers its own
+   messages (sequence number 0, 1, 2, ...).
+5. **Check it fits:** inside the gap **and** inside the sender's own slot.
+   If not, skip it and log why (`did_not_fit` = longer than the gap,
+   `outside_slot` = fits the gap but not the sender's slot).
+6. **Pick a random position** inside that part of the slot.
+   *Why random?* So messages don't always appear at the same position (a
+   pattern a model could cheat with).
+7. **Set the loudness**: multiply by `√msg_power`.
    *Why the square root?* Power = amplitude². To get power 1.0, multiply the
    wave's size by √1.0.
-6. **Add it** onto the stream at that spot.
-   *Who sends?* A random drone (1 or 2) sends to the other one, so both
-   directions exist. Each drone numbers its own messages (sequence number).
-7. **Write it down** in the **insertion log**: gap, start, end, type, sender,
-   receiver, power. If a gap gets no message, the log says why
-   (`not_selected`, `gap_too_short`, `did_not_fit`).
-   This is the **answer key** (ground truth).
+8. **Add it** onto the stream at that spot.
+9. **Write it down** in the **insertion log**: gap, slot, slot owner, start,
+   end, type, sender, receiver, sequence number, power. If a gap gets no
+   message, the log says why (`not_selected`, `gap_too_short`, `did_not_fit`,
+   `outside_slot`). This is the **answer key** (ground truth).
 
 **Clean version (this week):**
 - No noise is added.
@@ -134,7 +151,7 @@ Code: `cut_and_label_pair` in `src/swarmrf/assembly.py`.
 
 | label | meaning |
 |---|---|
-| `drones_active` | which drones talk to their **controller** in this piece (only if ≥ 2% of the time) |
+| `drones_active` | which drones talk to their **controller** in this piece (only if ≥ 2% of the time). Comes straight from each drone's activity mask; both can be active at once |
 | `drone_a_active_frac` / `drone_b_active_frac` | how much of the piece each drone transmits |
 | `interdrone_present` | is a message inside? |
 | `num_packets` | how many messages |
@@ -155,23 +172,26 @@ so calling it "present" would be a wrong label.
 
 | line | code | what it does |
 |---|---|---|
-| 91 | `iq = combined_iq.copy()` | work on a copy, never change the input |
-| 92 | `margin = int(0.1e-3 * fs)` | 0.1 ms in samples = 6,000 samples |
-| 93 | `amp = np.sqrt(cfg.msg_power)` | loudness: amplitude = √power |
-| 94 | `seq = {1: 0, 2: 0}` | each drone counts its own messages |
-| 97 | `for gi, gap in enumerate(gap_list):` | go through every silent gap |
-| 99 | `usable = (e - s) - 2 * margin` | room left after the two margins |
-| 100 | `rec = {..., "inserted": False}` | start a log entry: nothing inserted yet |
-| 102 | `if rng.random() >= cfg.insert_prob` | the 40% coin flip (if "no", log `not_selected`) |
-| 107–108 | `src = ...`, `dst = ...` | pick a random sender drone; the other one receives |
-| 109 | `generate_packet(cfg, rng, fs, src, dst, ...)` | build the radio burst (section 2) |
-| 111 | `if plen > usable:` | too long for the gap? log `did_not_fit` |
-| 114 | `gap_background_power(...)` | measure the gap's natural background (for the later noise step) |
-| 115 | `offset = s + margin + random` | random start position inside the gap |
-| 116 | `iq[offset:...] += amp * packet` | **the insertion**: add the message onto the stream |
-| 117–122 | `rec.update({...})` | write the answer key entry (type, sender, receiver, position, power) |
-| 123 | `seq[src] += 1` | the sender's next message gets the next number |
-| 124 | `insertions.append(rec)` | keep the entry (even if nothing was inserted) |
+| 97 | `iq = combined_iq.copy()` | work on a copy, never change the input |
+| 98 | `margin = int(0.1e-3 * fs)` | 0.1 ms in samples = 6,000 samples |
+| 99 | `amp = np.sqrt(cfg.msg_power)` | loudness: amplitude = √power |
+| 100 | `slot_len = int(cfg.slot_ms * 1e-3 * fs)` | one message slot = 2 ms = 120,000 samples |
+| 101 | `seq = {1: 0, 2: 0}` | each drone counts its own messages |
+| 104 | `for gi, gap in enumerate(gap_list):` | go through every silent gap |
+| 106 | `a, b = s + margin, e - margin` | where a message may go in this gap |
+| 109 | `if rng.random() >= cfg.insert_prob` | the 40% coin flip (if "no", log `not_selected`) |
+| 111 | `elif b <= a` | no room after the margins: `gap_too_short` |
+| 115–117 | `spot = ...`, `k = spot // slot_len`, `src = ...` | random spot → its slot `k` → even = drone 1, odd = drone 2 (the sender) |
+| 119–120 | `lo = ...`, `hi = ...` | the part of the gap inside the sender's slot |
+| 121 | `generate_packet(cfg, rng, fs, src, dst, ...)` | build the sender's radio burst (section 2) |
+| 124 | `if plen > b - a` | longer than the gap: `did_not_fit` |
+| 126 | `elif plen > hi - lo` | doesn't fit in the sender's slot: `outside_slot` |
+| 129 | `gap_background_power(...)` | measure the gap's background (0 at Level 0) |
+| 130 | `offset = lo + random` | random start inside the sender's part of the slot |
+| 131 | `iq[offset:...] += amp * packet` | **the insertion**: add the message onto the stream |
+| 132–137 | `rec.update({...})` | write the answer key entry |
+| 138 | `seq[src] += 1` | the sender's next message gets the next number |
+| 139 | `insertions.append(rec)` | keep the entry (even if nothing was inserted) |
 
 ### `generate_packet` (synthesis.py, line 51)
 - Line 61: pick a random message type (BEACON, ACK, POSITION_REPORT,
@@ -196,19 +216,21 @@ pipeline twice gives **exactly** the same dataset.
 
 | what | value |
 |---|---|
-| silent gaps found | 249 (2 to 26 ms long, typical 4 ms) |
-| messages inserted | 94 (all 5 types) |
-| message length | 0.20–0.23 ms |
+| silent gaps found (neither drone on) | 594 |
+| messages inserted | 225 (120 from drone 1, 105 from drone 2) |
+| sender = slot owner | always |
+| message length | 0.20–0.23 ms (a slot is 2 ms) |
 | message power | 1.0 (all of them) |
-| background in gaps | ~17 dB quieter than a message |
-| drone bursts | ~9 dB louder than a message |
-| labeled pieces | 400 (94 contain a message) |
-
-So a message is clearly above the silence, but quieter than the drones.
-
----
+| background in gaps | 0 (Level 0) |
+| labeled pieces | 400 (190 have both drones active at the same time) |
 
 ## 7. Questions you may be asked
+
+**Why do the recordings overlap but the messages take turns?**
+That is the supervisor's model: the real drone-controller recordings stay
+exactly as recorded, so they may overlap like real drones. The drone-to-drone
+messages follow a clear TDMA rule, so every message's sender and position is
+checkable.
 
 **Why insert messages only in gaps?**
 In a real swarm, a radio usually waits for silence before transmitting. Also,
@@ -242,7 +264,8 @@ A test (`test_clean_insertion_adds_nothing_but_messages`) proves that:
 ## 8. Honest limitations (know these)
 
 - Real drone radios may not use QPSK; the waveform is our choice.
-- Messages never overlap the drones (they sit only in gaps). Real radios sometimes collide.
+- Messages never overlap the drones (they sit only in gaps) and follow strict
+  TDMA slots. Real radios sometimes collide.
 - Only 2 drones and 2 recordings for now.
 - `drones_active` only covers the drone-to-controller link; a drone sending an
   inter-drone message shows up in `interdrone_links`, not in `drones_active`.
