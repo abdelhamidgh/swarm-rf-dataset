@@ -10,3 +10,9 @@ dataset_final/iq/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+# Local environment and build leftovers
+.venv/
+*.egg-info/
+
+# Generated gap results (re-create with python src/run_gaps.py)
+gaps_out/

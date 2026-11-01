@@ -70,3 +70,53 @@ def tdma_overlay(iq1, mask1, meta1, iq2, mask2, meta2, cfg):
     meta = {"fs_hz": fs, "fc_hz": meta1["fc_hz"], "tdma_slot_s": slot_len / fs,
             "drones": [meta1["drone"], meta2["drone"]]}
     return combined, slot_map, gap_list, meta
+
+
+# ---------------------------------------------------------------------------
+# Overlap mode (Week plan: "drones can overlap in time, like real drones")
+# ---------------------------------------------------------------------------
+def find_joint_gaps(mask1, mask2, fs, min_gap_ms):
+    """Gaps for the overlap model: stretches where NEITHER drone is transmitting.
+
+    A gap is a run of samples where mask1 and mask2 are both False, at least
+    `min_gap_ms` long. Returns a sorted list of dicts with start_sample,
+    end_sample (end exclusive) and duration_s.
+    """
+    n = min(len(mask1), len(mask2))
+    quiet = ~(np.asarray(mask1[:n], dtype=bool) | np.asarray(mask2[:n], dtype=bool))
+    # pad with False so every run of True has a clear start and end
+    edges = np.diff(np.concatenate(([False], quiet, [False])).astype(np.int8))
+    starts = np.flatnonzero(edges == 1)
+    ends = np.flatnonzero(edges == -1)
+    min_len = int(min_gap_ms * 1e-3 * fs)
+    return [{"start_sample": int(s), "end_sample": int(e), "duration_s": (e - s) / fs}
+            for s, e in zip(starts, ends) if e - s >= min_len]
+
+
+def overlap_overlay(iq1, mask1, meta1, iq2, mask2, meta2, cfg):
+    """Combine two conditioned streams WITHOUT forcing turns -> (combined_iq, gap_list, meta).
+
+    Each drone keeps only the samples where its own activity mask is on, so the
+    quiet stretches are exactly zero (no added or recorded noise: Level 0).
+    The two drones are simply added, so where both transmit at once their bursts
+    overlap, as real drones can.
+
+    meta["overlap_fraction"] is the share of the recording where both drones
+    are on at the same time.
+    """
+    assert meta1["fs_hz"] == meta2["fs_hz"], "sample rates differ"
+    assert meta1["fc_hz"] == meta2["fc_hz"], "center frequencies differ"
+    fs = meta1["fs_hz"]
+
+    n = min(len(iq1), len(iq2))
+    m1 = np.asarray(mask1[:n], dtype=bool)
+    m2 = np.asarray(mask2[:n], dtype=bool)
+
+    combined = (np.where(m1, iq1[:n], 0) + np.where(m2, iq2[:n], 0)).astype(np.complex64)
+    gap_list = find_joint_gaps(m1, m2, fs, cfg.min_gap_ms)
+
+    meta = {"fs_hz": fs, "fc_hz": meta1["fc_hz"],
+            "drones": [meta1["drone"], meta2["drone"]],
+            "overlap_fraction": float((m1 & m2).mean()),
+            "mode": "overlap"}
+    return combined, gap_list, meta
