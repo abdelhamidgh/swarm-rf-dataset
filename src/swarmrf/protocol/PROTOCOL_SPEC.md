@@ -1,8 +1,8 @@
-# Inter-Drone Communication Protocol Spec (v3.1)
+# Inter-Drone Communication Protocol Spec (v3.2)
 
-**Status:** v3.1 — protocol review points 1, 4, 8 (v3) and 3 (whitening, v3.1)
-implemented. Remaining review points (preamble, ACK fields, new message types) are
-separate changes.
+**Status:** v3.2 — protocol review points 1, 4, 8 (v3), 3 (whitening, v3.1), 9
+(preamble, v3.2) and 10 (durations documented, v3) implemented. Remaining review
+points (ACK fields, new message types, ACK rules) are separate changes.
 **Scope:** This protocol is entirely synthetic, designed for this project. It does not
 represent any real, standardized, or manufacturer-specific drone-to-drone protocol.
 
@@ -14,6 +14,7 @@ represent any real, standardized, or manufacturer-specific drone-to-drone protoc
 | 4. Finding the type | Type byte repeated inside every copy; decoder guessed the type by trying every type's total length, so all lengths had to be unique | Type and length sent first in a short header; decoder reads them, then splits the body |
 | 8. Checksum | CRC-8 (1 byte) | CRC-16/MCRF4XX (2 bytes), the CRC MAVLink uses |
 | 3. Whitening (v3.1) | Repeated copies identical on air: sharp spectral lines 21–30 dB above the band's typical level | Everything after the preamble XORed with a pseudo-random stream; lines at about 10 dB, the same as random bits |
+| 9. Preamble (v3.2) | 32-bit pattern made of one 16-bit pattern written twice: a misaligned match reached ~48% of the true peak; decoder demanded an exact match | 13-chip Barker code (26 bits): misaligned matches at most ~13.5%; up to 3 wrong bits accepted |
 
 ## Transport Layer
 
@@ -23,15 +24,24 @@ no retransmission.
 ## On-Air Packet Structure
 
 ```
-[ PREAMBLE 32 bits ][ HEADER x 7 ][ BODY x N ]
+[ PREAMBLE 26 bits ][ HEADER x 7 ][ BODY x N ]
                     |<-------- whitened -------->|
 
 HEADER (2 bytes) = [msg_type][payload_len]
 BODY             = [src_id][dst_id][seq_no][payload][crc16 lo][crc16 hi]
 ```
 
-- **Preamble:** fixed 32-bit (16-symbol) sync pattern, identical on every packet.
-  Unchanged from v2.
+- **Preamble:** the 13-chip Barker code `+ + + + + − − + + − + − +`, one chip per
+  QPSK symbol: +1 → bits `00` (1+1j), −1 → bits `10` (−1−1j), the opposite point under
+  `synthesis.py`'s constellation. 26 bits, identical on every packet, never whitened.
+  - A receiver finds a packet by sliding the known preamble along the signal and
+    looking for the best match. A Barker code matches strongly at exactly one position:
+    on the shaped waveform, every misaligned match is at most ~13.5% of the true peak
+    (the old pattern reached ~48%). Barker codes are real sync sequences; 802.11b uses
+    an 11-chip one.
+  - The decoder accepts the preamble with up to 3 of its 26 bits wrong, instead of
+    demanding an exact match. Random bits pass that test with chance
+    (1 + 26 + 325 + 2600) / 2²⁶ ≈ 4.4 × 10⁻⁵.
 - **Header:** message type and payload length, repeated a fixed 7 times and
   majority-voted. Because its length is fixed, the decoder always knows where it
   ends, reads the type, and from the type knows the body's size and repeat count. No
@@ -70,18 +80,18 @@ BODY             = [src_id][dst_id][seq_no][payload][crc16 lo][crc16 hi]
 ## Message Types, Sizes, and Repeat Counts
 
 At the pipeline's 3 Msym/s (60 MS/s, 20 samples/symbol), QPSK (2 bits/symbol).
-Total bits = 32 preamble + 112 header (16 × 7) + body bits × N.
+Total bits = 26 preamble + 112 header (16 × 7) + body bits × N.
 
 | msg_type          | Payload | Body bytes | Repeats (N) | Total bits | Duration |
 |-------------------|---------|------------|-------------|------------|----------|
-| BEACON            | 4 B     | 9 B        | 15          | 1224       | 0.204 ms |
-| ACK               | 2 B     | 7 B        | 21          | 1320       | 0.220 ms |
-| POSITION_REPORT   | 12 B    | 17 B       | 9           | 1368       | 0.228 ms |
-| COLLISION_WARNING | 8 B     | 13 B       | 11          | 1288       | 0.215 ms |
-| TASK_ASSIGN       | 20 B    | 25 B       | 7           | 1544       | 0.257 ms |
+| BEACON            | 4 B     | 9 B        | 15          | 1218       | 0.203 ms |
+| ACK               | 2 B     | 7 B        | 21          | 1314       | 0.219 ms |
+| POSITION_REPORT   | 12 B    | 17 B       | 9           | 1362       | 0.227 ms |
+| COLLISION_WARNING | 8 B     | 13 B       | 11          | 1282       | 0.214 ms |
+| TASK_ASSIGN       | 20 B    | 25 B       | 7           | 1538       | 0.256 ms |
 
 All packets last 0.20–0.26 ms. With the insertion step's 0.1 ms margin on each side,
-the longest needs 0.457 ms, inside the 0.5 ms minimum gap. Total lengths happen to
+the longest needs 0.456 ms, inside the 0.5 ms minimum gap. Total lengths happen to
 be unique, but the decoder no longer depends on that.
 
 ## Justification
@@ -108,10 +118,10 @@ be unique, but the decoder no longer depends on that.
 
 ## Open Decisions For Team Review
 
-1. ~~Preamble length.~~ Replacing the preamble pattern is review point 9 (separate change).
+1. ~~Preamble length.~~ **Decided:** 13-symbol Barker code, up to 3 wrong bits accepted.
 2. ~~Cluster at ~0.2 ms or spread to 1.0 ms.~~ **Decided:** keep clustered (0.20–0.26 ms),
    see Justification.
 3. ~~CRC-8 sufficient?~~ **Decided:** CRC-16/MCRF4XX.
-4. Compatibility with the insertion step: packet lengths changed by at most +0.052 ms
-   (TASK_ASSIGN, 0.205 → 0.257 ms) and all stay within the 0.5 ms minimum gap. Member 3 to confirm against the
-   current fixed-level insertion step.
+4. Compatibility with the insertion step: compared with v2, packet lengths changed by
+   at most +0.051 ms (TASK_ASSIGN, 0.205 → 0.256 ms), and all stay within the 0.5 ms
+   minimum gap. Member 3 to confirm against the current fixed-level insertion step.

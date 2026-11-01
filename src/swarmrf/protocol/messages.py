@@ -1,5 +1,5 @@
 """
-messages.py  (v3.1 -- matches PROTOCOL_SPEC.md v3.1)
+messages.py  (v3.2 -- matches PROTOCOL_SPEC.md v3.2)
 
 Inter-drone message format and on-air packet builder/decoder.
 
@@ -19,9 +19,14 @@ v3.1 change (protocol review, point 3):
     voting, so decoding and bit-error behaviour are unchanged, and no airtime
     is added.
 
+v3.2 change (protocol review, point 9):
+  - The preamble is now the 13-chip Barker code (26 bits), which matches
+    sharply at one position only, and the decoder accepts it with up to
+    PREAMBLE_MAX_ERRORS wrong bits instead of demanding an exact match.
+
 On-air packet:
 
-    [ PREAMBLE 32 bits ][ HEADER x HEADER_REPEATS ][ BODY x N ]
+    [ PREAMBLE 26 bits ][ HEADER x HEADER_REPEATS ][ BODY x N ]
                         |<----------- whitened ------------->|
 
     HEADER (2 bytes) = [msg_type][payload_len]
@@ -75,9 +80,22 @@ REPEAT_COUNTS = {
     MsgType.TASK_ASSIGN: 7,
 }
 
-# Fixed 16-symbol sync preamble (32 bits = 16 QPSK symbols). Unchanged in v3;
-# replacing it is a separate change (protocol review, point 9).
-PREAMBLE_BITS = "11010010111001011101001011100101"
+# Sync preamble: the 13-chip Barker code  + + + + + - - + + - + - +
+# A receiver finds a packet by sliding this known pattern along the signal and
+# looking for the best match. A Barker code matches strongly at exactly one
+# position and weakly everywhere else (Barker codes are real sync sequences;
+# 802.11b uses an 11-chip one). Each chip is one QPSK symbol: +1 -> bits "00"
+# (1+1j) and -1 -> bits "10" (-1-1j), the opposite point under synthesis.py's
+# constellation, so the preamble is sent as two opposite symbols, like BPSK.
+# Replaces v3's 32-bit pattern, which was one 16-bit pattern written twice and
+# still matched about 48% of its peak when misaligned by half its length.
+BARKER_13 = (1, 1, 1, 1, 1, -1, -1, 1, 1, -1, 1, -1, 1)
+PREAMBLE_BITS = "".join("00" if chip > 0 else "10" for chip in BARKER_13)
+
+# The receiver accepts the preamble when at most this many of its bits are
+# wrong, instead of demanding an exact match (real receivers compare the match
+# score against a threshold). Random bits pass this test with chance ~4.4e-5.
+PREAMBLE_MAX_ERRORS = 3
 
 _MSG_TYPE_LIST = list(MsgType)  # fixed order, used for compact integer encoding
 
@@ -135,6 +153,14 @@ def _bits_to_bytes(bits: str) -> bytes:
     if len(bits) % 8 != 0:
         raise ValueError(f"Bit string length {len(bits)} is not a multiple of 8")
     return bytes(int(bits[i:i + 8], 2) for i in range(0, len(bits), 8))
+
+
+def preamble_errors(bits: str) -> int:
+    """How many of the first len(PREAMBLE_BITS) bits differ from the preamble."""
+    head = bits[:len(PREAMBLE_BITS)]
+    if len(head) < len(PREAMBLE_BITS):
+        return len(PREAMBLE_BITS)
+    return sum(a != b for a, b in zip(head, PREAMBLE_BITS))
 
 
 def _majority_vote(bits: str, unit: int, n: int) -> str:
@@ -226,7 +252,7 @@ class Message:
     def parse_on_air_bits(bits: str) -> "Message":
         """Inverse of build_on_air_bits().
 
-        1. Check the preamble.
+        1. Check the preamble (up to PREAMBLE_MAX_ERRORS wrong bits allowed).
         2. Remove the whitening from everything after it.
         3. Vote the header copies -> message type and payload length.
         4. Use the type to split the body copies, vote them.
@@ -234,8 +260,10 @@ class Message:
 
         Raises ValueError if any step fails.
         """
-        if not bits.startswith(PREAMBLE_BITS):
-            raise ValueError("Preamble mismatch -- not a valid on-air packet")
+        errors = preamble_errors(bits)
+        if errors > PREAMBLE_MAX_ERRORS:
+            raise ValueError(f"Preamble mismatch ({errors} wrong bits, at most "
+                             f"{PREAMBLE_MAX_ERRORS} allowed) -- not a valid on-air packet")
         bits = PREAMBLE_BITS + whiten(bits[len(PREAMBLE_BITS):])
         pos = len(PREAMBLE_BITS)
 
