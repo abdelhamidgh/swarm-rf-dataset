@@ -11,8 +11,8 @@ Run from the repo's  src  folder, with the venv active:
     python ../scripts/gap_file.py corpus/DJI_Mavic_Air_conditioned.npz corpus/DJI_Inspire_2_conditioned.npz
 
 Optional:  --out-dir gaps_out
-           --mode tdma     (default) strict turns, as in the old pipeline
-           --mode overlap  drones may overlap; a gap = BOTH drones quiet
+           --mode overlap  (default) drones may overlap as recorded; a gap = BOTH drones quiet
+           --mode tdma     strict turns, as in the old pipeline (for comparison)
 """
 import argparse
 import csv
@@ -224,7 +224,7 @@ def main():
     p.add_argument("npz1")
     p.add_argument("npz2")
     p.add_argument("--out-dir", default="gaps_out")
-    p.add_argument("--mode", choices=["tdma", "overlap"], default="tdma")
+    p.add_argument("--mode", choices=["tdma", "overlap"], default="overlap")
     args = p.parse_args()
     summary = process_pair(args.npz1, args.npz2, args.out_dir, args.mode)
     sys.exit(0 if summary["all_checks_passed"] else 1)
