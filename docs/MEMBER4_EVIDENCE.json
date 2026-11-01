@@ -1,0 +1,487 @@
+{
+  "generated_utc": "2026-11-01T16:18:37.954227+00:00",
+  "base_revision": "de852350e35ab4b0a7f4305b24107dbf1db1c24c",
+  "python": "3.13.3",
+  "platform": "Windows",
+  "dependencies": {
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "pandas": "3.1.0",
+    "pytest": "9.2.0",
+    "scikit-learn": "1.9.1"
+  },
+  "pytest": {
+    "passed": 49,
+    "command": "python -m pytest -q",
+    "new_cases": 34
+  },
+  "recordings": [
+    {
+      "name": "AIR_0001_00.dat",
+      "size_bytes": 960000000,
+      "sha256": "edd829fe4700631f86b0e675d54072726ac188500e9743d85483daf3a71de8e8"
+    },
+    {
+      "name": "MA1_0001_00.dat",
+      "size_bytes": 960004088,
+      "sha256": "b210066c57162dda295e5d9b5779a6cc6089f5df9ba89fc62de73d8f21d0d731"
+    }
+  ],
+  "audits": {
+    "demo": {
+      "status": "PASS",
+      "pairs": 8,
+      "examples": 480,
+      "inserted_messages": 26,
+      "statistics": [
+        {
+          "n_samples": 600000,
+          "duration_s": 0.3,
+          "a_usage_fraction": 0.21764333333333333,
+          "b_usage_fraction": 0.19045333333333334,
+          "channel_usage_fraction": 0.40809666666666666,
+          "overlap_fraction": 0.0,
+          "idle_fraction": 0.5919033333333333,
+          "source_pair": "DEMO_Air__DEMO_Mavic#1",
+          "inserted_messages": 1,
+          "examples": 60,
+          "a_burst_lengths_samples_summary": {
+            "count": 42,
+            "total": 130586,
+            "minimum": 35,
+            "maximum": 4000
+          },
+          "b_burst_lengths_samples_summary": {
+            "count": 33,
+            "total": 114272,
+            "minimum": 969,
+            "maximum": 4000
+          },
+          "channel_burst_lengths_samples_summary": {
+            "count": 53,
+            "total": 244858,
+            "minimum": 35,
+            "maximum": 19952
+          },
+          "gap_lengths_samples_summary": {
+            "count": 52,
+            "total": 355142,
+            "minimum": 414,
+            "maximum": 29075
+          },
+          "eligible_gap_lengths_samples_summary": {
+            "count": 37,
+            "total": 300000,
+            "minimum": 4000,
+            "maximum": 28000
+          }
+        },
+        {
+          "n_samples": 600000,
+          "duration_s": 0.3,
+          "a_usage_fraction": 0.21764333333333333,
+          "b_usage_fraction": 0.21853833333333333,
+          "channel_usage_fraction": 0.4361816666666667,
+          "overlap_fraction": 0.0,
+          "idle_fraction": 0.5638183333333333,
+          "source_pair": "DEMO_Air__DEMO_Phantom",
+          "inserted_messages": 2,
+          "examples": 60,
+          "a_burst_lengths_samples_summary": {
+            "count": 42,
+            "total": 130586,
+            "minimum": 35,
+            "maximum": 4000
+          },
+          "b_burst_lengths_samples_summary": {
+            "count": 38,
+            "total": 131123,
+            "minimum": 752,
+            "maximum": 4000
+          },
+          "channel_burst_lengths_samples_summary": {
+            "count": 48,
+            "total": 261709,
+            "minimum": 35,
+            "maximum": 21705
+          },
+          "gap_lengths_samples_summary": {
+            "count": 48,
+            "total": 338291,
+            "minimum": 48,
+            "maximum": 32000
+          },
+          "eligible_gap_lengths_samples_summary": {
+            "count": 33,
+            "total": 280000,
+            "minimum": 4000,
+            "maximum": 32000
+          }
+        },
+        {
+          "n_samples": 600000,
+          "duration_s": 0.3,
+          "a_usage_fraction": 0.21764333333333333,
+          "b_usage_fraction": 0.19258,
+          "channel_usage_fraction": 0.41022333333333333,
+          "overlap_fraction": 0.0,
+          "idle_fraction": 0.5897766666666666,
+          "source_pair": "DEMO_Air__DEMO_Parrot",
+          "inserted_messages": 2,
+          "examples": 60,
+          "a_burst_lengths_samples_summary": {
+            "count": 42,
+            "total": 130586,
+            "minimum": 35,
+            "maximum": 4000
+          },
+          "b_burst_lengths_samples_summary": {
+            "count": 37,
+            "total": 115548,
+            "minimum": 178,
+            "maximum": 4000
+          },
+          "channel_burst_lengths_samples_summary": {
+            "count": 59,
+            "total": 246134,
+            "minimum": 178,
+            "maximum": 20033
+          },
+          "gap_lengths_samples_summary": {
+            "count": 59,
+            "total": 353866,
+            "minimum": 157,
+            "maximum": 27970
+          },
+          "eligible_gap_lengths_samples_summary": {
+            "count": 44,
+            "total": 284000,
+            "minimum": 4000,
+            "maximum": 24000
+          }
+        },
+        {
+          "n_samples": 600000,
+          "duration_s": 0.3,
+          "a_usage_fraction": 0.184065,
+          "b_usage_fraction": 0.21853833333333333,
+          "channel_usage_fraction": 0.4026033333333333,
+          "overlap_fraction": 0.0,
+          "idle_fraction": 0.5973966666666667,
+          "source_pair": "DEMO_Mavic#1__DEMO_Phantom",
+          "inserted_messages": 4,
+          "examples": 60,
+          "a_burst_lengths_samples_summary": {
+            "count": 35,
+            "total": 110439,
+            "minimum": 3,
+            "maximum": 4000
+          },
+          "b_burst_lengths_samples_summary": {
+            "count": 38,
+            "total": 131123,
+            "minimum": 752,
+            "maximum": 4000
+          },
+          "channel_burst_lengths_samples_summary": {
+            "count": 53,
+            "total": 241562,
+            "minimum": 109,
+            "maximum": 23411
+          },
+          "gap_lengths_samples_summary": {
+            "count": 53,
+            "total": 358438,
+            "minimum": 240,
+            "maximum": 22186
+          },
+          "eligible_gap_lengths_samples_summary": {
+            "count": 39,
+            "total": 308000,
+            "minimum": 4000,
+            "maximum": 20000
+          }
+        },
+        {
+          "n_samples": 600000,
+          "duration_s": 0.3,
+          "a_usage_fraction": 0.184065,
+          "b_usage_fraction": 0.19258,
+          "channel_usage_fraction": 0.376645,
+          "overlap_fraction": 0.0,
+          "idle_fraction": 0.623355,
+          "source_pair": "DEMO_Mavic#1__DEMO_Parrot",
+          "inserted_messages": 4,
+          "examples": 60,
+          "a_burst_lengths_samples_summary": {
+            "count": 35,
+            "total": 110439,
+            "minimum": 3,
+            "maximum": 4000
+          },
+          "b_burst_lengths_samples_summary": {
+            "count": 37,
+            "total": 115548,
+            "minimum": 178,
+            "maximum": 4000
+          },
+          "channel_burst_lengths_samples_summary": {
+            "count": 48,
+            "total": 225987,
+            "minimum": 3,
+            "maximum": 16000
+          },
+          "gap_lengths_samples_summary": {
+            "count": 48,
+            "total": 374013,
+            "minimum": 141,
+            "maximum": 27891
+          },
+          "eligible_gap_lengths_samples_summary": {
+            "count": 35,
+            "total": 312000,
+            "minimum": 4000,
+            "maximum": 24000
+          }
+        },
+        {
+          "n_samples": 600000,
+          "duration_s": 0.3,
+          "a_usage_fraction": 0.20605666666666667,
+          "b_usage_fraction": 0.19258,
+          "channel_usage_fraction": 0.39863666666666664,
+          "overlap_fraction": 0.0,
+          "idle_fraction": 0.6013633333333334,
+          "source_pair": "DEMO_Phantom__DEMO_Parrot",
+          "inserted_messages": 3,
+          "examples": 60,
+          "a_burst_lengths_samples_summary": {
+            "count": 39,
+            "total": 123634,
+            "minimum": 81,
+            "maximum": 4000
+          },
+          "b_burst_lengths_samples_summary": {
+            "count": 37,
+            "total": 115548,
+            "minimum": 178,
+            "maximum": 4000
+          },
+          "channel_burst_lengths_samples_summary": {
+            "count": 56,
+            "total": 239182,
+            "minimum": 160,
+            "maximum": 14937
+          },
+          "gap_lengths_samples_summary": {
+            "count": 56,
+            "total": 360818,
+            "minimum": 155,
+            "maximum": 32582
+          },
+          "eligible_gap_lengths_samples_summary": {
+            "count": 43,
+            "total": 296000,
+            "minimum": 4000,
+            "maximum": 28000
+          }
+        },
+        {
+          "n_samples": 600000,
+          "duration_s": 0.3,
+          "a_usage_fraction": 0.18303666666666665,
+          "b_usage_fraction": 0.19560166666666667,
+          "channel_usage_fraction": 0.37863833333333335,
+          "overlap_fraction": 0.0,
+          "idle_fraction": 0.6213616666666667,
+          "source_pair": "DEMO_Inspire__DEMO_Mavic#2",
+          "inserted_messages": 6,
+          "examples": 60,
+          "a_burst_lengths_samples_summary": {
+            "count": 34,
+            "total": 109822,
+            "minimum": 115,
+            "maximum": 4000
+          },
+          "b_burst_lengths_samples_summary": {
+            "count": 35,
+            "total": 117361,
+            "minimum": 247,
+            "maximum": 4000
+          },
+          "channel_burst_lengths_samples_summary": {
+            "count": 45,
+            "total": 227183,
+            "minimum": 722,
+            "maximum": 15747
+          },
+          "gap_lengths_samples_summary": {
+            "count": 44,
+            "total": 372817,
+            "minimum": 834,
+            "maximum": 39753
+          },
+          "eligible_gap_lengths_samples_summary": {
+            "count": 33,
+            "total": 324000,
+            "minimum": 4000,
+            "maximum": 36000
+          }
+        },
+        {
+          "n_samples": 600000,
+          "duration_s": 0.3,
+          "a_usage_fraction": 0.19102833333333333,
+          "b_usage_fraction": 0.18759166666666666,
+          "channel_usage_fraction": 0.37862,
+          "overlap_fraction": 0.0,
+          "idle_fraction": 0.62138,
+          "source_pair": "DEMO_Mini__DEMO_Mavic2",
+          "inserted_messages": 4,
+          "examples": 60,
+          "a_burst_lengths_samples_summary": {
+            "count": 37,
+            "total": 114617,
+            "minimum": 158,
+            "maximum": 4000
+          },
+          "b_burst_lengths_samples_summary": {
+            "count": 33,
+            "total": 112555,
+            "minimum": 36,
+            "maximum": 4000
+          },
+          "channel_burst_lengths_samples_summary": {
+            "count": 44,
+            "total": 227172,
+            "minimum": 158,
+            "maximum": 19053
+          },
+          "gap_lengths_samples_summary": {
+            "count": 44,
+            "total": 372828,
+            "minimum": 971,
+            "maximum": 28749
+          },
+          "eligible_gap_lengths_samples_summary": {
+            "count": 38,
+            "total": 320000,
+            "minimum": 4000,
+            "maximum": 24000
+          }
+        }
+      ],
+      "scope": "Current Member 3 TDMA implementation; overlap integration not validated.",
+      "activity_reference": "Stage-1 masks gated by emitted TDMA slots; not manually annotated ground truth."
+    },
+    "real_mavic": {
+      "status": "PASS",
+      "pairs": 1,
+      "examples": 400,
+      "inserted_messages": 95,
+      "statistics": [
+        {
+          "n_samples": 120000000,
+          "duration_s": 2.0,
+          "a_usage_fraction": 0.05825815833333333,
+          "b_usage_fraction": 0.04353355833333333,
+          "channel_usage_fraction": 0.10179171666666667,
+          "overlap_fraction": 0.0,
+          "idle_fraction": 0.8982082833333334,
+          "source_pair": "DJI_Mavic_Air__DJI_Mavic_Pro",
+          "inserted_messages": 95,
+          "examples": 400,
+          "a_burst_lengths_samples_summary": {
+            "count": 275,
+            "total": 6990979,
+            "minimum": 1050,
+            "maximum": 68855
+          },
+          "b_burst_lengths_samples_summary": {
+            "count": 243,
+            "total": 5224027,
+            "minimum": 48,
+            "maximum": 66208
+          },
+          "channel_burst_lengths_samples_summary": {
+            "count": 506,
+            "total": 12215006,
+            "minimum": 48,
+            "maximum": 71496
+          },
+          "gap_lengths_samples_summary": {
+            "count": 506,
+            "total": 107784994,
+            "minimum": 156,
+            "maximum": 1737204
+          },
+          "eligible_gap_lengths_samples_summary": {
+            "count": 249,
+            "total": 66480000,
+            "minimum": 120000,
+            "maximum": 1560000
+          }
+        }
+      ],
+      "scope": "Current Member 3 TDMA implementation; overlap integration not validated.",
+      "activity_reference": "Stage-1 masks gated by emitted TDMA slots; not manually annotated ground truth."
+    }
+  },
+  "configurations": {
+    "demo": {
+      "fs_hz": 60000000,
+      "fc_hz": 2437500000.0,
+      "activity_win_ms": 0.2,
+      "activity_k": 5.0,
+      "slot_ms": 2.0,
+      "min_gap_ms": 0.5,
+      "insert_prob": 0.4,
+      "sps": 20,
+      "rrc_beta": 0.35,
+      "use_real_messages": true,
+      "msg_power": 1.0,
+      "example_ms": 5.0,
+      "split_fracs": [
+        0.6,
+        0.2,
+        0.2
+      ],
+      "min_packet_overlap": 0.5,
+      "min_active_frac": 0.02,
+      "seed": 7
+    },
+    "real_mavic": {
+      "fs_hz": 60000000,
+      "fc_hz": 2437500000.0,
+      "activity_win_ms": 0.2,
+      "activity_k": 5.0,
+      "slot_ms": 2.0,
+      "min_gap_ms": 0.5,
+      "insert_prob": 0.4,
+      "sps": 20,
+      "rrc_beta": 0.35,
+      "use_real_messages": true,
+      "msg_power": 1.0,
+      "example_ms": 5.0,
+      "split_fracs": [
+        0.6,
+        0.2,
+        0.2
+      ],
+      "min_packet_overlap": 0.5,
+      "min_active_frac": 0.02,
+      "seed": 7
+    }
+  },
+  "validation_source_sha256": {
+    "src/swarmrf/clean_checks.py": "d3ddd138b0bea40a71350e9cf393c32c0d8957317d0c36b2dd21abd8fcc61ba4",
+    "tests/test_clean_validation.py": "50ced8b0614e44fed3cd61043b571e8078eea21569a73c79e0ecf4324cbf04df",
+    "scripts/check_clean_dataset.py": "8d01496b354435cbb94060f53042c1045c21c9a3e599eb34ec217a28f338c7de",
+    "scripts/run_mavic_validation.py": "b93f1e7b6ac059bbcd1eb1250b7936a13024fb313ee8c36e3a6fc5b612d8ebc8"
+  },
+  "limitations": [
+    "Current base is TDMA; overlap integration is pending.",
+    "Recording sample rate, center frequency and format follow project defaults, not independent capture metadata.",
+    "Two real recordings do not provide held-out model evaluation."
+  ]
+}
