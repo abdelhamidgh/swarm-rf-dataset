@@ -163,13 +163,19 @@ def test_header_saying_another_type_is_rejected():
     """Rewrite every header copy so it names a different (valid) type with its
     correct length. The body length then no longer fits, so the decoder must
     raise -- never return a message of the wrong type."""
+    from swarmrf.protocol.messages import whiten
     msg, bits = _packet(MsgType.BEACON, 6)
+    plain = list(whiten("".join(bits[HEADER_START:])))    # undo whitening to edit the header
     fake = format(list(MsgType).index(MsgType.ACK), "08b") + format(PAYLOAD_SIZES[MsgType.ACK], "08b")
     for copy in range(HEADER_REPEATS):
-        start = HEADER_START + copy * 16
-        bits[start:start + 16] = list(fake)
-    with pytest.raises(ValueError):
-        Message.parse_on_air_bits("".join(bits))
+        plain[copy * 16:copy * 16 + 16] = list(fake)
+    forged = PREAMBLE_BITS + whiten("".join(plain))
+    # sanity: the forged header really decodes as ACK (so the test checks the right thing)
+    from swarmrf.protocol.messages import _majority_vote
+    h = _majority_vote(whiten(forged[HEADER_START:])[:16 * HEADER_REPEATS], 16, HEADER_REPEATS)
+    assert h == fake
+    with pytest.raises(ValueError, match="body bits"):
+        Message.parse_on_air_bits(forged)
 
 
 def test_truncated_or_padded_packet_is_rejected():
@@ -221,3 +227,77 @@ def test_synthesis_packet_length_matches_protocol():
         iq, name = generate_packet(cfg, np.random.default_rng(seed), cfg.fs_hz)
         mt = MsgType(name)
         assert len(iq) == on_air_bits(mt) // 2 * cfg.sps
+
+
+# ===========================================================================
+# v3.1 tests -- protocol review, point 3 (whitening).
+# ===========================================================================
+from swarmrf.protocol.messages import whiten, whitening_bits     # noqa: E402
+
+
+def _spectral_lines_db(bitstr):
+    """How far the strongest spectral lines rise above the typical level inside
+    the signal's band, after the same QPSK/RRC shaping synthesis.py uses."""
+    import numpy as np
+    from swarmrf.synthesis import _qpsk_shape
+    cfg = Config()
+    iq = _qpsk_shape(np.array([int(c) for c in bitstr]), cfg.sps, cfg.rrc_beta)
+    spec = np.abs(np.fft.fft(iq, 1 << 18)) ** 2
+    band = spec[np.abs(np.fft.fftfreq(1 << 18)) < 0.5 / cfg.sps]
+    return 10 * np.log10(np.percentile(band, 99.9) / np.median(band))
+
+
+def test_whitening_stream_is_maximal_length():
+    """x^7 + x^4 + 1 is primitive: the stream repeats only after 127 bits and
+    each period holds 64 ones and 63 zeros."""
+    s = whitening_bits(127 * 2)
+    assert s[:127] == s[127:]
+    assert s[:127].count("1") == 64
+    # 127 different 7-bit windows in one period -> it cannot repeat any sooner
+    windows = {s[i:i + 7] for i in range(127)}            # every non-zero 7-bit pattern once
+    assert len(windows) == 127 and "0000000" not in windows
+
+
+def test_whitening_undoes_itself():
+    rng = random.Random(9)
+    for n in (1, 16, 127, 128, 2000):
+        x = "".join(rng.choice("01") for _ in range(n))
+        assert whiten(whiten(x)) == x
+
+
+@pytest.mark.parametrize("mt", list(MsgType))
+def test_preamble_untouched_and_no_extra_airtime(mt):
+    s = make_random_message(mt, random.Random(1), 1, 2, 3).build_on_air_bits()
+    assert s.startswith(PREAMBLE_BITS)
+    assert len(s) == on_air_bits(mt)
+
+
+@pytest.mark.parametrize("mt", list(MsgType))
+def test_repeated_copies_differ_on_air(mt):
+    """The point of whitening: no two copies look the same on the channel."""
+    s = make_random_message(mt, random.Random(2), 1, 2, 3).build_on_air_bits()
+    h = [s[HEADER_START + k * 16:HEADER_START + (k + 1) * 16] for k in range(HEADER_REPEATS)]
+    u = body_bits(mt)
+    b = [s[BODY_START + k * u:BODY_START + (k + 1) * u] for k in range(REPEAT_COUNTS[mt])]
+    assert len(set(h)) == HEADER_REPEATS
+    assert len(set(b)) == REPEAT_COUNTS[mt]
+
+
+def test_one_flipped_bit_on_air_is_one_flipped_bit_after_dewhitening():
+    """Whitening must not spread errors, or the majority vote would get worse."""
+    s = make_random_message(MsgType.TASK_ASSIGN, random.Random(3), 1, 2, 3).build_on_air_bits()
+    for i in (HEADER_START, BODY_START, len(s) - 1):
+        bad = list(s); _flip(bad, i)
+        diff = [a != b for a, b in zip(whiten(s[HEADER_START:]), whiten("".join(bad)[HEADER_START:]))]
+        assert sum(diff) == 1 and diff[i - HEADER_START]
+
+
+@pytest.mark.parametrize("mt", list(MsgType))
+def test_whitening_removes_spectral_lines(mt):
+    """Identical repeated copies put lines 21-30 dB above the band's typical
+    level; whitened packets must look like random bits (about 10 dB)."""
+    for seed in range(5):
+        s = make_random_message(mt, random.Random(seed), 1, 2, seed).build_on_air_bits()
+        plain = PREAMBLE_BITS + whiten(s[HEADER_START:])  # the same packet without whitening
+        assert _spectral_lines_db(plain) > 18             # the measurement does see the problem
+        assert _spectral_lines_db(s) < 13

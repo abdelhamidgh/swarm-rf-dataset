@@ -1,7 +1,8 @@
-# Inter-Drone Communication Protocol Spec (v3)
+# Inter-Drone Communication Protocol Spec (v3.1)
 
-**Status:** v3 — protocol review points 1, 4 and 8 implemented. Remaining review
-points (whitening, preamble, ACK fields, new message types) are separate changes.
+**Status:** v3.1 — protocol review points 1, 4, 8 (v3) and 3 (whitening, v3.1)
+implemented. Remaining review points (preamble, ACK fields, new message types) are
+separate changes.
 **Scope:** This protocol is entirely synthetic, designed for this project. It does not
 represent any real, standardized, or manufacturer-specific drone-to-drone protocol.
 
@@ -12,6 +13,7 @@ represent any real, standardized, or manufacturer-specific drone-to-drone protoc
 | 1. Vote ties | POSITION_REPORT 10, COLLISION_WARNING 12, TASK_ASSIGN 6 repeats (even: a vote could tie, and ties always resolved to 0) | All repeat counts odd |
 | 4. Finding the type | Type byte repeated inside every copy; decoder guessed the type by trying every type's total length, so all lengths had to be unique | Type and length sent first in a short header; decoder reads them, then splits the body |
 | 8. Checksum | CRC-8 (1 byte) | CRC-16/MCRF4XX (2 bytes), the CRC MAVLink uses |
+| 3. Whitening (v3.1) | Repeated copies identical on air: sharp spectral lines 21–30 dB above the band's typical level | Everything after the preamble XORed with a pseudo-random stream; lines at about 10 dB, the same as random bits |
 
 ## Transport Layer
 
@@ -22,6 +24,7 @@ no retransmission.
 
 ```
 [ PREAMBLE 32 bits ][ HEADER x 7 ][ BODY x N ]
+                    |<-------- whitened -------->|
 
 HEADER (2 bytes) = [msg_type][payload_len]
 BODY             = [src_id][dst_id][seq_no][payload][crc16 lo][crc16 hi]
@@ -39,6 +42,18 @@ BODY             = [src_id][dst_id][seq_no][payload][crc16 lo][crc16 hi]
 - **Body:** repeated N times (odd, per type) and majority-voted bit by bit.
 - **CRC-16:** computed over header + body (everything except the CRC itself), stored
   low byte first as in MAVLink. A header that votes to a wrong value fails the CRC.
+- **Whitening:** after building the repeated header and body, the sender XORs all of
+  it with one continuous pseudo-random bit stream; the receiver XORs the same stream
+  off again before voting. Because the stream keeps running across copies, every copy
+  is XORed with a different stretch of it, so no two copies look alike on air.
+  - Generator: 7-bit shift register, polynomial x⁷ + x⁴ + 1, seed `0x7F`. This is the
+    polynomial Bluetooth uses for data whitening (this is not a bit-exact Bluetooth
+    implementation: Bluetooth seeds it from the channel number). The stream repeats
+    every 127 bits.
+  - The preamble is not whitened: the receiver has to know it in advance to find the
+    packet.
+  - No airtime is added, and a bit flipped on air is exactly one flipped bit after
+    de-whitening, so the majority vote behaves as before.
 
 ## Message Format
 
@@ -73,6 +88,10 @@ be unique, but the decoder no longer depends on that.
 
 - **Repetition, not padding with junk bits:** repeating the real message gives
   redundancy against bit errors and fills the airtime the pipeline was tuned for.
+- **Whitening:** real radios scramble data so the signal looks like noise whatever the
+  content. Without it, our repetition made each packet one short pattern played 7–21
+  times, which left spectral lines a model could learn to spot instead of real signal
+  features.
 - **Odd repeat counts:** with an even count and exactly half the copies wrong, the
   vote ties. In testing, v2's even counts lost 145 of 300 packets with that much
   damage; odd counts lost none.
