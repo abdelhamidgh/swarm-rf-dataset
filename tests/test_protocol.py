@@ -47,3 +47,177 @@ def test_redundancy_survives_bit_flips():
         bits[pos] = "1" if bits[pos] == "0" else "0"
     rec = Message.parse_on_air_bits("".join(bits))
     assert rec.payload == msg.payload
+
+
+# ===========================================================================
+# v3 tests -- protocol review, points 1 (odd repeats), 4 (header first) and
+# 8 (CRC-16). Everything above this line is unchanged from v2.
+# ===========================================================================
+from swarmrf.config import Config                                    # noqa: E402
+from swarmrf.protocol.messages import (                              # noqa: E402
+    HEADER_BYTES, HEADER_REPEATS, body_bits, crc16, on_air_bits, on_air_ms,
+)
+
+HEADER_START = len(PREAMBLE_BITS)
+BODY_START = HEADER_START + HEADER_BYTES * 8 * HEADER_REPEATS
+
+
+def _flip(bits, i):
+    bits[i] = "1" if bits[i] == "0" else "0"
+
+
+def _packet(mt, seed=0):
+    msg = make_random_message(mt, random.Random(seed), src_id=1, dst_id=2, seq_no=seed % 256)
+    return msg, list(msg.build_on_air_bits())
+
+
+# ---- point 8: CRC-16 ------------------------------------------------------
+
+def test_crc16_is_mavlinks_crc():
+    """Standard check value for CRC-16/MCRF4XX, the CRC MAVLink uses."""
+    assert crc16(b"123456789") == 0x6F91
+
+
+@pytest.mark.parametrize("mt", list(MsgType))
+def test_crc16_catches_every_one_and_two_bit_error(mt):
+    raw = make_random_message(mt, random.Random(1), 1, 2, 3).serialize()
+    bits = int.from_bytes(raw, "big")
+    n = len(raw) * 8
+    for i in range(n):
+        for j in range(i, n):
+            bad = bits ^ (1 << i) ^ ((1 << j) if j != i else 0)
+            with pytest.raises(ValueError):
+                Message.deserialize(bad.to_bytes(len(raw), "big"))
+
+
+def test_checksum_is_two_bytes_low_byte_first():
+    msg = make_random_message(MsgType.ACK, random.Random(2), 1, 2, 3)
+    raw = msg.serialize()
+    assert raw[-2:] == msg.checksum.to_bytes(2, "little")
+    assert crc16(raw[:-2]) == msg.checksum
+
+
+# ---- point 1: odd repeat counts, no vote ties ------------------------------
+
+def test_all_repeat_counts_are_odd():
+    assert all(n % 2 == 1 for n in REPEAT_COUNTS.values())
+    assert HEADER_REPEATS % 2 == 1
+
+
+@pytest.mark.parametrize("mt", list(MsgType))
+def test_just_under_half_the_copies_wrong_is_always_recovered(mt):
+    """Regression for the tie bug: with N=10 and 5 wrong copies the old code
+    lost about half the packets. Now (N-1)/2 wrong copies must never matter."""
+    n, unit = REPEAT_COUNTS[mt], body_bits(mt)
+    for seed in range(50):
+        msg, bits = _packet(mt, seed)
+        for pos in (0, unit // 2, unit - 1):              # first, middle, last body bit
+            for copy in range((n - 1) // 2):
+                _flip(bits, BODY_START + copy * unit + pos)
+        rec = Message.parse_on_air_bits("".join(bits))
+        assert rec.payload == msg.payload and rec.msg_type == mt
+
+
+@pytest.mark.parametrize("mt", list(MsgType))
+def test_more_than_half_wrong_is_rejected_not_misread(mt):
+    """When the vote really is lost, the CRC must reject the packet."""
+    n, unit = REPEAT_COUNTS[mt], body_bits(mt)
+    msg, bits = _packet(mt, 4)
+    for copy in range((n + 1) // 2):
+        _flip(bits, BODY_START + copy * unit + 30)
+    with pytest.raises(ValueError):
+        Message.parse_on_air_bits("".join(bits))
+
+
+# ---- point 4: type read from the header, not guessed from length ----------
+
+def test_header_carries_type_and_length():
+    for i, mt in enumerate(MsgType):
+        raw = make_random_message(mt, random.Random(0), 1, 2, 0).serialize()
+        assert raw[0] == i and raw[1] == PAYLOAD_SIZES[mt]
+
+
+@pytest.mark.parametrize("mt", list(MsgType))
+def test_header_is_as_robust_as_the_weakest_body(mt):
+    """Losing the header loses the packet, so it must survive at least as much
+    damage as the least-repeated body: (min N - 1)/2 whole copies wrecked."""
+    wrecked = (min(REPEAT_COUNTS.values()) - 1) // 2      # 3 copies with TASK_ASSIGN's N=7
+    msg, bits = _packet(mt, 5)
+    for copy in range(wrecked):
+        for pos in range(HEADER_BYTES * 8):
+            _flip(bits, HEADER_START + copy * HEADER_BYTES * 8 + pos)
+    rec = Message.parse_on_air_bits("".join(bits))
+    assert rec.msg_type == mt and rec.payload == msg.payload
+
+
+def test_a_tie_would_lose_packets():
+    """Why counts must be odd: with an even count and exactly half the copies
+    wrong, the vote ties. Shown here on a hand-made even count."""
+    from swarmrf.protocol.messages import _majority_vote
+    copies = ["1"] * 5 + ["0"] * 5                        # true bit 1, half the copies wrong
+    assert _majority_vote("".join(copies), 1, 10) == "0"  # tie -> wrong answer
+    assert _majority_vote("".join(copies[:9]), 1, 9) == "1"  # odd count: 5 vs 4 -> right
+
+
+def test_header_saying_another_type_is_rejected():
+    """Rewrite every header copy so it names a different (valid) type with its
+    correct length. The body length then no longer fits, so the decoder must
+    raise -- never return a message of the wrong type."""
+    msg, bits = _packet(MsgType.BEACON, 6)
+    fake = format(list(MsgType).index(MsgType.ACK), "08b") + format(PAYLOAD_SIZES[MsgType.ACK], "08b")
+    for copy in range(HEADER_REPEATS):
+        start = HEADER_START + copy * 16
+        bits[start:start + 16] = list(fake)
+    with pytest.raises(ValueError):
+        Message.parse_on_air_bits("".join(bits))
+
+
+def test_truncated_or_padded_packet_is_rejected():
+    _, bits = _packet(MsgType.POSITION_REPORT, 7)
+    s = "".join(bits)
+    for bad in (s[:-8], s + "0" * 8, s[:BODY_START - 1]):
+        with pytest.raises(ValueError):
+            Message.parse_on_air_bits(bad)
+
+
+def test_decoder_does_not_need_unique_lengths(monkeypatch):
+    """Point 4's purpose: give two types the SAME total length and the decoder
+    must still tell them apart, because the type comes from the header."""
+    import swarmrf.protocol.messages as m
+    # The v2 collision: 72-bit BEACON body x 17 == 136-bit POSITION_REPORT body x 9.
+    monkeypatch.setitem(m.REPEAT_COUNTS, MsgType.BEACON, 17)          # 72 x 17 = 1224
+    monkeypatch.setitem(m.REPEAT_COUNTS, MsgType.POSITION_REPORT, 9)  # 136 x 9 = 1224
+    assert m.on_air_bits(MsgType.BEACON) == m.on_air_bits(MsgType.POSITION_REPORT)
+    for mt in (MsgType.BEACON, MsgType.POSITION_REPORT):
+        msg = make_random_message(mt, random.Random(8), 1, 2, 9)
+        rec = Message.parse_on_air_bits(msg.build_on_air_bits())
+        assert rec.msg_type == mt and rec.payload == msg.payload
+
+
+# ---- durations still fit the pipeline --------------------------------------
+
+@pytest.mark.parametrize("mt", list(MsgType))
+def test_duration_fits_gap_budget(mt):
+    """0.2 ms floor of the validated envelope; packet + 0.1 ms margin on each
+    side must fit the smallest gap Member 1's gap finder keeps."""
+    cfg = Config()
+    ms = on_air_ms(mt, symbol_rate=cfg.fs_hz / cfg.sps)
+    assert 0.2 <= ms
+    assert ms + 2 * 0.1 <= cfg.min_gap_ms
+
+
+def test_durations_stay_close_together():
+    """Point 10: types must not be told apart by duration alone."""
+    ms = [on_air_ms(mt) for mt in MsgType]
+    assert max(ms) - min(ms) < 0.06
+
+
+def test_synthesis_packet_length_matches_protocol():
+    """End-to-end: the IQ burst synthesis.py makes is exactly the protocol's length."""
+    import numpy as np
+    from swarmrf.synthesis import generate_packet
+    cfg = Config()
+    for seed in range(20):
+        iq, name = generate_packet(cfg, np.random.default_rng(seed), cfg.fs_hz)
+        mt = MsgType(name)
+        assert len(iq) == on_air_bits(mt) // 2 * cfg.sps
