@@ -301,3 +301,91 @@ def test_whitening_removes_spectral_lines(mt):
         plain = PREAMBLE_BITS + whiten(s[HEADER_START:])  # the same packet without whitening
         assert _spectral_lines_db(plain) > 18             # the measurement does see the problem
         assert _spectral_lines_db(s) < 13
+
+
+# ===========================================================================
+# v3.2 tests -- protocol review, point 9 (preamble).
+# ===========================================================================
+from swarmrf.protocol.messages import (                              # noqa: E402
+    BARKER_13, PREAMBLE_MAX_ERRORS, preamble_errors,
+)
+
+OLD_PREAMBLE = "11010010111001011101001011100101"     # v3.1: one 16-bit pattern written twice
+AGREED_TOLERANCE = 3     # protocol review: accept the preamble with up to 3 wrong bits
+
+
+def _waveform_sidelobe(bits):
+    """Receiver's view: slide the shaped preamble over itself one symbol at a
+    time; return the best misaligned match as a fraction of the aligned match."""
+    import numpy as np
+    from swarmrf.synthesis import _qpsk_shape
+    cfg = Config()
+    w = _qpsk_shape(np.array([int(c) for c in bits]), cfg.sps, cfg.rrc_beta)
+    peak = abs(np.vdot(w, w))
+    return max(abs(np.vdot(w[:len(w) - k], w[k:]))
+               for k in range(cfg.sps, len(w), cfg.sps)) / peak
+
+
+def test_preamble_is_barker_13():
+    """Barker property: every misaligned match of the chips is at most 1 (of 13)."""
+    assert len(BARKER_13) == 13
+    for k in range(1, 13):
+        assert abs(sum(a * b for a, b in zip(BARKER_13, BARKER_13[k:]))) <= 1
+    pairs = [PREAMBLE_BITS[i:i + 2] for i in range(0, len(PREAMBLE_BITS), 2)]
+    assert pairs == ["00" if c > 0 else "10" for c in BARKER_13]
+
+
+def test_preamble_symbols_are_exact_opposites():
+    """'00' and '10' must land on opposite QPSK points in synthesis.py, or the
+    Barker property is lost after modulation."""
+    import numpy as np
+    from swarmrf.synthesis import _qpsk_shape
+    a = _qpsk_shape(np.array([0, 0] * 8), 1, 0.35)
+    b = _qpsk_shape(np.array([1, 0] * 8), 1, 0.35)
+    assert np.allclose(a, -b)
+
+
+def test_preamble_matches_sharply_on_the_waveform():
+    assert _waveform_sidelobe(OLD_PREAMBLE) > 0.4      # the old problem is visible (~48%)
+    assert _waveform_sidelobe(PREAMBLE_BITS) < 0.2     # Barker-13: ~13.5%
+
+
+@pytest.mark.parametrize("mt", list(MsgType))
+@pytest.mark.parametrize("wrong", range(AGREED_TOLERANCE + 1))
+def test_preamble_with_a_few_wrong_bits_is_accepted(mt, wrong):
+    rng = random.Random(wrong)
+    msg, bits = _packet(mt, 10 + wrong)
+    for i in rng.sample(range(len(PREAMBLE_BITS)), wrong):
+        _flip(bits, i)
+    assert preamble_errors("".join(bits)) == wrong
+    rec = Message.parse_on_air_bits("".join(bits))
+    assert rec.msg_type == mt and rec.payload == msg.payload
+
+
+def test_preamble_with_too_many_wrong_bits_is_rejected():
+    rng = random.Random(11)
+    for trial in range(20):
+        _, bits = _packet(MsgType.BEACON, trial)
+        for i in rng.sample(range(len(PREAMBLE_BITS)), AGREED_TOLERANCE + 1):
+            _flip(bits, i)
+        with pytest.raises(ValueError, match="Preamble"):
+            Message.parse_on_air_bits("".join(bits))
+
+
+def test_random_bits_almost_never_pass_as_a_preamble():
+    """Exact chance is (1 + 26 + 325 + 2600) / 2**26 = 4.4e-5 per try."""
+    from math import comb
+    n = len(PREAMBLE_BITS)
+    exact = sum(comb(n, k) for k in range(PREAMBLE_MAX_ERRORS + 1)) / 2 ** n
+    assert exact < 1e-4
+    rng = random.Random(12)
+    tries = 100_000
+    hits = sum(preamble_errors("".join(rng.choice("01") for _ in range(n))) <= PREAMBLE_MAX_ERRORS
+               for _ in range(tries))
+    assert hits < 20                                    # expected about 4
+
+
+def test_too_short_input_is_rejected():
+    for bad in ("", PREAMBLE_BITS[:10]):
+        with pytest.raises(ValueError):
+            Message.parse_on_air_bits(bad)
