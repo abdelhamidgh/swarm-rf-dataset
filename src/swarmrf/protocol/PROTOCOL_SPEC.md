@@ -1,106 +1,127 @@
-# Inter-Drone Communication Protocol Spec (v2 — grounded in real pipeline data)
+# Inter-Drone Communication Protocol Spec (v3.2)
 
-**Status:** Draft for team review — finalize together before freezing.
+**Status:** v3.2 — protocol review points 1, 4, 8 (v3), 3 (whitening, v3.1), 9
+(preamble, v3.2) and 10 (durations documented, v3) implemented. Remaining review
+points (ACK fields, new message types, ACK rules) are separate changes.
 **Scope:** This protocol is entirely synthetic, designed for this project. It does not
 represent any real, standardized, or manufacturer-specific drone-to-drone protocol.
 
-## Why this version differs from the first draft
+## What changed from v2
 
-The original message sizes were sized against theoretical constraints ("does it fit in
-the gap"). Once checked against the *actual, already-validated* Task 3 pipeline
-parameters — 20 samples/symbol at 60 MS/s (3 Msym/s effective rate), QPSK, packet
-durations drawn from [0.2, 1.0] ms — real message content turned out to be far too
-short (0.01-0.03 ms) to match. Dropping messages in at that size would silently change
-the detection difficulty the team already tuned and validated (AUC=0.68,
-accuracy=0.748 on `interdrone_present`, per `readiness_report.md`).
-
-This version adds a preamble and payload repetition so every message type lands back
-inside the existing, validated 0.2-1.0 ms envelope — Member 2's job becomes swapping
-the *content* of the packets for real messages, not re-tuning the whole experiment.
+| Review point | v2 | v3 |
+|---|---|---|
+| 1. Vote ties | POSITION_REPORT 10, COLLISION_WARNING 12, TASK_ASSIGN 6 repeats (even: a vote could tie, and ties always resolved to 0) | All repeat counts odd |
+| 4. Finding the type | Type byte repeated inside every copy; decoder guessed the type by trying every type's total length, so all lengths had to be unique | Type and length sent first in a short header; decoder reads them, then splits the body |
+| 8. Checksum | CRC-8 (1 byte) | CRC-16/MCRF4XX (2 bytes), the CRC MAVLink uses |
+| 3. Whitening (v3.1) | Repeated copies identical on air: sharp spectral lines 21–30 dB above the band's typical level | Everything after the preamble XORed with a pseudo-random stream; lines at about 10 dB, the same as random bits |
+| 9. Preamble (v3.2) | 32-bit pattern made of one 16-bit pattern written twice: a misaligned match reached ~48% of the true peak; decoder demanded an exact match | 13-chip Barker code (26 bits): misaligned matches at most ~13.5%; up to 3 wrong bits accepted |
 
 ## Transport Layer
 
 Unacknowledged datagram (UDP-like), connectionless. No handshake, no session state,
-no retransmission — real drone links are fast-moving and packet loss is tolerable.
+no retransmission.
 
 ## On-Air Packet Structure
 
 ```
-[ PREAMBLE (16 symbols, fixed sync sequence) ][ MESSAGE, repeated N times ]
+[ PREAMBLE 26 bits ][ HEADER x 7 ][ BODY x N ]
+                    |<-------- whitened -------->|
+
+HEADER (2 bytes) = [msg_type][payload_len]
+BODY             = [src_id][dst_id][seq_no][payload][crc16 lo][crc16 hi]
 ```
 
-- **Preamble:** a fixed 16-symbol sequence, identical across all messages. Gives
-  Member 2's synthesis code a realistic sync/detection anchor (real RF bursts almost
-  always start this way) and adds a small, constant duration floor.
-- **Repetition (N):** the serialized message (header + payload + CRC) is repeated
-  N times back-to-back, where N is chosen per message type so the total on-air
-  duration lands inside the pipeline's existing [0.2, 1.0] ms target band. This is a
-  simple redundancy/spreading scheme — realistic for a noisy, low-power link, and
-  gives Member 3's validation something concrete to check (does recovered content
-  match across repeats?).
+- **Preamble:** the 13-chip Barker code `+ + + + + − − + + − + − +`, one chip per
+  QPSK symbol: +1 → bits `00` (1+1j), −1 → bits `10` (−1−1j), the opposite point under
+  `synthesis.py`'s constellation. 26 bits, identical on every packet, never whitened.
+  - A receiver finds a packet by sliding the known preamble along the signal and
+    looking for the best match. A Barker code matches strongly at exactly one position:
+    on the shaped waveform, every misaligned match is at most ~13.5% of the true peak
+    (the old pattern reached ~48%). Barker codes are real sync sequences; 802.11b uses
+    an 11-chip one.
+  - The decoder accepts the preamble with up to 3 of its 26 bits wrong, instead of
+    demanding an exact match. Random bits pass that test with chance
+    (1 + 26 + 325 + 2600) / 2²⁶ ≈ 4.4 × 10⁻⁵.
+- **Header:** message type and payload length, repeated a fixed 7 times and
+  majority-voted. Because its length is fixed, the decoder always knows where it
+  ends, reads the type, and from the type knows the body's size and repeat count. No
+  length guessing. The header is repeated because losing it loses the whole packet;
+  7 copies protect it at least as well as the least-repeated body (TASK_ASSIGN, 7).
+  Real radios do the same: the 802.11a SIGNAL field is always sent at the most robust
+  rate.
+- **Body:** repeated N times (odd, per type) and majority-voted bit by bit.
+- **CRC-16:** computed over header + body (everything except the CRC itself), stored
+  low byte first as in MAVLink. A header that votes to a wrong value fails the CRC.
+- **Whitening:** after building the repeated header and body, the sender XORs all of
+  it with one continuous pseudo-random bit stream; the receiver XORs the same stream
+  off again before voting. Because the stream keeps running across copies, every copy
+  is XORed with a different stretch of it, so no two copies look alike on air.
+  - Generator: 7-bit shift register, polynomial x⁷ + x⁴ + 1, seed `0x7F`. This is the
+    polynomial Bluetooth uses for data whitening (this is not a bit-exact Bluetooth
+    implementation: Bluetooth seeds it from the channel number). The stream repeats
+    every 127 bits.
+  - The preamble is not whitened: the receiver has to know it in advance to find the
+    packet.
+  - No airtime is added, and a bit flipped on air is exactly one flipped bit after
+    de-whitening, so the majority vote behaves as before.
 
-## Message Format (per repeat)
+## Message Format
 
-| Field     | Type          | Notes                                                       |
-|-----------|---------------|----------------------------------------------------------------|
-| msg_type  | enum          | BEACON, ACK, POSITION_REPORT, COLLISION_WARNING, TASK_ASSIGN   |
-| src_id    | int (1 byte)  | 1 = Drone 1, 2 = Drone 2                                        |
-| dst_id    | int (1 byte)  | 0 = broadcast, or a specific drone id                           |
-| seq_no    | int (1 byte)  | increments per message, wraps at 256                            |
-| payload   | bytes         | size depends on msg_type                                        |
-| checksum  | uint8 (CRC-8) | over header + payload                                            |
+| Field       | Size     | Where  | Notes                                                        |
+|-------------|----------|--------|--------------------------------------------------------------|
+| msg_type    | 1 byte   | header | BEACON, ACK, POSITION_REPORT, COLLISION_WARNING, TASK_ASSIGN |
+| payload_len | 1 byte   | header | must equal the type's payload size                           |
+| src_id      | 1 byte   | body   | sender id                                                    |
+| dst_id      | 1 byte   | body   | 0 = broadcast, or a specific node id                         |
+| seq_no      | 1 byte   | body   | increments per message, wraps at 256                         |
+| payload     | varies   | body   | size depends on msg_type                                     |
+| checksum    | 2 bytes  | body   | CRC-16/MCRF4XX over header + body; check value 0x6F91        |
 
 ## Message Types, Sizes, and Repeat Counts
 
-Computed against the pipeline's actual symbol rate (3 Msym/s = 20 samples/symbol
-@ 60 MS/s), QPSK (2 bits/symbol), 16-symbol preamble:
+At the pipeline's 3 Msym/s (60 MS/s, 20 samples/symbol), QPSK (2 bits/symbol).
+Total bits = 26 preamble + 112 header (16 × 7) + body bits × N.
 
-| msg_type          | Payload | Wire bytes | Base symbols | Repeats (N) | Final duration |
-|-------------------|---------|------------|---------------|--------------|------------------|
-| BEACON            | 4 B     | 9 B        | 36            | 17           | ~0.209 ms        |
-| ACK               | 2 B     | 7 B        | 28            | 21           | ~0.201 ms        |
-| POSITION_REPORT   | 12 B    | 17 B       | 68            | 10           | ~0.232 ms        |
-| COLLISION_WARNING | 8 B     | 13 B       | 52            | 12           | ~0.213 ms        |
-| TASK_ASSIGN       | 20 B    | 25 B       | 100           | 6            | ~0.205 ms        |
+| msg_type          | Payload | Body bytes | Repeats (N) | Total bits | Duration |
+|-------------------|---------|------------|-------------|------------|----------|
+| BEACON            | 4 B     | 9 B        | 15          | 1218       | 0.203 ms |
+| ACK               | 2 B     | 7 B        | 21          | 1314       | 0.219 ms |
+| POSITION_REPORT   | 12 B    | 17 B       | 9           | 1362       | 0.227 ms |
+| COLLISION_WARNING | 8 B     | 13 B       | 11          | 1282       | 0.214 ms |
+| TASK_ASSIGN       | 20 B    | 25 B       | 7           | 1538       | 0.256 ms |
 
-All five types land in a tight band (~0.20-0.23 ms) — comfortably inside the
-pipeline's validated [0.2, 1.0] ms envelope, near the short end, leaving headroom for
-longer variants (e.g. TASK_ASSIGN with a larger payload) without exceeding 1.0 ms.
-
-**Note:** POSITION_REPORT uses 10 repeats (not 9). With 9 repeats its on-air body was
-1224 bits — identical to BEACON's — so a decoder could not tell the two types apart by
-length. Ten repeats makes every message type's on-air length unique.
+All packets last 0.20–0.26 ms. With the insertion step's 0.1 ms margin on each side,
+the longest needs 0.456 ms, inside the 0.5 ms minimum gap. Total lengths happen to
+be unique, but the decoder no longer depends on that.
 
 ## Justification
 
-- **Preamble + repetition, not padding with junk bits:** repeating the real message is
-  both more realistic (matches how low-power spread links actually improve
-  reliability) and directly useful for validation — Member 3 can check that the
-  decoded repeats agree, which junk padding could not offer.
-- **Duration matched to the existing pipeline, not re-derived from scratch:** keeps
-  the whole experiment's calibration (SNR sweep, insert probability, gap-fit logic)
-  valid without rerunning Member 3's validation from zero.
-- **All 5 types cluster near 0.2 ms** rather than spreading across the full 0.2-1.0 ms
-  range: intentional for v1 — keeps every message type's difficulty roughly
-  comparable. A future iteration could deliberately vary repeat count further to make
-  larger messages (e.g. TASK_ASSIGN) harder to detect than small ones (e.g. BEACON),
-  if the team wants message-type detection to be a graded-difficulty task.
+- **Repetition, not padding with junk bits:** repeating the real message gives
+  redundancy against bit errors and fills the airtime the pipeline was tuned for.
+- **Whitening:** real radios scramble data so the signal looks like noise whatever the
+  content. Without it, our repetition made each packet one short pattern played 7–21
+  times, which left spectral lines a model could learn to spot instead of real signal
+  features.
+- **Odd repeat counts:** with an even count and exactly half the copies wrong, the
+  vote ties. In testing, v2's even counts lost 145 of 300 packets with that much
+  damage; odd counts lost none.
+- **Uniform durations (deliberate, not realistic):** real messages vary in length with
+  their content. All types are kept at about 0.2–0.26 ms so every message fits the
+  smallest gap and a model cannot identify the type from duration alone. This is a
+  dataset design choice, not a property of real drone traffic.
 
 ## Explicitly Out of Scope
 
-- Any task-specific labels (e.g., friendly/foe, threat level) — reserved for a future
-  phase, not built here.
+- Task-specific labels (friendly/foe, threat level) — a future phase.
 - Acknowledgement/retry logic — modeled as unacknowledged/best-effort.
-- Forward error correction beyond simple repetition — no interleaving, no Reed-Solomon,
-  etc. Repetition alone is the redundancy mechanism for this version.
+- Forward error correction beyond repetition.
 
 ## Open Decisions For Team Review
 
-1. Confirm 16-symbol preamble length is appropriate, or adjust.
-2. Confirm whether all message types should cluster at ~0.2ms (simple, v1) or be
-   deliberately spread across the full 0.2-1.0ms range for graded difficulty (v2 idea).
-3. Confirm CRC-8 is sufficient, or decide on an alternative.
-4. Confirm this preserves compatibility with Member 3's existing SNR sweep
-   ([-3, 15] dB) and insert probability (0.4) without needing to re-validate — should
-   be true since duration, not content, was the variable that mattered to the
-   pipeline's noise/detection model.
+1. ~~Preamble length.~~ **Decided:** 13-symbol Barker code, up to 3 wrong bits accepted.
+2. ~~Cluster at ~0.2 ms or spread to 1.0 ms.~~ **Decided:** keep clustered (0.20–0.26 ms),
+   see Justification.
+3. ~~CRC-8 sufficient?~~ **Decided:** CRC-16/MCRF4XX.
+4. Compatibility with the insertion step: compared with v2, packet lengths changed by
+   at most +0.051 ms (TASK_ASSIGN, 0.205 → 0.256 ms), and all stay within the 0.5 ms
+   minimum gap. Member 3 to confirm against the current fixed-level insertion step.

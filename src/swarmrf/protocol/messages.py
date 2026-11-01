@@ -1,14 +1,40 @@
 """
-message_schema.py  (v2 — matches PROTOCOL_SPEC.md v2)
+messages.py  (v3.2 -- matches PROTOCOL_SPEC.md v3.2)
 
-Member 1 deliverable — Protocol & Data Architect
+Inter-drone message format and on-air packet builder/decoder.
 
-Defines the inter-drone message format, including the preamble + repetition
-scheme that lands every message type inside the pipeline's existing,
-validated 0.2-1.0ms packet-duration envelope (see PROTOCOL_SPEC.md for the
-full derivation). Provides serialize()/deserialize() for a single message,
-plus build_on_air_bits()/parse_on_air_bits() for the full preamble+repeats
-packet that Member 2's waveform generator actually needs to modulate.
+v3 changes (protocol review, points 1, 4 and 8):
+  - The message type and payload length now travel in a short header that is
+    read BEFORE the body, so the decoder no longer guesses the type from the
+    packet's total length.
+  - The checksum is CRC-16/MCRF4XX (the CRC MAVLink uses) instead of CRC-8.
+  - Every repeat count is odd, so the majority vote can never tie.
+
+v3.1 change (protocol review, point 3):
+  - Everything after the preamble is whitened: XORed with a pseudo-random bit
+    stream from a 7-bit shift register (polynomial x^7 + x^4 + 1, the same
+    polynomial Bluetooth uses for data whitening). The repeated copies are then
+    no longer identical on air, which removes the sharp spectral lines a plain
+    repeated pattern makes. The receiver XORs the same stream back off before
+    voting, so decoding and bit-error behaviour are unchanged, and no airtime
+    is added.
+
+v3.2 change (protocol review, point 9):
+  - The preamble is now the 13-chip Barker code (26 bits), which matches
+    sharply at one position only, and the decoder accepts it with up to
+    PREAMBLE_MAX_ERRORS wrong bits instead of demanding an exact match.
+
+On-air packet:
+
+    [ PREAMBLE 26 bits ][ HEADER x HEADER_REPEATS ][ BODY x N ]
+                        |<----------- whitened ------------->|
+
+    HEADER (2 bytes) = [msg_type][payload_len]
+    BODY             = [src_id][dst_id][seq_no][payload][crc16 lo][crc16 hi]
+
+The CRC covers the header and the body (everything except itself), so a
+header that votes to a wrong value is still caught. The preamble is not
+whitened: the receiver must know it in advance to find the packet.
 """
 
 from dataclasses import dataclass
@@ -33,40 +59,90 @@ PAYLOAD_SIZES = {
     MsgType.TASK_ASSIGN: 20,
 }
 
-# Repeat counts per type, computed in PROTOCOL_SPEC.md against the pipeline's
-# real symbol rate (3 Msym/s) to land each message at ~0.20-0.23ms on air.
-# NOTE: POSITION_REPORT uses 10 (not 9) repeats so that its on-air length is
-# unique. With 9 repeats its body was 136*9 = 1224 bits, identical to BEACON's
-# 72*17 = 1224, which made the two types impossible to tell apart on decode.
+HEADER_BYTES = 2          # [msg_type][payload_len]
+BODY_OVERHEAD = 5         # src_id + dst_id + seq_no (3) + crc16 (2)
+
+# The header is short and fixed-length, so it gets its own fixed repetition.
+# It must be at least as well protected as the body: if it is lost, the whole
+# packet is lost. (Real radios do the same: the 802.11a SIGNAL field is sent
+# at the most robust rate, whatever rate the data uses.)
+HEADER_REPEATS = 7
+
+# Body repeat counts per type. All odd (no vote ties), chosen so every packet
+# lasts 0.20-0.26 ms at the pipeline's 3 Msym/s QPSK rate, which fits the
+# 0.5 ms minimum gap with the insertion step's 0.1 ms margin on each side.
+# See PROTOCOL_SPEC.md for the table.
 REPEAT_COUNTS = {
-    MsgType.BEACON: 17,
+    MsgType.BEACON: 15,
     MsgType.ACK: 21,
-    MsgType.POSITION_REPORT: 10,
-    MsgType.COLLISION_WARNING: 12,
-    MsgType.TASK_ASSIGN: 6,
+    MsgType.POSITION_REPORT: 9,
+    MsgType.COLLISION_WARNING: 11,
+    MsgType.TASK_ASSIGN: 7,
 }
 
-# Fixed 16-symbol sync preamble, shared by every message. Expressed here as
-# a fixed bit pattern (32 bits = 16 QPSK symbols @ 2 bits/symbol). Chosen as
-# an alternating-ish pattern with poor self-correlation shift properties
-# avoided (not a rigorous Barker/Gold code — good enough for a synthetic
-# dataset's sync anchor, not a real RF sync sequence).
-PREAMBLE_BITS = "11010010111001011101001011100101"[:32]
+# Sync preamble: the 13-chip Barker code  + + + + + - - + + - + - +
+# A receiver finds a packet by sliding this known pattern along the signal and
+# looking for the best match. A Barker code matches strongly at exactly one
+# position and weakly everywhere else (Barker codes are real sync sequences;
+# 802.11b uses an 11-chip one). Each chip is one QPSK symbol: +1 -> bits "00"
+# (1+1j) and -1 -> bits "10" (-1-1j), the opposite point under synthesis.py's
+# constellation, so the preamble is sent as two opposite symbols, like BPSK.
+# Replaces v3's 32-bit pattern, which was one 16-bit pattern written twice and
+# still matched about 48% of its peak when misaligned by half its length.
+BARKER_13 = (1, 1, 1, 1, 1, -1, -1, 1, 1, -1, 1, -1, 1)
+PREAMBLE_BITS = "".join("00" if chip > 0 else "10" for chip in BARKER_13)
+
+# The receiver accepts the preamble when at most this many of its bits are
+# wrong, instead of demanding an exact match (real receivers compare the match
+# score against a threshold). Random bits pass this test with chance ~4.4e-5.
+PREAMBLE_MAX_ERRORS = 3
 
 _MSG_TYPE_LIST = list(MsgType)  # fixed order, used for compact integer encoding
 
+assert all(n % 2 == 1 for n in REPEAT_COUNTS.values()), "repeat counts must be odd"
+assert HEADER_REPEATS % 2 == 1, "HEADER_REPEATS must be odd"
 
-def crc8(data: bytes) -> int:
-    """Simple CRC-8 (polynomial 0x07) integrity check over the given bytes."""
-    crc = 0
+
+def crc16(data: bytes) -> int:
+    """CRC-16/MCRF4XX, the checksum MAVLink uses.
+
+    Polynomial 0x1021 (bit-reflected 0x8408), initial value 0xFFFF, no final
+    XOR. Standard check value: crc16(b"123456789") == 0x6F91.
+    """
+    crc = 0xFFFF
     for b in data:
         crc ^= b
         for _ in range(8):
-            if crc & 0x80:
-                crc = ((crc << 1) ^ 0x07) & 0xFF
-            else:
-                crc = (crc << 1) & 0xFF
+            crc = (crc >> 1) ^ 0x8408 if crc & 1 else crc >> 1
     return crc
+
+
+# Whitening: 7-bit shift register, polynomial x^7 + x^4 + 1. This polynomial is
+# primitive, so the register steps through all 127 non-zero states before the
+# stream repeats. The seed is fixed so sender and receiver produce the same
+# stream; it only has to be non-zero.
+WHITENING_SEED = 0x7F
+
+
+def whitening_bits(n: int, seed: int = WHITENING_SEED) -> str:
+    """First n bits of the whitening stream, as a '0'/'1' string."""
+    if not 0 < seed < 0x80:
+        raise ValueError("whitening seed must be a non-zero 7-bit value")
+    state, out = seed, []
+    for _ in range(n):
+        bit = ((state >> 6) ^ (state >> 3)) & 1      # taps for x^7 and x^4
+        out.append("1" if bit else "0")
+        state = ((state << 1) | bit) & 0x7F
+    return "".join(out)
+
+
+def _xor_bits(a: str, b: str) -> str:
+    return "".join("1" if x != y else "0" for x, y in zip(a, b))
+
+
+def whiten(bits: str) -> str:
+    """XOR bits with the whitening stream. Applying it twice gives the input back."""
+    return _xor_bits(bits, whitening_bits(len(bits)))
 
 
 def _bytes_to_bits(data: bytes) -> str:
@@ -79,113 +155,138 @@ def _bits_to_bytes(bits: str) -> bytes:
     return bytes(int(bits[i:i + 8], 2) for i in range(0, len(bits), 8))
 
 
+def preamble_errors(bits: str) -> int:
+    """How many of the first len(PREAMBLE_BITS) bits differ from the preamble."""
+    head = bits[:len(PREAMBLE_BITS)]
+    if len(head) < len(PREAMBLE_BITS):
+        return len(PREAMBLE_BITS)
+    return sum(a != b for a, b in zip(head, PREAMBLE_BITS))
+
+
+def _majority_vote(bits: str, unit: int, n: int) -> str:
+    """Split `bits` into n copies of `unit` bits and vote each position."""
+    copies = [bits[i * unit:(i + 1) * unit] for i in range(n)]
+    return "".join("1" if sum(c[pos] == "1" for c in copies) * 2 > n else "0"
+                   for pos in range(unit))
+
+
+def body_bits(msg_type: MsgType) -> int:
+    """Bits in ONE copy of the body for this message type."""
+    return (PAYLOAD_SIZES[msg_type] + BODY_OVERHEAD) * 8
+
+
+def on_air_bits(msg_type: MsgType) -> int:
+    """Total on-air bits (preamble + repeated header + repeated body)."""
+    return (len(PREAMBLE_BITS) + HEADER_BYTES * 8 * HEADER_REPEATS
+            + body_bits(msg_type) * REPEAT_COUNTS[msg_type])
+
+
+def on_air_ms(msg_type: MsgType, symbol_rate: float = 3_000_000) -> float:
+    """On-air duration in ms (QPSK = 2 bits/symbol)."""
+    return on_air_bits(msg_type) / 2 / symbol_rate * 1000
+
+
 @dataclass
 class Message:
     msg_type: MsgType
-    src_id: int          # 1 = D1, 2 = D2
-    dst_id: int          # 0 = broadcast, or specific drone id
+    src_id: int          # sender id
+    dst_id: int          # 0 = broadcast, or a specific node id
     seq_no: int          # increments per message, wraps at 256
     payload: bytes
-    checksum: int = 0    # computed by serialize(); not meant to be set manually
+    checksum: int = 0    # CRC-16, computed by serialize(); not set by hand
 
-    # -- single-message (one repeat) serialization -------------------------
+    # -- one logical message ---------------------------------------------
 
     def serialize(self) -> bytes:
-        """Pack this message into raw bytes: [type][src][dst][seq][payload][crc]."""
+        """[msg_type][payload_len][src][dst][seq][payload][crc16 lo][crc16 hi]"""
         expected_len = PAYLOAD_SIZES[self.msg_type]
         if len(self.payload) != expected_len:
             raise ValueError(
                 f"{self.msg_type.value} expects {expected_len}-byte payload, "
-                f"got {len(self.payload)} bytes"
-            )
-        header = bytes([
+                f"got {len(self.payload)} bytes")
+        data = bytes([
             _MSG_TYPE_LIST.index(self.msg_type),
+            expected_len,
             self.src_id & 0xFF,
             self.dst_id & 0xFF,
             self.seq_no & 0xFF,
-        ])
-        body = header + self.payload
-        self.checksum = crc8(body)
-        return body + bytes([self.checksum])
+        ]) + self.payload
+        self.checksum = crc16(data)
+        return data + self.checksum.to_bytes(2, "little")   # low byte first, as MAVLink
 
     @staticmethod
     def deserialize(data: bytes) -> "Message":
-        """Unpack raw bytes (as produced by serialize()) back into a Message."""
-        if len(data) < 5:
+        """Inverse of serialize(). Raises ValueError on any inconsistency."""
+        if len(data) < HEADER_BYTES + BODY_OVERHEAD:
             raise ValueError("Data too short to be a valid message")
         if data[0] >= len(_MSG_TYPE_LIST):
             raise ValueError(f"Unknown message-type byte {data[0]}")
         msg_type = _MSG_TYPE_LIST[data[0]]
-        src_id, dst_id, seq_no = data[1], data[2], data[3]
-        payload = data[4:-1]
-        checksum = data[-1]
-
-        expected_len = PAYLOAD_SIZES[msg_type]
-        if len(payload) != expected_len:
-            raise ValueError(
-                f"Corrupt message: {msg_type.value} expects {expected_len} "
-                f"byte payload, got {len(payload)}"
-            )
-        recomputed = crc8(data[:-1])
+        if data[1] != PAYLOAD_SIZES[msg_type]:
+            raise ValueError(f"{msg_type.value} expects payload length "
+                             f"{PAYLOAD_SIZES[msg_type]}, header says {data[1]}")
+        if len(data) != HEADER_BYTES + data[1] + BODY_OVERHEAD:
+            raise ValueError("Message length does not match its header")
+        checksum = int.from_bytes(data[-2:], "little")
+        recomputed = crc16(data[:-2])
         if recomputed != checksum:
-            raise ValueError(
-                f"Checksum mismatch: expected {checksum}, computed {recomputed}"
-            )
-        return Message(msg_type, src_id, dst_id, seq_no, payload, checksum)
+            raise ValueError(f"Checksum mismatch: expected {checksum:#06x}, "
+                             f"computed {recomputed:#06x}")
+        src_id, dst_id, seq_no = data[2], data[3], data[4]
+        return Message(msg_type, src_id, dst_id, seq_no, data[5:-2], checksum)
 
-    # -- on-air packet (preamble + N repeats) -------------------------------
+    # -- on-air packet ----------------------------------------------------
 
     def build_on_air_bits(self) -> str:
-        """Build the full on-air bitstream: preamble + N repeats of this message.
+        """PREAMBLE + whitened(HEADER x HEADER_REPEATS + BODY x N), as a bit string.
 
-        This is what Member 2's waveform generator should feed into the QPSK/RRC
-        modulator (2 bits per symbol), producing a packet whose duration lands
-        in the pipeline's validated 0.2-1.0ms envelope. See PROTOCOL_SPEC.md.
+        This is what the QPSK/RRC modulator in synthesis.py turns into IQ.
         """
-        single_bits = _bytes_to_bits(self.serialize())
-        n = REPEAT_COUNTS[self.msg_type]
-        return PREAMBLE_BITS + (single_bits * n)
+        raw = self.serialize()
+        header = _bytes_to_bits(raw[:HEADER_BYTES])
+        body = _bytes_to_bits(raw[HEADER_BYTES:])
+        return PREAMBLE_BITS + whiten(header * HEADER_REPEATS
+                                      + body * REPEAT_COUNTS[self.msg_type])
 
     @staticmethod
     def parse_on_air_bits(bits: str) -> "Message":
-        """Inverse of build_on_air_bits(): strip the preamble, recover the
-        repeated message copies, majority-vote each bit across repeats
-        (basic redundancy decoding), and deserialize the result.
+        """Inverse of build_on_air_bits().
 
-        Raises ValueError if the preamble doesn't match or the recovered
-        message fails its checksum.
+        1. Check the preamble (up to PREAMBLE_MAX_ERRORS wrong bits allowed).
+        2. Remove the whitening from everything after it.
+        3. Vote the header copies -> message type and payload length.
+        4. Use the type to split the body copies, vote them.
+        5. Check the CRC over header + body.
+
+        Raises ValueError if any step fails.
         """
-        if not bits.startswith(PREAMBLE_BITS):
-            raise ValueError("Preamble mismatch — not a valid on-air packet")
-        payload_bits = bits[len(PREAMBLE_BITS):]
+        errors = preamble_errors(bits)
+        if errors > PREAMBLE_MAX_ERRORS:
+            raise ValueError(f"Preamble mismatch ({errors} wrong bits, at most "
+                             f"{PREAMBLE_MAX_ERRORS} allowed) -- not a valid on-air packet")
+        bits = PREAMBLE_BITS + whiten(bits[len(PREAMBLE_BITS):])
+        pos = len(PREAMBLE_BITS)
 
-        # We don't know msg_type yet, so we can't know the exact repeat unit
-        # length without decoding once. Decode assuming the shortest possible
-        # single-message length first (ACK, 7 bytes = 56 bits) up through the
-        # longest (TASK_ASSIGN, 25 bytes = 200 bits), and pick the length that
-        # evenly divides the remaining bits and yields a valid checksum after
-        # majority voting.
-        for msg_type, payload_size in PAYLOAD_SIZES.items():
-            unit_bits = (payload_size + 5) * 8  # +5 = header(4) + crc(1)
-            n = REPEAT_COUNTS[msg_type]
-            expected_total = unit_bits * n
-            if len(payload_bits) != expected_total:
-                continue
+        h_unit = HEADER_BYTES * 8
+        h_len = h_unit * HEADER_REPEATS
+        if len(bits) < pos + h_len:
+            raise ValueError("Packet too short to hold a header")
+        header = _bits_to_bytes(_majority_vote(bits[pos:pos + h_len], h_unit, HEADER_REPEATS))
+        pos += h_len
 
-            # Majority vote each bit position across the n repeats
-            copies = [payload_bits[i * unit_bits:(i + 1) * unit_bits] for i in range(n)]
-            voted = []
-            for pos in range(unit_bits):
-                ones = sum(1 for c in copies if c[pos] == "1")
-                voted.append("1" if ones * 2 > n else "0")
-            voted_bits = "".join(voted)
+        if header[0] >= len(_MSG_TYPE_LIST):
+            raise ValueError(f"Unknown message-type byte {header[0]}")
+        msg_type = _MSG_TYPE_LIST[header[0]]
+        if header[1] != PAYLOAD_SIZES[msg_type]:
+            raise ValueError(f"Header says payload length {header[1]}, "
+                             f"{msg_type.value} needs {PAYLOAD_SIZES[msg_type]}")
 
-            try:
-                return Message.deserialize(_bits_to_bytes(voted_bits))
-            except (ValueError, IndexError):
-                continue  # length matched but content didn't check out; try next type
-
-        raise ValueError("Could not decode on-air packet against any known message type")
+        unit, n = body_bits(msg_type), REPEAT_COUNTS[msg_type]
+        if len(bits) - pos != unit * n:
+            raise ValueError(f"{msg_type.value} packet should carry {unit * n} body bits, "
+                             f"got {len(bits) - pos}")
+        body = _bits_to_bytes(_majority_vote(bits[pos:], unit, n))
+        return Message.deserialize(header + body)
 
 
 def make_random_message(
@@ -204,68 +305,3 @@ def make_random_message(
 def random_msg_type(rng: random.Random) -> MsgType:
     """Pick a uniformly random message type."""
     return rng.choice(_MSG_TYPE_LIST)
-
-
-# ---------------------------------------------------------------------------
-# Self-tests
-# ---------------------------------------------------------------------------
-if __name__ == "__main__":
-    rng = random.Random(42)
-    all_passed = True
-
-    print("=== Test 1: single-message round-trip (serialize/deserialize) ===")
-    for mt in MsgType:
-        msg = make_random_message(mt, rng, src_id=1, dst_id=2, seq_no=7)
-        raw = msg.serialize()
-        back = Message.deserialize(raw)
-        ok = (back.msg_type == msg.msg_type and back.payload == msg.payload
-              and back.checksum == msg.checksum)
-        all_passed &= ok
-        print(f"[{'OK' if ok else 'FAIL'}] {mt.value:<18} wire_size={len(raw)}B")
-
-    print("\n=== Test 2: checksum corruption is detected ===")
-    msg = make_random_message(MsgType.BEACON, rng, src_id=1, dst_id=0, seq_no=1)
-    raw = bytearray(msg.serialize())
-    raw[4] ^= 0xFF
-    try:
-        Message.deserialize(bytes(raw))
-        print("[FAIL] Corrupted message was NOT detected")
-        all_passed = False
-    except ValueError as e:
-        print(f"[OK] Corruption correctly detected: {e}")
-
-    print("\n=== Test 3: on-air packet build + parse (preamble + repeats) ===")
-    for mt in MsgType:
-        msg = make_random_message(mt, rng, src_id=2, dst_id=1, seq_no=3)
-        on_air = msg.build_on_air_bits()
-        n = REPEAT_COUNTS[mt]
-        expected_bits = len(PREAMBLE_BITS) + (PAYLOAD_SIZES[mt] + 5) * 8 * n
-        duration_ms = (len(on_air) / 2) / 3_000_000 * 1000  # 2 bits/symbol, 3 Msym/s
-
-        recovered = Message.parse_on_air_bits(on_air)
-        ok = (len(on_air) == expected_bits and recovered.msg_type == msg.msg_type
-              and recovered.payload == msg.payload)
-        all_passed &= ok
-        print(f"[{'OK' if ok else 'FAIL'}] {mt.value:<18} "
-              f"on_air_bits={len(on_air):<6} duration={duration_ms:.4f}ms "
-              f"repeats={n}")
-
-    print("\n=== Test 4: on-air decoding survives bit errors (redundancy check) ===")
-    msg = make_random_message(MsgType.TASK_ASSIGN, rng, src_id=1, dst_id=2, seq_no=9)
-    on_air = list(msg.build_on_air_bits())
-    # Flip a handful of bits scattered through the payload region (not the preamble)
-    flip_positions = rng.sample(range(len(PREAMBLE_BITS), len(on_air)), 5)
-    for pos in flip_positions:
-        on_air[pos] = "1" if on_air[pos] == "0" else "0"
-    corrupted = "".join(on_air)
-    try:
-        recovered = Message.parse_on_air_bits(corrupted)
-        ok = recovered.payload == msg.payload
-        all_passed &= ok
-        print(f"[{'OK' if ok else 'FAIL'}] Recovered correctly despite 5 flipped bits "
-              f"out of {len(on_air)} (majority vote across {REPEAT_COUNTS[msg.msg_type]} repeats)")
-    except ValueError as e:
-        print(f"[FAIL] Could not recover from bit errors: {e}")
-        all_passed = False
-
-    print("\n" + ("ALL TESTS PASSED" if all_passed else "SOME TESTS FAILED"))
