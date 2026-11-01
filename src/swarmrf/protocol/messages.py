@@ -1,5 +1,5 @@
 """
-messages.py  (v3 -- matches PROTOCOL_SPEC.md v3)
+messages.py  (v3.1 -- matches PROTOCOL_SPEC.md v3.1)
 
 Inter-drone message format and on-air packet builder/decoder.
 
@@ -10,15 +10,26 @@ v3 changes (protocol review, points 1, 4 and 8):
   - The checksum is CRC-16/MCRF4XX (the CRC MAVLink uses) instead of CRC-8.
   - Every repeat count is odd, so the majority vote can never tie.
 
+v3.1 change (protocol review, point 3):
+  - Everything after the preamble is whitened: XORed with a pseudo-random bit
+    stream from a 7-bit shift register (polynomial x^7 + x^4 + 1, the same
+    polynomial Bluetooth uses for data whitening). The repeated copies are then
+    no longer identical on air, which removes the sharp spectral lines a plain
+    repeated pattern makes. The receiver XORs the same stream back off before
+    voting, so decoding and bit-error behaviour are unchanged, and no airtime
+    is added.
+
 On-air packet:
 
     [ PREAMBLE 32 bits ][ HEADER x HEADER_REPEATS ][ BODY x N ]
+                        |<----------- whitened ------------->|
 
     HEADER (2 bytes) = [msg_type][payload_len]
     BODY             = [src_id][dst_id][seq_no][payload][crc16 lo][crc16 hi]
 
 The CRC covers the header and the body (everything except itself), so a
-header that votes to a wrong value is still caught.
+header that votes to a wrong value is still caught. The preamble is not
+whitened: the receiver must know it in advance to find the packet.
 """
 
 from dataclasses import dataclass
@@ -86,6 +97,34 @@ def crc16(data: bytes) -> int:
         for _ in range(8):
             crc = (crc >> 1) ^ 0x8408 if crc & 1 else crc >> 1
     return crc
+
+
+# Whitening: 7-bit shift register, polynomial x^7 + x^4 + 1. This polynomial is
+# primitive, so the register steps through all 127 non-zero states before the
+# stream repeats. The seed is fixed so sender and receiver produce the same
+# stream; it only has to be non-zero.
+WHITENING_SEED = 0x7F
+
+
+def whitening_bits(n: int, seed: int = WHITENING_SEED) -> str:
+    """First n bits of the whitening stream, as a '0'/'1' string."""
+    if not 0 < seed < 0x80:
+        raise ValueError("whitening seed must be a non-zero 7-bit value")
+    state, out = seed, []
+    for _ in range(n):
+        bit = ((state >> 6) ^ (state >> 3)) & 1      # taps for x^7 and x^4
+        out.append("1" if bit else "0")
+        state = ((state << 1) | bit) & 0x7F
+    return "".join(out)
+
+
+def _xor_bits(a: str, b: str) -> str:
+    return "".join("1" if x != y else "0" for x, y in zip(a, b))
+
+
+def whiten(bits: str) -> str:
+    """XOR bits with the whitening stream. Applying it twice gives the input back."""
+    return _xor_bits(bits, whitening_bits(len(bits)))
 
 
 def _bytes_to_bits(data: bytes) -> str:
@@ -173,29 +212,31 @@ class Message:
     # -- on-air packet ----------------------------------------------------
 
     def build_on_air_bits(self) -> str:
-        """PREAMBLE + HEADER x HEADER_REPEATS + BODY x N, as a bit string.
+        """PREAMBLE + whitened(HEADER x HEADER_REPEATS + BODY x N), as a bit string.
 
         This is what the QPSK/RRC modulator in synthesis.py turns into IQ.
         """
         raw = self.serialize()
         header = _bytes_to_bits(raw[:HEADER_BYTES])
         body = _bytes_to_bits(raw[HEADER_BYTES:])
-        return (PREAMBLE_BITS + header * HEADER_REPEATS
-                + body * REPEAT_COUNTS[self.msg_type])
+        return PREAMBLE_BITS + whiten(header * HEADER_REPEATS
+                                      + body * REPEAT_COUNTS[self.msg_type])
 
     @staticmethod
     def parse_on_air_bits(bits: str) -> "Message":
         """Inverse of build_on_air_bits().
 
         1. Check the preamble.
-        2. Vote the header copies -> message type and payload length.
-        3. Use the type to split the body copies, vote them.
-        4. Check the CRC over header + body.
+        2. Remove the whitening from everything after it.
+        3. Vote the header copies -> message type and payload length.
+        4. Use the type to split the body copies, vote them.
+        5. Check the CRC over header + body.
 
         Raises ValueError if any step fails.
         """
         if not bits.startswith(PREAMBLE_BITS):
             raise ValueError("Preamble mismatch -- not a valid on-air packet")
+        bits = PREAMBLE_BITS + whiten(bits[len(PREAMBLE_BITS):])
         pos = len(PREAMBLE_BITS)
 
         h_unit = HEADER_BYTES * 8
