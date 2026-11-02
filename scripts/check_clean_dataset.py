@@ -13,10 +13,10 @@ import numpy as np
 import pandas as pd
 from swarmrf.config import Config
 from swarmrf.io import load_conditioned, read_catalog
-from swarmrf.overlay import tdma_overlay
+from swarmrf.overlay import overlap_overlay
 from swarmrf.synthesis import synthesize_and_insert
 from swarmrf.assembly import recording_ids, pair_seed
-from swarmrf.clean_checks import check_insertions, check_labels, channel_statistics
+from swarmrf.clean_checks import check_insertions, check_labels, channel_statistics, runs
 
 
 def audit(catalog_path, outdir):
@@ -41,17 +41,23 @@ def audit(catalog_path, outdir):
         seen_pairs.add(pair)
         x,a,ma = load_conditioned(ra.conditioned_npz_path)
         y,b,mb = load_conditioned(rb.conditioned_npz_path)
-        before,slots,gaps,meta = tdma_overlay(x,a,ma,y,b,mb,cfg)
+        # Replay EXACTLY what assembly.run_batch does for one pair (free overlap, no turns).
+        before,gaps,meta = overlap_overlay(x,a,ma,y,b,mb,cfg)
+        if cfg.background == "recorded":
+            n = len(before)
+            before = (x[:n]+y[:n]).astype(np.complex64)
         fs = meta["fs_hz"]
         assert fs == metadata["fs_hz"], "saved sample rate mismatch"
         after,expected_log = synthesize_and_insert(before,gaps,cfg,
             np.random.default_rng(pair_seed(pair,cfg.seed)),fs)
-        aa,bb = np.zeros(len(before),bool),np.zeros(len(before),bool)
-        for slot in slots:
-            s,e = slot["start_sample"],slot["end_sample"]
-            if slot["owner"] == "D1": aa[s:e] = a[s:e]
-            else: bb[s:e] = b[s:e]
-        placed = check_insertions(before,after,gaps,expected_log,aa|bb,cfg.msg_power,fs)
+        aa,bb = np.asarray(a[:len(before)],bool),np.asarray(b[:len(before)],bool)
+        # Independent gap check: recompute from the masks with a different routine.
+        min_len = int(cfg.min_gap_ms*1e-3*fs)
+        assert [(g["start_sample"],g["end_sample"]) for g in gaps] == \
+            [(s,e) for s,e in runs(~(aa|bb)) if e-s >= min_len], "gap list differs from masks"
+        if cfg.background == "zero":      # Level 0: exact silence outside both drones' bursts
+            assert not before[~(aa|bb)].any(), "non-zero samples outside drone activity in clean mode"
+        placed = check_insertions(before,after,gaps,expected_log,aa|bb,cfg.msg_power,fs,slot_ms=cfg.slot_ms)
         total_inserted += placed
         actual_log = logs[logs.source_pair == pair].to_dict("records")
         assert len(actual_log) == len(expected_log), "saved log length mismatch"
@@ -88,8 +94,8 @@ def audit(catalog_path, outdir):
     assert total_inserted > 0, "no inserted messages: insertion checks would be vacuous"
     result = {"status":"PASS","pairs":len(summaries),"examples":len(labels),
               "inserted_messages":total_inserted,"statistics":summaries,
-              "scope":"Current Member 3 TDMA implementation; overlap integration not validated.",
-              "activity_reference":"Stage-1 masks gated by emitted TDMA slots; not manually annotated ground truth."}
+              "scope":"Member 3 clean-insertion pipeline with free overlap (overlap_overlay) and message-TDMA slots.",
+              "activity_reference":"Stage-1 activity masks of each recording (drones overlap freely); not manually annotated ground truth."}
     (outdir / "clean_checks.json").write_text(json.dumps(result,indent=2),encoding="utf-8")
     print(f"PASS: {len(summaries)} pairs, {len(labels)} examples, {total_inserted} inserted messages")
     return result
