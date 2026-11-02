@@ -1,6 +1,6 @@
 # Member 4: clean pipeline validation
 
-Base: Member 3 `de85235`. Work belongs on `member4/validation`; Member 3 reviews
+Code revision reviewed: `fa9f630`. Work belongs on `member4/validation-v2`; Member 3 reviews
 the PR before merge. Existing assertions have not been removed or weakened.
 The existing demo test now reads its UTF-8 report explicitly on Windows.
 
@@ -26,8 +26,7 @@ report before rerunning, so failed audits do not leave stale success evidence.
 
 - All intervals are half-open `[start, end)` and lengths are in samples; divide
   by the sample rate for seconds.
-- Clean means **no added noise**. The real recordings may contain natural
-  receiver noise; it is preserved outside inserted packets.
+- In background=zero mode, samples outside both drone activity masks are exactly zero before message insertion. Samples inside active bursts may retain recorded noise.
 - Measure power on the added message, not on the total background-plus-message.
 - A packet counts if at least 50% of its length lies inside an example. A packet
   split exactly in half counts in both examples. Dataset-wide counts therefore
@@ -36,15 +35,10 @@ report before rerunning, so failed audits do not leave stale success evidence.
   A window containing a full packet plus a small fragment is present, not partial.
 - Channel usage is the union of both activity masks; overlap is their
   intersection. Adding per-drone occupancy double-counts collisions.
-- Physical silent runs and eligible insertion gaps differ: the current overlay
-  admits only fully silent slots and enforces a minimum gap length. Both sets
-  of lengths appear separately in `clean_checks.json`.
+- Eligible gaps are joint silent runs meeting the configured minimum length. Message sender-slot rules are checked separately.
 - These checks validate consistency with Stage-1 activity masks, not the
   scientific accuracy of the detector or realism of the message protocol.
-- This base branch still uses strict TDMA. Member 1's overlap work is absent.
-  Its integration must update the audit's activity extraction and add a real
-  overlapping-pipeline case. Synthetic overlap statistics passing do not prove
-  the pipeline supports simultaneous drones.
+- Recordings use overlap_overlay without forced turns; simultaneous activity is allowed. Synthetic messages use alternating sender slots. Both build and audit call overlap_overlay.
 - The dataset audit replays synthesis for saved-IQ consistency; the invariant
   checks and expected label arithmetic are separate from generation code.
 
@@ -63,8 +57,7 @@ its corpus consists of synthetic stand-ins, not real Mavic recordings.
 
 ## Real Mavic Air / Mavic Pro validation
 
-Full-file validation passed on 1 November 2026 under the project's default
-recording settings. To reproduce with the two files in Downloads:
+Full-file build and audit passed at code revision fa9f630 under the saved configuration; see MEMBER4_RESULTS.md and MEMBER4_EVIDENCE.json. To reproduce with the two files in Downloads:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/run_mavic_validation.py --input-dir "$env:USERPROFILE\Downloads"
@@ -90,5 +83,4 @@ verified acquisition configuration and create a catalog with the fields in
 verified recording metadata, not supplied files. An audit with zero inserted
 messages fails explicitly; investigate insufficient gaps before claiming power
 or placement validation. Two recordings suffice for pipeline checks but not
-held-out model evaluation. Real-recording and overlap integration results must
-remain marked pending until actually run.
+held-out model evaluation. Real-recording build and audit have passed with overlap_overlay; this does not establish model generalization.
