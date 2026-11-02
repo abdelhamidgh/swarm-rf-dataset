@@ -35,14 +35,25 @@ def channel_statistics(mask_a, mask_b, fs):
     }
 
 
-def check_insertions(before, after, gaps, log, activity, msg_power, fs):
-    """Raise AssertionError on invalid placement, power, log or skip reason."""
+SKIP_REASONS = {"not_selected", "gap_too_short", "did_not_fit", "outside_slot"}
+
+
+def check_insertions(before, after, gaps, log, activity, msg_power, fs, slot_ms=None):
+    """Raise AssertionError on invalid placement, power, log or skip reason.
+
+    Pass slot_ms (cfg.slot_ms) to also verify the message-TDMA rules: slot k
+    belongs to drone 1 when k is even and drone 2 when odd, a packet must lie
+    inside ONE slot, and every "outside_slot" skip must be geometrically real.
+    Without slot_ms the slot rules are not checked (older callers keep working).
+    """
     assert before.shape == after.shape == activity.shape, "shape mismatch"
     assert np.isfinite(before).all() and np.isfinite(after).all(), "nonfinite IQ"
     assert len(gaps) == len(log), "one log entry required per gap"
     assert msg_power > 0 and fs > 0
     covered = np.zeros(len(before), bool)
     margin = int(0.0001 * fs)
+    slot_len = int(slot_ms * 1e-3 * fs) if slot_ms is not None else None
+    assert slot_len is None or slot_len > 0, "slot_ms too small"
     previous_end = 0
     count = 0
     for i, (gap, record) in enumerate(zip(gaps, log)):
@@ -53,17 +64,31 @@ def check_insertions(before, after, gaps, log, activity, msg_power, fs):
         assert (record["gap_id"], record["gap_start"], record["gap_end"]) == (i, s, e)
         if not record["inserted"]:
             reason = record.get("skip_reason")
-            assert reason in {"not_selected", "gap_too_short", "did_not_fit"}, "invalid skip_reason"
+            assert reason in SKIP_REASONS, "invalid skip_reason"
             if reason == "gap_too_short":
                 assert e-s <= 2*margin, "incorrect gap_too_short"
-            if reason == "did_not_fit":
-                assert e-s > 2*margin, "incorrect did_not_fit"
+            if reason in ("did_not_fit", "outside_slot"):
+                assert e-s > 2*margin, f"incorrect {reason}"
+            if reason == "outside_slot" and slot_len is not None:
+                k = record["slot_index"]
+                a, b = s+margin, e-margin
+                lo, hi = max(a, k*slot_len), min(b, (k+1)*slot_len)
+                assert lo < hi, "outside_slot: slot does not intersect the usable gap"
+                assert hi-lo < b-a, "outside_slot claimed, but the slot spans the whole usable gap"
+                assert record["slot_owner"] == (1 if k % 2 == 0 else 2), "outside_slot: wrong slot owner"
             continue
         assert record.get("skip_reason") == ""
         p, q = record["pkt_start"], record["pkt_end"]
         assert s+margin <= p < q <= e-margin, "packet outside usable gap"
         assert not covered[p:q].any(), "overlapping packets"
         assert not activity[p:q].any(), "packet overlaps drone burst"
+        if slot_len is not None:
+            k = p // slot_len
+            assert (q-1) // slot_len == k, "packet crosses a slot boundary"
+            owner = 1 if k % 2 == 0 else 2
+            assert record["slot_index"] == k, "logged slot_index wrong"
+            assert record["slot_owner"] == owner == record["src_id"], "packet sent in the wrong drone's slot"
+            assert record["dst_id"] == 3 - owner, "dst_id must be the other drone"
         covered[p:q] = True
         assert record["msg_power"] == msg_power, "logged power mismatch"
         added = after[p:q].astype(np.complex128) - before[p:q]
