@@ -2,9 +2,12 @@
     "generated_utc":  "2026-11-02T21:18:21.0158151Z",
     "code_revision":  "fa9f6301b53d68cb80fa4b8b978f3b68457ff58c",
     "pytest":  {
-                   "collected":  146,
-                   "note":  "Collection verified; previous passing runs reported by student, not rerun in this review.",
-                   "previous_passed_reported":  146
+                   "passed":  146,
+                   "duration_seconds":  49.07,
+                   "code_revision":  "e90b94f64cfa7a3f654a666cd6f9f3161c53134b",
+                   "verified_date":  "2026-11-03",
+                   "command":  "python -m pytest -q --tb=short -rs 2\u003e\u00261 | Select-Object -Last 40",
+                   "evidence":  "Console output: 146 passed in 49.07s"
                },
     "audits":  {
                    "real":  {

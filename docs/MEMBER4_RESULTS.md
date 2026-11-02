@@ -9,7 +9,7 @@ Documentation updated: 2026-11-03 (Asia/Amman).
 | Check | Result | Evidence |
 |---|---|---|
 | Test collection | 146 tests collected | pytest --collect-only |
-| Previous test runs | 146 passed, as reported by the student; not rerun during this review | 42 validation + 92 overlap/protocol + 12 pipeline |
+| Full test suite | 146 passed in 49.07s | Console output; 2026-11-03; revision e90b94f |
 | Demo build and audit | PASS: 8 pairs, 480 examples, 44 inserted messages | Console output; out/clean_checks.json |
 | Full real-recording build and audit | PASS: 1 pair, 400 examples, 225 inserted messages | Console output; out_real/clean_checks.json |
 
