@@ -8,6 +8,8 @@ Scope: week plan, "Drones overlapping + finding gaps".
 We take two real single-drone recordings from DroneDetect and put them on one
 shared channel. The old pipeline forced the drones to take strict turns (TDMA).
 The new overlap mode lets them transmit at the same time, like real drones.
+The recordings stay as recorded and may overlap; TDMA (taking turns) applies
+only to the inter-drone messages, not to the recordings (supervisor decision).
 Then it finds every **gap**: a stretch of time where **neither drone is
 transmitting**. Gaps are the only places where inter-drone messages may be
 inserted later (Member 3). The result is a gap file plus checks that prove the
@@ -125,12 +127,45 @@ the small difference is quiet stretches shorter than 0.5 ms.
 Why the old method showed fewer gaps: strict turns discard half of each drone's
 real activity, and a "gap" could sit on a real burst of the other drone.
 
-Results for the other pairs: to be added after the full `run_gaps.py` run.
+### All 10 pairs (5 recordings, overlap mode)
+
+Command: `python src/run_gaps.py`. All six checks pass for every pair.
+
+| Pair | Gaps | Gap time | Both drones on at once |
+|---|---|---|---|
+| Mavic Air + Mavic Pro | 594 | 79.2% | 0.80% |
+| Mavic Air + Phantom 4 | 559 | 72.6% | 1.54% |
+| Mavic Air + Inspire 2 | 511 | 76.9% | 0.81% |
+| Mavic Air + Mavic Pro 2 | 643 | 76.7% | 1.31% |
+| Mavic Pro + Phantom 4 | 552 | 75.4% | 1.44% |
+| Mavic Pro + Inspire 2 | 505 | 80.0% | 0.94% |
+| Mavic Pro + Mavic Pro 2 | 648 | 79.6% | 1.24% |
+| Phantom 4 + Inspire 2 | 469 | 73.9% | 2.15% |
+| Phantom 4 + Mavic Pro 2 | 623 | 72.9% | 1.90% |
+| Inspire 2 + Mavic Pro 2 | 564 | 77.4% | 1.42% |
+
+Across the 10 pairs:
+
+| | Min | Mean | Max |
+|---|---|---|---|
+| Gaps per pair | 469 | 567 | 648 |
+| Gap time | 72.6% | 76.5% | 80.0% |
+| Overlap | 0.80% | 1.36% | 2.15% |
+
+What this shows:
+- Every pair gives hundreds of gaps, so there is plenty of room for messages.
+- Overlap is small in every pair (0.8% to 2.2%). That is expected for two
+  independent drones that are each busy only a small part of the time (Mavic
+  Air and Inspire 2 are each on about 11%; the duty cycle of the other drones was
+  not measured here). Real overlap is rare in these recordings.
+- The largest overlap is Phantom 4 + Inspire 2 and the smallest is
+  Mavic Air + Mavic Pro. The differences between pairs are small.
 
 ## Known limits
 
-- Overlap is rare for this pair (0.8%). That matches two independent drones that
-  are each on about 11% of the time. It is a property of these recordings.
+- Overlap is rare in every pair (0.8% to 2.2%). That matches independent drones
+  that are each busy only a small part of the time. It is a property of these
+  recordings.
 - The masks come from a simple power threshold. If a gap looks wrong in the
   picture, the fix belongs in Stage 1 (`conditioning.py`), which needs a team
   decision first.
