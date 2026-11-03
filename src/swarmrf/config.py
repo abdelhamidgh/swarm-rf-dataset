@@ -16,19 +16,18 @@ class Config:
     activity_win_ms: float = 0.2     # sliding window for the power envelope
     activity_k: float = 5.0          # threshold = k * median(envelope)
 
-    # --- TDMA overlay (Stage 2) ---
-    slot_ms: float = 2.0             # length of each TDMA slot
+    # --- combining the drones (Stage 2) ---
     min_gap_ms: float = 0.5          # ignore silent gaps shorter than this
+    background: str = "zero"         # "zero" = Level 0: exact silence between bursts
+                                     # "recorded" = keep the recordings' natural background
 
     # --- synthesis + injection (Stage 4) ---
+    slot_ms: float = 2.0             # TDMA slots for inter-drone MESSAGES: D1, D2, D1, ... from sample 0
     insert_prob: float = 0.4         # fraction of silent gaps that get a packet
-    snr_min_db: float = -3.0
-    snr_max_db: float = 15.0
     sps: int = 20                    # samples per QPSK symbol
     rrc_beta: float = 0.35           # root-raised-cosine roll-off
     use_real_messages: bool = True   # True: real protocol msgs; False: random bits
-    variant: str = "easy"            # "easy" | "hard" (hard adds a noise floor)
-    noise_frac: float = 0.05         # noise-floor power as a fraction of signal power
+    msg_power: float = 1.0           # fixed message power; recordings are normalized to average power 1.0
 
     # --- assembly + labeling (Stage 5) ---
     example_ms: float = 5.0          # length of each labeled example

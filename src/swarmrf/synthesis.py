@@ -1,16 +1,18 @@
 """Stage 4 — Message synthesis + injection  (Members 2 / C).
 
-Turn protocol messages into baseband IQ bursts and inject them into a subset of
-the silent gaps at controlled, correctly-referenced SNRs.
+Turn protocol messages into baseband IQ bursts and insert them into a subset of
+the silent gaps.
 
-SNR: each packet is scaled against the background power measured in its own
-gap (after any "hard" noise floor is added), so the logged snr_db matches the
-signal a receiver actually sees.
+Clean stage: messages are inserted with one fixed power and no added noise.
+Noise, SNR and radio impairments are applied later, in a separate stage, on
+top of this validated clean output.
 """
 import random
 import numpy as np
 
 from .protocol.messages import MsgType, make_random_message
+
+RANDOM_PACKET_S = 0.2e-3   # random-bit packets last as long as a real protocol message
 
 
 def rrc_taps(beta, sps, span_symbols=8):
@@ -46,84 +48,94 @@ def _qpsk_shape(bits, sps, beta):
     return pulse / np.sqrt(p) if p > 0 else pulse
 
 
-def generate_packet(cfg, rng, fs, max_cfo_hz=500.0):
+def generate_packet(cfg, rng, fs, src_id=1, dst_id=2, seq_no=0):
     """Make one inter-drone packet -> (iq_burst, msg_type_name).
 
-    Real protocol message (default) or a random-bit QPSK burst. Adds a small
-    carrier-frequency offset for realism. Returns unit average power.
+    Real protocol message (default) from drone `src_id` to drone `dst_id`, or a
+    random-bit QPSK burst of the same length (~0.2 ms). Clean: no frequency
+    drift or other impairments (those belong to the later noise stage).
+    Returns unit average power.
     """
     if cfg.use_real_messages:
         std_rng = random.Random(int(rng.integers(0, 1_000_000)))
         mt = std_rng.choice(list(MsgType))
-        msg = make_random_message(mt, std_rng, src_id=1, dst_id=2)
+        msg = make_random_message(mt, std_rng, src_id=src_id, dst_id=dst_id, seq_no=seq_no)
         bits = np.array([int(b) for b in msg.build_on_air_bits()])
         name = mt.value
     else:
-        dur = rng.uniform(cfg.packet_min_ms * 1e-3 if hasattr(cfg, "packet_min_ms") else 0.2e-3,
-                          0.5e-3)
-        nsym = max(4, int(dur * fs / cfg.sps))
+        nsym = int(RANDOM_PACKET_S * fs / cfg.sps)          # same length as a real message
         bits = rng.integers(0, 2, size=nsym * 2)
         name = "RANDOM_QPSK"
 
-    pulse = _qpsk_shape(bits, cfg.sps, cfg.rrc_beta)
-    # carrier frequency offset (hardware drift)
-    cfo = rng.uniform(-max_cfo_hz, max_cfo_hz)
-    t = np.arange(len(pulse)) / fs
-    pulse = pulse * np.exp(1j * 2 * np.pi * cfo * t).astype(np.complex64)
-    p = np.mean(np.abs(pulse) ** 2)
-    return (pulse / np.sqrt(p) if p > 0 else pulse), name
-
-
-def noise_floor_power(combined_iq, noise_frac):
-    """Power of the extra noise floor added in "hard" mode: a fraction of the
-    stream's average signal power."""
-    return (float(np.mean(np.abs(combined_iq) ** 2)) + 1e-12) * noise_frac
+    return _qpsk_shape(bits, cfg.sps, cfg.rrc_beta), name
 
 
 def gap_background_power(iq, s, e):
-    """Measured background power inside a silent gap. This is what the receiver
-    actually hears there, so it is the reference for the packet's SNR."""
+    """Natural background power inside a silent gap (what the receiver hears
+    there). Logged for information only -- the later noise stage uses it."""
     return float(np.mean(np.abs(iq[s:e]) ** 2)) + 1e-12
 
 
 def synthesize_and_insert(combined_iq, gap_list, cfg, rng, fs):
-    """Inject packets into a subset of gaps -> (injected_iq, insertion_log).
+    """Insert protocol messages into a subset of the silent gaps (CLEAN).
 
-    SNR definition: packet power / background power measured in the same gap,
-    over the full recorded bandwidth. In "hard" mode the extra noise floor is
-    added FIRST, so the measured background already includes it.
+    Clean means: no noise is added and every message has the same, fixed
+    power (cfg.msg_power). Signals add up in the air, so inserting a message
+    is simply adding its samples onto the stream.
 
-    insertion_log is the ground truth: one record per gap, marking whether a
-    packet went in and (if so) its type, location, true SNR and the measured
-    background power (noise_power).
+    TDMA applies to the MESSAGES only: time is cut into slots of cfg.slot_ms,
+    alternating drone 1, drone 2, drone 1, ... from sample 0. A drone's message
+    must sit inside a silent gap AND inside its own slot; otherwise it is skipped
+    (`outside_slot`). The slot owner is the sender.
+
+    Returns (injected_iq, insertion_log). The insertion log is the ground
+    truth: one record per gap, saying whether a message went in (and if not,
+    why: not_selected / gap_too_short / did_not_fit / outside_slot), the slot
+    and its owner, and if inserted: type, sender, receiver, sequence number,
+    exact position, power, and the gap's background power.
     """
     iq = combined_iq.copy()
-
-    if cfg.variant == "hard":
-        floor_p = noise_floor_power(combined_iq, cfg.noise_frac)
-        noise = (rng.standard_normal(len(iq)) + 1j * rng.standard_normal(len(iq))).astype(np.complex64)
-        iq = iq + noise * np.sqrt(floor_p / 2)
-
-    margin = int(0.1e-3 * fs)
+    margin = int(0.1e-3 * fs)          # keep 0.1 ms away from the gap edges
+    amp = np.sqrt(cfg.msg_power)       # power = amplitude squared
+    slot_len = int(cfg.slot_ms * 1e-3 * fs)
+    seq = {1: 0, 2: 0}                 # each drone counts its own messages (like a real radio)
     insertions = []
 
     for gi, gap in enumerate(gap_list):
         s, e = int(gap["start_sample"]), int(gap["end_sample"])
-        usable = (e - s) - 2 * margin
+        a, b = s + margin, e - margin  # where a message may go inside this gap
         rec = {"gap_id": gi, "gap_start": s, "gap_end": e, "inserted": False}
 
-        if rng.random() < cfg.insert_prob and usable > 0:
-            packet, name = generate_packet(cfg, rng, fs)
+        if rng.random() >= cfg.insert_prob:
+            rec["skip_reason"] = "not_selected"          # the coin said no
+        elif b <= a:
+            rec["skip_reason"] = "gap_too_short"         # no room after the margins
+        else:
+            # TDMA for messages: slot k belongs to drone 1 if k is even, drone 2 if odd.
+            spot = int(rng.integers(a, b))               # random spot in the gap ...
+            k = spot // slot_len                         # ... decides whose slot (turn) it is
+            src = 1 if k % 2 == 0 else 2
+            dst = 2 if src == 1 else 1
+            lo = max(a, k * slot_len)                    # the part of the gap inside
+            hi = min(b, (k + 1) * slot_len)              # the sender's own slot
+            packet, name = generate_packet(cfg, rng, fs, src, dst, seq[src] % 256)
             plen = len(packet)
-            if plen <= usable:
-                noise_p = gap_background_power(iq, s, e)   # measured before this packet goes in
-                offset = s + margin + int(rng.integers(0, usable - plen + 1))
-                snr_db = rng.uniform(cfg.snr_min_db, cfg.snr_max_db)
-                packet = packet * np.sqrt(noise_p * (10 ** (snr_db / 10)))
-                iq[offset:offset + plen] += packet.astype(np.complex64)
-                rec.update({"inserted": True, "msg_type": name,
+            rec.update({"slot_index": k, "slot_owner": src})
+            if plen > b - a:
+                rec["skip_reason"] = "did_not_fit"       # longer than the whole gap
+            elif plen > hi - lo:
+                rec["skip_reason"] = "outside_slot"      # fits the gap, not the sender's slot
+            else:
+                background = gap_background_power(iq, s, e)
+                offset = lo + int(rng.integers(0, hi - lo - plen + 1))
+                iq[offset:offset + plen] += (amp * packet).astype(np.complex64)
+                rec.update({"inserted": True, "skip_reason": "",
+                            "msg_type": name, "src_id": src, "dst_id": dst,
+                            "seq_no": seq[src] % 256,
                             "pkt_start": int(offset), "pkt_end": int(offset + plen),
-                            "snr_db": float(snr_db), "noise_power": noise_p})
+                            "msg_power": float(cfg.msg_power),
+                            "gap_background_power": background})
+                seq[src] += 1
         insertions.append(rec)
 
     return iq, insertions

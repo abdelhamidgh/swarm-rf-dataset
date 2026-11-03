@@ -16,3 +16,7 @@ __pycache__/
 
 # Generated gap results (re-create with python src/run_gaps.py)
 gaps_out/
+
+# project 2 generated files
+project2/out/
+project2/codespaces/sitl_frames.csv

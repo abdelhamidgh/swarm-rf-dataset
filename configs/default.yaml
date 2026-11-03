@@ -9,19 +9,17 @@ fc_hz: 2437500000.0
 activity_win_ms: 0.2
 activity_k: 5.0
 
-# TDMA overlay (Stage 2)
-slot_ms: 2.0
+# combining the drones (Stage 2) — recordings stay as recorded and may overlap
 min_gap_ms: 0.5
+background: zero       # zero = Level 0 (exact silence) | recorded = natural background
 
 # synthesis + injection (Stage 4)
+slot_ms: 2.0           # TDMA slots for inter-drone messages only: D1, D2, D1, ...
 insert_prob: 0.4
-snr_min_db: -3.0
-snr_max_db: 15.0
 sps: 20
 rrc_beta: 0.35
 use_real_messages: true
-variant: easy          # easy | hard
-noise_frac: 0.05
+msg_power: 1.0         # same power for every message (clean stage, no noise)
 
 # assembly + labeling (Stage 5)
 example_ms: 5.0

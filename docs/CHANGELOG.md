@@ -1,3 +1,61 @@
+# 2026-11-01 — Supervisor's rule: recordings overlap, messages take turns (Member 3)
+
+- Merged `main` (Member 1's overlap mode). Assembly now uses `overlap_overlay`:
+  the recordings stay as recorded and may overlap; `tdma_overlay` is no longer used.
+- Drone activity labels come straight from `mask1` / `mask2` (no slot map).
+- TDMA for inter-drone MESSAGES only: `slot_ms` (2 ms) slots alternate drone 1 /
+  drone 2 from sample 0. A message must sit inside a gap AND inside its sender's
+  slot; the slot owner is the sender. New skip reason `outside_slot`; insertion
+  log adds `slot_index` and `slot_owner`.
+- New setting `background`: `zero` (Level 0, exact silence) or `recorded`.
+- Demo uses `sps = 2` (its corpus is 2 MS/s) so messages fit a 2 ms slot.
+- Tests: 25 pass (2 new: messages never leave their sender's slot; `outside_slot`
+  when a message can't fit the slot). Real data: 594 gaps, 225 messages
+  (120 / 105), sender = slot owner for all, 190/400 pieces with both drones active.
+
+---
+
+# 2026-10-30 — Clean message insertion (Member 3)
+
+Part of the one-week clean-pipeline plan (`docs/WEEK_PLAN.md`): the pipeline adds
+**no noise**; noise becomes a separate, later stage on top of the validated output.
+
+**Removed (all were noise or impairments):**
+- Added background noise (the old `variant: hard` mode).
+- Random message loudness (SNR from -3 to 15 dB per message).
+- Carrier frequency drift (up to ±500 Hz per message).
+
+**Changed:**
+- Every message is inserted at one fixed power, `msg_power` (default 1.0;
+  recordings are normalized to average power 1.0).
+- Settings: removed `snr_min_db`, `snr_max_db`, `variant`, `noise_frac`; added `msg_power`.
+- Labels: `interdrone_snr_db` replaced by `interdrone_msg_types` (which message types are inside).
+- Insertion log: stores `msg_power` and each gap's natural `gap_background_power`
+  (measured only, for the later noise stage).
+
+**Improvements (review):**
+- Both drones send: a random drone sends each message to the other one, with
+  its own sequence number. New labels: `interdrone_links` (e.g. `A->B`); new
+  log fields `src_id`, `dst_id`, `seq_no`. Before, every message went 1 -> 2.
+- Every gap without a message records why: `not_selected`, `gap_too_short`, `did_not_fit`.
+- `drones_active` is documented as the drone-to-CONTROLLER link (inter-drone
+  activity is in the `interdrone_*` labels). Name kept so validation code doesn't break.
+- Random-bit packets now have a fixed 0.2 ms length (removed code that read a
+  setting that did not exist).
+
+**Kept:** QPSK + RRC waveform, 40% of gaps get a message, 0.1 ms edge margin,
+random seeded position, 50% overlap rule for labels.
+
+**Tests:** new `test_clean_insertion_adds_nothing_but_messages` proves nothing changes
+outside the messages and every message has exactly the fixed power; new tests cover both directions, sequence numbers, skip reasons
+and the links label. 15/15 pass. Real Mavic Air + Mavic Pro data: 95 messages
+(48 from drone 1, 47 from drone 2), all at power 1.0.
+
+**Open question for the team:** QPSK vs GFSK modulation (GFSK would change the
+protocol's message lengths; decide with Member 2 after this week).
+
+---
+
 # 2026-10-09 — Pipeline bug fixes (found by M. Ghabboun)
 
 Implements the 8 fixes from "Pipeline bug fixes" (Oct 9). Each has a regression test in `tests/test_pipeline.py`.

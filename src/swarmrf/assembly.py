@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from .io import load_conditioned, read_catalog
-from .overlay import tdma_overlay
+from .overlay import overlap_overlay
 from .synthesis import synthesize_and_insert
 
 
@@ -64,26 +64,21 @@ def assign_recording_splits(rec_ids, rng, fracs=(0.6, 0.2, 0.2)):
     return out, None
 
 
-def _owner_tracks(N, slot_map):
-    owner = np.zeros(N, dtype=np.int8)          # 1 = D1, 2 = D2
-    for s in slot_map:
-        owner[int(s["start_sample"]):int(s["end_sample"])] = 1 if s["owner"] == "D1" else 2
-    return owner
-
-
-def cut_and_label_pair(iq, insertions, slot_map, mask1, mask2, fs, drones,
+def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
                        example_len_s, iq_dir, pair_id, cfg):
     """Slice one pair's injected stream into labeled examples in the shared dir.
 
-    Activity comes from each drone's real Stage-1 mask, kept only inside its own
-    slots. A packet counts as present only if >= cfg.min_packet_overlap of it is
+    Activity comes straight from each drone's real Stage-1 activity mask (the
+    recordings overlap freely; there are no turns for them). NOTE: `drones_active` / `drone_*_active_frac` describe each drone's
+    link to its CONTROLLER (the real recordings). Drone-to-drone messages are
+    described separately by the `interdrone_*` labels (`interdrone_links` says
+    which drone sent each one). A packet counts as present only if >= cfg.min_packet_overlap of it is
     inside the example; smaller pieces are flagged as interdrone_partial.
     """
     N = len(iq)
     ex_len = int(example_len_s * fs)
-    owner = _owner_tracks(N, slot_map)
-    act1 = mask1[:N] & (owner == 1)
-    act2 = mask2[:N] & (owner == 2)
+    act1 = np.asarray(mask1[:N], dtype=bool)
+    act2 = np.asarray(mask2[:N], dtype=bool)
     packets = [r for r in insertions if r["inserted"]]
 
     rows, idx = [], 0
@@ -96,7 +91,7 @@ def cut_and_label_pair(iq, insertions, slot_map, mask1, mask2, fs, drones,
         fb = float(act2[start:end].mean())
         names = [d for d, f in ((drones[0], fa), (drones[1], fb)) if f >= cfg.min_active_frac]
 
-        counted_snrs, best_frac, partial = [], 0.0, False
+        counted, links, best_frac, partial = [], [], 0.0, False   # message types / sender->receiver inside
         for p in packets:
             ov = min(end, p["pkt_end"]) - max(start, p["pkt_start"])
             if ov <= 0:
@@ -104,7 +99,9 @@ def cut_and_label_pair(iq, insertions, slot_map, mask1, mask2, fs, drones,
             frac = ov / (p["pkt_end"] - p["pkt_start"])
             best_frac = max(best_frac, frac)
             if frac >= cfg.min_packet_overlap:
-                counted_snrs.append(p["snr_db"])
+                counted.append(p.get("msg_type", "UNKNOWN"))
+                if "src_id" in p:                    # drone ids 1/2 -> drone names
+                    links.append(f"{drones[p['src_id'] - 1]}->{drones[p['dst_id'] - 1]}")
             else:
                 partial = True
 
@@ -116,11 +113,12 @@ def cut_and_label_pair(iq, insertions, slot_map, mask1, mask2, fs, drones,
                      "drones_active": ";".join(names) if names else "none",
                      "num_drones_active": len(names),
                      "drone_a_active_frac": fa, "drone_b_active_frac": fb,
-                     "interdrone_present": bool(counted_snrs),
-                     "num_packets": len(counted_snrs),
-                     "interdrone_snr_db": max(counted_snrs) if counted_snrs else np.nan,
+                     "interdrone_present": bool(counted),
+                     "num_packets": len(counted),
+                     "interdrone_msg_types": ";".join(counted) if counted else "none",
+                     "interdrone_links": ";".join(links) if links else "none",
                      "interdrone_overlap_frac": best_frac,
-                     "interdrone_partial": partial and not counted_snrs})
+                     "interdrone_partial": partial and not counted})
     return rows
 
 
@@ -151,12 +149,17 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
         iq2, m2, meta2 = load_conditioned(rb["conditioned_npz_path"])
         meta1["drone"], meta2["drone"] = ra["recording_id"], rb["recording_id"]
 
-        combined, slot_map, gap_list, meta = tdma_overlay(iq1, m1, meta1, iq2, m2, meta2, cfg)
+        # recordings stay as recorded and may overlap (no turns for them)
+        combined, gap_list, meta = overlap_overlay(iq1, m1, meta1, iq2, m2, meta2, cfg)
+        if cfg.background == "recorded":
+            # keep each recording's natural background instead of exact silence
+            n = len(combined)
+            combined = (iq1[:n] + iq2[:n]).astype(np.complex64)
         fs = meta["fs_hz"]
         rng = np.random.default_rng(pair_seed(pair_id, cfg.seed))
         injected, insertions = synthesize_and_insert(combined, gap_list, cfg, rng, fs)
 
-        rows = cut_and_label_pair(injected, insertions, slot_map, m1, m2, fs,
+        rows = cut_and_label_pair(injected, insertions, m1, m2, fs,
                                   meta["drones"], cfg.example_ms / 1000.0,
                                   iq_dir, pair_id, cfg)
         for r in rows:

@@ -136,8 +136,9 @@ def write_data_card(outdir, labels_df, insertions_df, fs, cfg):
     card = f"""# DATA CARD - Synthetic Drone-Swarm RF Dataset
 
 ## This is a SIMULATED swarm, not a real capture.
-Built from clean single-drone DroneDetect recordings combined under strict TDMA
-turn-taking, with synthetic inter-drone messages inserted into silent gaps. No
+Built from clean single-drone DroneDetect recordings combined as recorded (the
+drones may overlap in time), with synthetic inter-drone messages inserted into
+silent gaps under a TDMA rule (messages only). No
 real multi-drone capture and no real inter-drone protocol were used.
 
 ## Scale
@@ -146,19 +147,30 @@ real multi-drone capture and no real inter-drone protocol were used.
 - Sample rate: {fs:,} Hz
 
 ## Build parameters
-- TDMA slot: {cfg.slot_ms} ms; example length: {cfg.example_ms} ms
-- Insert probability: {cfg.insert_prob}; SNR: [{cfg.snr_min_db}, {cfg.snr_max_db}] dB
-- Messages: {"real protocol" if cfg.use_real_messages else "random QPSK"}; variant: {cfg.variant}
+- Recordings: kept as recorded, may overlap; background: {cfg.background}
+  ("zero" = Level 0, exact silence between bursts)
+- Messages follow TDMA: {cfg.slot_ms} ms slots alternating drone 1 / drone 2; a message
+  sits inside a gap AND inside its sender's slot (else skipped as `outside_slot`)
+- Example length: {cfg.example_ms} ms
+- Insert probability: {cfg.insert_prob}; message power: {cfg.msg_power} (fixed, same for all)
+- Messages: {"real protocol" if cfg.use_real_messages else "random QPSK"}
+- CLEAN stage: no noise, no SNR variation and no radio impairments were added
 - A packet counts as present if >= {cfg.min_packet_overlap:.0%} of it is inside the
   example; smaller pieces are flagged `interdrone_partial`.
 - A drone counts as active if it transmits >= {cfg.min_active_frac:.0%} of the example.
 - Seed: {cfg.seed} (all parameters saved in metadata.json; output is reproducible)
 
-## SNR definition
-`interdrone_snr_db` = packet power / background power measured in the same gap,
-over the full recorded bandwidth. Inside the packet's own narrower band the SNR
-is higher (about 12 dB at the default settings). For examples with several
-packets, it is the highest SNR among the counted packets.
+## Label meanings
+- `drones_active`, `drone_a_active_frac`, `drone_b_active_frac`: each drone's
+  link to its **controller** (from the real recordings).
+- `interdrone_present`, `num_packets`, `interdrone_msg_types`, `interdrone_links`:
+  the inserted **drone-to-drone** messages; `interdrone_links` shows sender->receiver.
+
+## Message power
+Every message is inserted with the same fixed power (`msg_power`). The
+recordings are normalized to average power 1.0, so 1.0 means "as loud as the
+recording on average". `insertion_log.csv` also stores each gap's natural
+background power (`gap_background_power`) for the later noise stage.
 
 ## Split
 RECORDINGS are assigned to train/val/test first, and pairs are only built from
@@ -166,7 +178,8 @@ two recordings in the same split, so no recording's signal appears in more than
 one split.
 
 ## Known limitations
-- Strict TDMA (no overlap/collisions) simplifies real channel access.
+- Messages follow strict TDMA and never overlap the drone bursts; real radios
+  can collide.
 - The inter-drone packet models no real manufacturer protocol.
 - drones_active labels inherit Stage-1 activity-detector accuracy.
 """
