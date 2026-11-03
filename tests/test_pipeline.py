@@ -178,6 +178,6 @@ def test_full_demo_build(tmp_path):
         assert not (set(g["rec_a"]) | set(g["rec_b"])) & (set(others["rec_a"]) | set(others["rec_b"]))
 
     report, bal = validate(labels, iq_dir, fs, str(tmp_path), cfg)
-    text = open(report).read()
+    text = open(report, encoding="utf-8").read()
     assert "balanced acc" in text and "always-" in text and "t-interval" in text
     assert bal is not None
