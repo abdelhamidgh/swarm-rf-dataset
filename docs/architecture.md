@@ -12,7 +12,7 @@ Timing is in **samples** inside the code, **seconds** in metadata.
     │  Stage 2  overlay.py             (was Member B / task-2)
     ▼
  (combined_iq, gap_list, meta)  ── recordings overlap freely (no turns)
-    │  Stage 4  synthesis.py           (was Member 2 / task-2-phase-2)
+    │  Stage 4  synthesis.py (per_gap) or traffic.py (simulated: timers, ACKs, TDMA/CSMA)
     ▼            uses Stage 3 protocol/  (message types + on-air bits)
  (injected_iq, insertion_log)
     │  Stage 5  assembly.py            (Member 3)

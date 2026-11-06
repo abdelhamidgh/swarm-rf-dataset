@@ -1,0 +1,103 @@
+"""Traffic simulation tests (Stage B: who sends what, to whom, and when)."""
+import numpy as np
+import pytest
+
+from swarmrf.config import Config
+from swarmrf.protocol.messages import MsgType
+from swarmrf.traffic import (simulate_traffic, usable_intervals, packet_samples,
+                             BROADCAST_ID, GCS_ID)
+
+FS = 60_000_000
+
+
+# --- Stage B: the traffic simulation ---------------------------------------------
+def _scene(seconds=2.0):
+    """A clean stream (exact zeros) with silent gaps between 2 ms 'bursts'."""
+    n = int(seconds * FS)
+    iq = np.zeros(n, np.complex64)
+    gaps, s = [], 0
+    while s < n:
+        burst = int(0.002 * FS)
+        iq[s:s + burst] = 1.0
+        g0, g1 = s + burst, min(s + burst + int(0.006 * FS), n)
+        if g1 - g0 >= int(0.0005 * FS):
+            gaps.append({"start_sample": g0, "end_sample": g1, "duration_s": (g1 - g0) / FS})
+        s = g1
+    return iq, gaps
+
+
+def _run(**kw):
+    cfg = Config(traffic_mode="simulated", fs_hz=FS, **kw)
+    iq, gaps = _scene()
+    out, log = simulate_traffic(iq, gaps, cfg, np.random.default_rng(5), FS)
+    return cfg, iq, gaps, out, [r for r in log if r["inserted"]], log
+
+
+@pytest.mark.parametrize("mac", ["tdma", "csma"])
+def test_messages_only_in_gaps_never_overlap_and_nothing_else_changes(mac):
+    cfg, iq, gaps, out, sent, _ = _run(mac=mac, task_assign_per_min=300, collision_warning_per_min=120)
+    assert len(sent) > 20
+    iv = usable_intervals(gaps, FS)
+    touched = np.zeros(len(iq), bool)
+    last_end = 0
+    for r in sorted(sent, key=lambda r: r["pkt_start"]):
+        s, e = r["pkt_start"], r["pkt_end"]
+        assert any(a <= s and e <= b for a, b in iv)                  # inside a usable gap
+        assert s >= last_end                                          # never two on air
+        assert e - s == packet_samples(MsgType[r["msg_type"]], cfg)
+        added = out[s:e] - iq[s:e]
+        assert abs(np.mean(np.abs(added) ** 2) - cfg.msg_power) < 1e-3   # fixed power
+        touched[s:e], last_end = True, e
+    assert np.array_equal(out[~touched], iq[~touched])               # clean: nothing else added
+
+
+def test_tdma_each_node_sends_only_in_its_own_slot_including_the_gcs():
+    cfg, *_, sent, _ = _run(mac="tdma", task_assign_per_min=300)
+    slot = int(cfg.slot_ms * 1e-3 * FS)
+    nodes = [1, 2, GCS_ID]
+    for r in sent:
+        k = r["pkt_start"] // slot
+        assert (r["pkt_end"] - 1) // slot == k                         # never crosses a slot
+        assert r["src_id"] == nodes[k % 3] == r["slot_owner"]
+    assert {r["src_id"] for r in sent} == {1, 2, GCS_ID}
+
+
+def test_beacons_about_once_per_second_per_node():
+    _, *_, sent, _ = _run(mac="tdma")
+    for node in (1, 2, GCS_ID):
+        n = sum(r["msg_type"] == "BEACON" and r["src_id"] == node for r in sent)
+        assert 1 <= n <= 3                                            # 2 s at ~1 Hz (+-25% jitter)
+
+
+@pytest.mark.parametrize("mac", ["tdma", "csma"])
+def test_every_command_gets_its_acks_when_nothing_is_lost(mac):
+    _, *_, sent, _ = _run(mac=mac, task_assign_per_min=300, collision_warning_per_min=120)
+    by_id = {r["msg_id"]: r for r in sent if r["msg_type"] != "ACK"}
+    acks = [r for r in sent if r["msg_type"] == "ACK"]
+    for r in by_id.values():
+        if r["msg_type"] in ("TASK_ASSIGN", "COLLISION_WARNING"):
+            expected = {1, 2, GCS_ID} - {r["src_id"]} if r["dst_id"] == BROADCAST_ID else {r["dst_id"]}
+            got = {a["src_id"] for a in acks if a["ref_msg_id"] == r["msg_id"]}
+            assert got == expected
+    for a in acks:                                                    # each ACK answers a real message
+        orig = by_id[a["ref_msg_id"]]
+        assert a["dst_id"] == orig["src_id"] and a["ref_seq_no"] == orig["seq_no"]
+        assert a["pkt_start"] > orig["pkt_end"]                       # a reply comes after the command
+    assert not any(r["retry"] for r in sent)                          # nothing lost -> no resends
+
+
+def test_lost_packets_cause_resends_with_the_same_seq_no():
+    _, *_, sent, _ = _run(mac="tdma", task_assign_per_min=600, loss_prob=0.5, max_retries=3)
+    resends = [r for r in sent if r["retry"] > 0]
+    assert resends
+    for r in resends:
+        first = next(o for o in sent if o["msg_id"] == r["msg_id"] and o["retry"] == 0)
+        assert r["seq_no"] == first["seq_no"] and r["pkt_start"] > first["pkt_end"]
+        assert r["retry"] <= 3
+
+
+def test_same_seed_same_traffic():
+    a = _run(mac="csma", task_assign_per_min=300)[4]
+    b = _run(mac="csma", task_assign_per_min=300)[4]
+    assert [(r["pkt_start"], r["msg_type"], r["src_id"]) for r in a] == \
+           [(r["pkt_start"], r["msg_type"], r["src_id"]) for r in b]

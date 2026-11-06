@@ -151,6 +151,7 @@ real multi-drone capture and no real inter-drone protocol were used.
   ("zero" = Level 0, exact silence between bursts)
 - Messages follow TDMA: {cfg.slot_ms} ms slots alternating drone 1 / drone 2; a message
   sits inside a gap AND inside its sender's slot (else skipped as `outside_slot`)
+- Traffic: {cfg.traffic_mode}{f" (MAC {cfg.mac}, GCS on channel: {cfg.include_gcs}; see TRAFFIC_SPEC.md)" if cfg.traffic_mode == "simulated" else " (one message in some gaps)"}
 - Example length: {cfg.example_ms} ms
 - Insert probability: {cfg.insert_prob}; message power: {cfg.msg_power} (fixed, same for all)
 - Messages: {"real protocol" if cfg.use_real_messages else "random QPSK"}

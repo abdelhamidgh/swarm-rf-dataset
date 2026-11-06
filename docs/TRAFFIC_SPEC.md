@@ -1,0 +1,73 @@
+# Traffic Spec (v1) — who sends what, to whom, and when
+
+Implements Stage B of *Protocol_Remaining_Updates* (items 3–6). Stage A (ACK
+fields, addressing in the protocol) is Member 2's. Code:
+`src/swarmrf/traffic.py`. Turn it on with `traffic_mode: simulated`
+(default stays `per_gap`, which Member 4's audit checks; switching the default
+is a team decision).
+
+## Nodes (flat swarm)
+- The pair's two drones: ids **1** and **2**.
+- The ground control station (GCS): id **255** (`include_gcs: true`).
+- **0** = broadcast. (Defined in `traffic.py` for now; Member 2's Stage A moves
+  the addressing into the protocol.) No leader/follower: every node talks to every node.
+- All nodes share **one channel** (assumption: real systems often use separate
+  radios for the ground link and the drone-to-drone link).
+
+## Message types (item 4: the current five are enough)
+
+| Type | Trigger | Rate (setting) | Sender | Receiver | Needs ACK | Source |
+|---|---|---|---|---|---|---|
+| BEACON | periodic, ±25% jitter, random start | 1 Hz (`beacon_hz`) | every node | all (0) | no | MAVLink heartbeat, typically 1 Hz |
+| POSITION_REPORT | periodic, ±25% jitter | 5 Hz (`position_hz`) | each drone | all (0) | no | placeholder (PX4-style default) |
+| COLLISION_WARNING | random event (Poisson) | 4 / min (`collision_warning_per_min`) | a drone | all (0) | yes, from every receiver | placeholder, "busy mission" |
+| TASK_ASSIGN | random event (Poisson) | 12 / min (`task_assign_per_min`) | GCS or a drone | one other drone | yes | placeholder, "busy mission" |
+| ACK | reply | one per received command | each receiver | the command's sender | no | MAVLink COMMAND_ACK pattern |
+
+- MISSION_CMD is dropped: a GCS command is a TASK_ASSIGN from id 255.
+- TASK_STATUS stays optional (not added).
+- A newer periodic report replaces an older one still waiting (`superseded`).
+
+## ACK rules (item 3)
+- `ack_required`: TASK_ASSIGN and COLLISION_WARNING.
+- The receiver replies after a processing delay of 1–5 ms (`ack_delay_ms`, placeholder).
+- Which message an ACK answers is in the log (`ref_msg_id`, `ref_seq_no`,
+  `ref_msg_type`). The on-air ACK payload does not carry it yet: that is Member 2's
+  protocol Stage A (ACK fields + addressing in `messages.py`). When it lands, the
+  traffic code switches the ACK payload to the real fields.
+- No ACK from every expected receiver within 250 ms (`ack_timeout_ms`) → **resend**,
+  same `seq_no`, `retry + 1`, at most 3 times (`max_retries`).
+- `loss_prob` (default 0, Level 0) drops packets at the receiver only to exercise
+  resends; a lost packet is still on air.
+
+## Channel access (item 6)
+Messages are only on air inside the recording's silent gaps (0.1 ms margin), never
+two at once. A node with several ready messages sends the most urgent first:
+ACK > COLLISION_WARNING > TASK_ASSIGN > POSITION_REPORT > BEACON (design choice).
+
+- **TDMA** (`mac: tdma`, default): `slot_ms` (2 ms) slots rotate over the nodes
+  1, 2, 255, 1, 2, 255, … A message must lie fully inside its sender's slot.
+- **CSMA** (`mac: csma`): listen before talk. When the channel is idle, wait a random
+  back-off of 0–15 units of 20 µs (`csma_cw`, `csma_backoff_us`, placeholders), check
+  again, then send. Sensing is perfect, so there are no collisions (Level 0).
+- A message waiting more than 1 s (`max_queue_delay_ms`) is dropped as `expired`.
+
+## Log fields (insertion_log.csv, simulated mode)
+`msg_id, inserted, skip_reason, msg_type, src_id, dst_id, seq_no, retry,
+pkt_start, pkt_end, ready_sample, msg_power, mac`, plus `slot_index, slot_owner`
+(TDMA) and `ref_msg_id, ref_seq_no, ref_msg_type` (ACK).
+
+## Real-data check (Mavic Air + Mavic Pro, 2 s)
+Default rates: 27 messages (6 BEACON, 21 POSITION_REPORT); channel busy 0.30% of
+the time. With raised event rates and 20% loss: every ACK goes to the right sender
+and names the right message; resends happen; never two messages on air at once.
+
+## ⚠️ Open: example length
+Examples are 5 ms (`example_ms`). With realistic rates the channel is busy ~0.3–0.5%
+of the time, so most 5 ms examples hold no message, and swarm patterns (a command
+and its ACK, periodic reports) span hundreds of ms. The team must choose: longer
+examples, longer examples filtered to the swarm channel, or higher (justified) rates.
+
+## Assumptions
+- Every rate except the 1 Hz heartbeat is a placeholder until sourced.
+- Payload content does not matter yet (random), only types, sizes, who, and when.

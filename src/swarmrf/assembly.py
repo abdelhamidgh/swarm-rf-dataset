@@ -13,6 +13,16 @@ import pandas as pd
 from .io import load_conditioned, read_catalog
 from .overlay import overlap_overlay
 from .synthesis import synthesize_and_insert
+from .traffic import simulate_traffic, BROADCAST_ID, GCS_ID
+
+
+def node_name(node_id, drones):
+    """Readable name for a node id: the pair's two drones, the GCS, or everyone."""
+    if node_id == BROADCAST_ID:
+        return "ALL"
+    if node_id == GCS_ID:
+        return "GCS"
+    return drones[node_id - 1]
 
 
 def pair_seed(pair_id, seed):
@@ -101,7 +111,7 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
             if frac >= cfg.min_packet_overlap:
                 counted.append(p.get("msg_type", "UNKNOWN"))
                 if "src_id" in p:                    # drone ids 1/2 -> drone names
-                    links.append(f"{drones[p['src_id'] - 1]}->{drones[p['dst_id'] - 1]}")
+                    links.append(f"{node_name(p['src_id'], drones)}->{node_name(p['dst_id'], drones)}")
             else:
                 partial = True
 
@@ -157,7 +167,10 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
             combined = (iq1[:n] + iq2[:n]).astype(np.complex64)
         fs = meta["fs_hz"]
         rng = np.random.default_rng(pair_seed(pair_id, cfg.seed))
-        injected, insertions = synthesize_and_insert(combined, gap_list, cfg, rng, fs)
+        if cfg.traffic_mode == "simulated":     # timers, events, ACKs, TDMA/CSMA
+            injected, insertions = simulate_traffic(combined, gap_list, cfg, rng, fs)
+        else:                                   # one message in some gaps (coin flip)
+            injected, insertions = synthesize_and_insert(combined, gap_list, cfg, rng, fs)
 
         rows = cut_and_label_pair(injected, insertions, m1, m2, fs,
                                   meta["drones"], cfg.example_ms / 1000.0,

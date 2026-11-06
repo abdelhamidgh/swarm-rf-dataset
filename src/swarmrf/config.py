@@ -29,8 +29,28 @@ class Config:
     use_real_messages: bool = True   # True: real protocol msgs; False: random bits
     msg_power: float = 1.0           # fixed message power; recordings are normalized to average power 1.0
 
+    # --- traffic (Stage 4): how messages are chosen; see docs/TRAFFIC_SPEC.md ---
+    traffic_mode: str = "per_gap"    # "per_gap": one message in some gaps (coin flip)
+                                     # "simulated": timers, events, ACKs, MAC (traffic spec)
+    mac: str = "tdma"                # channel access: "tdma" (slots) | "csma" (listen, back off)
+    include_gcs: bool = True         # the GCS (id 255) shares the channel with the drones
+    beacon_hz: float = 1.0           # MAVLink heartbeat practice (sourced)
+    position_hz: float = 5.0         # placeholder (PX4-style default), not yet sourced
+    collision_warning_per_min: float = 4.0   # placeholder, "busy mission" scenario
+    task_assign_per_min: float = 12.0        # placeholder, "busy mission" scenario
+    timer_jitter: float = 0.25       # periodic timers vary by +-25% (avoid fixed beats)
+    ack_required: tuple = ("TASK_ASSIGN", "COLLISION_WARNING")
+    ack_delay_ms: tuple = (1.0, 5.0) # receiver's processing time before its ACK (placeholder)
+    ack_timeout_ms: float = 250.0    # no ACK by then -> resend (placeholder)
+    max_retries: int = 3             # resends per message (same seq_no)
+    loss_prob: float = 0.0           # receive-side loss, only to exercise resends (0 = Level 0)
+    csma_backoff_us: float = 20.0    # CSMA back-off unit (placeholder, 802.11-like)
+    csma_cw: int = 16                # CSMA back-off window: 0..cw-1 units
+    max_queue_delay_ms: float = 1000.0   # a message waiting longer is dropped as expired
+
     # --- assembly + labeling (Stage 5) ---
-    example_ms: float = 5.0          # length of each labeled example
+    example_ms: float = 5.0          # length of each labeled example (swarm patterns need
+                                     # hundreds of ms; team decision pending, see TRAFFIC_SPEC)
     split_fracs: tuple = (0.6, 0.2, 0.2)   # train / val / test, by RECORDING
     min_packet_overlap: float = 0.5  # packet counts only if >= this fraction is inside the example
     min_active_frac: float = 0.02    # drone counts as active if it transmits >= this fraction of the example
