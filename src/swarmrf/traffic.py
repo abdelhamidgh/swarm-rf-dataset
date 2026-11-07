@@ -9,9 +9,9 @@ ground control station (id 255), all on ONE shared channel (flat swarm).
 Messages may only be on air inside the recording's silent gaps (with the
 0.1 ms edge margin), never on a recorded drone burst, and never two at once.
 
-ACKs: which message an ACK answers (ref_msg_id, ref_seq_no, ref_msg_type) is in
-the log. The on-air ACK payload does not carry it yet: that is Member 2's
-protocol Stage A (ACK fields, addressing in messages.py).
+ACKs are built with the protocol's make_ack(): the on-air payload names the
+answered message (ref_msg_type, ref_seq_no), the result, and time_boot_ms. The
+log also has ref_msg_id, ref_seq_no and ref_msg_type.
 
 Clean (Level 0): every message has the same power (cfg.msg_power) and nothing
 is added outside the messages. Packet loss (cfg.loss_prob) is a receive-side
@@ -26,13 +26,10 @@ import math
 
 import numpy as np
 
-from .protocol.messages import MsgType, make_random_message, on_air_bits
+from .protocol.messages import (
+    MsgType, BROADCAST_ID, GCS_ID, AckResult, make_ack, make_random_message, on_air_bits,
+)
 from .synthesis import _qpsk_shape
-
-# Addresses (flat swarm, MAVLink-style). Member 2's Stage A will move these into
-# the protocol; until then the traffic simulation defines them here.
-BROADCAST_ID = 0      # all nodes (destination only)
-GCS_ID = 255          # the ground control station; drones are 1..254
 
 # Most urgent first: a node with several ready messages sends the most urgent one.
 PRIORITY = {MsgType.ACK: 0, MsgType.COLLISION_WARNING: 1, MsgType.TASK_ASSIGN: 2,
@@ -172,7 +169,12 @@ def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2)):
                 # fraction (never lengthen it), so nodes don't stay in sync.
                 t += period * (1 - rng.uniform(0, cfg.timer_jitter))
     for t in _poisson_times(cfg.collision_warning_per_min / 60.0, dur, rng):
-        request(t, int(rng.choice(list(drones))), MsgType.COLLISION_WARNING, BROADCAST_ID)
+        # TCAS-style: the warning goes to the one drone at risk (unicast), so only
+        # that drone ACKs and a resend goes only to it. Broadcast awareness is
+        # already covered by POSITION_REPORT.
+        sender = int(rng.choice(list(drones)))
+        request(t, sender, MsgType.COLLISION_WARNING,
+                int(rng.choice([d for d in drones if d != sender])))
     for t in _poisson_times(cfg.task_assign_per_min / 60.0, dur, rng):
         sender = int(rng.choice(nodes))                    # flat: GCS or any drone
         request(t, sender, MsgType.TASK_ASSIGN, int(rng.choice([d for d in drones if d != sender])))
@@ -200,9 +202,13 @@ def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2)):
         if m["seq_no"] is None:                            # a resend keeps its seq_no
             m["seq_no"] = seq[node] % 256
             seq[node] += 1
-        # The ACK's on-air payload is still random: which message it answers is
-        # kept in the log (ref_*) until Member 2's Stage A puts it in the payload.
-        msg = make_random_message(mt, _py_rng(rng), node, m["dst"], m["seq_no"])
+        if mt is MsgType.ACK:
+            # the ACK payload names the answered message (type + seq_no) and
+            # carries the sender's clock: ms since the start of the recording
+            msg = make_ack(m["ref"]["msg"], node, m["seq_no"], AckResult.ACCEPTED,
+                           time_boot_ms=int(start / fs * 1000))
+        else:
+            msg = make_random_message(mt, _py_rng(rng), node, m["dst"], m["seq_no"])
         m["msg"] = msg
         bits = np.array([int(b) for b in msg.build_on_air_bits()])
         pkt = _qpsk_shape(bits, cfg.sps, cfg.rrc_beta)
@@ -212,7 +218,8 @@ def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2)):
         rec = {"inserted": True, "skip_reason": "", "msg_id": m["id"], "msg_type": mt.value,
                "src_id": node, "dst_id": m["dst"], "seq_no": m["seq_no"], "retry": m["retry"],
                "pkt_start": int(start), "pkt_end": int(end), "ready_sample": m["ready"],
-               "msg_power": float(cfg.msg_power), "mac": cfg.mac}
+               "msg_power": float(cfg.msg_power), "mac": cfg.mac,
+               "payload_hex": msg.payload.hex()}
         if cfg.mac == "tdma":
             k = start // chan.slot
             rec.update({"slot_index": int(k), "slot_owner": chan.slot_owner(k)})

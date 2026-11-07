@@ -1,3 +1,20 @@
+# 2026-11-07 — Traffic review fixes (Member 3)
+
+Five review comments, all fixed:
+1. **No ACK storm:** COLLISION_WARNING now goes to the one drone at risk (unicast,
+   TCAS-style), so only that drone ACKs and a resend goes only to it.
+2. **position_hz labeled consistently:** config.py and default.yaml now say
+   "PX4 GLOBAL_POSITION_INT, 5 Hz, NORMAL mode (sourced)", like the docs.
+3. **Same numbers in both docs:** TRAFFIC_SPEC and the report show one run
+   (`configs/simple_beacon_position.yaml`, seed 7): 22 POSITION_REPORT + 5 BEACON.
+4. **Ids defined once:** traffic.py imports `BROADCAST_ID`, `GCS_ID` from the protocol.
+5. **Real ACK payload:** ACKs are built with `make_ack()` (ref_msg_type, ref_seq_no,
+   result, time_boot_ms = ms since the recording start). The log adds `payload_hex`.
+
+Tests: 2 new (warning to one drone only; the on-air ACK names what it answers). 232 pass.
+
+---
+
 # 2026-11-07 — Protocol v3.3: Stage A, ACK fields and addressing (Member 2)
 
 From *Protocol_Remaining_Updates* (6 Nov), Stage A, items 1 and 2.

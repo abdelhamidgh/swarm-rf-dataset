@@ -9,8 +9,8 @@ is a team decision).
 ## Nodes (flat swarm)
 - The pair's two drones: ids **1** and **2**.
 - The ground control station (GCS): id **255** (`include_gcs: true`).
-- **0** = broadcast. (Defined in `traffic.py` for now; Member 2's Stage A moves
-  the addressing into the protocol.) No leader/follower: every node talks to every node.
+- **0** = broadcast. These ids come from the protocol (`BROADCAST_ID`, `GCS_ID` in
+  `messages.py`). No leader/follower: every node talks to every node.
 - All nodes share **one channel** (assumption: real systems often use separate
   radios for the ground link and the drone-to-drone link).
 
@@ -20,7 +20,7 @@ is a team decision).
 |---|---|---|---|---|---|---|
 | BEACON | periodic, RFC 5148 jitter, random start | 1 Hz (`beacon_hz`) | every node | all (0) | no | MAVLink heartbeat "typically 1 Hz"; PX4 HEARTBEAT 1 Hz (verified) |
 | POSITION_REPORT | periodic, RFC 5148 jitter | 5 Hz (`position_hz`) | each drone | all (0) | no | PX4 GLOBAL_POSITION_INT 5 Hz, NORMAL mode (verified) |
-| COLLISION_WARNING | random event (Poisson) | 4 / min (`collision_warning_per_min`) | a drone | all (0) | yes, from every receiver | placeholder, "busy mission" |
+| COLLISION_WARNING | random event (Poisson) | 4 / min (`collision_warning_per_min`) | a drone | **the one drone at risk** | yes, from that drone | rate: placeholder; unicast: TCAS-style coordination |
 | TASK_ASSIGN | random event (Poisson) | 12 / min (`task_assign_per_min`) | GCS or a drone | one other drone | yes | placeholder, "busy mission" |
 | ACK | reply | one per received command | each receiver | the command's sender | no | MAVLink COMMAND_ACK pattern |
 
@@ -41,10 +41,14 @@ events, no ACKs. Report: `docs/MEMBER3_TRAFFIC_REPORT.md`.
 ## ACK rules (item 3)
 - `ack_required`: TASK_ASSIGN and COLLISION_WARNING.
 - The receiver replies after a processing delay of 1–5 ms (`ack_delay_ms`, placeholder).
-- Which message an ACK answers is in the log (`ref_msg_id`, `ref_seq_no`,
-  `ref_msg_type`). The on-air ACK payload does not carry it yet: that is Member 2's
-  protocol Stage A (ACK fields + addressing in `messages.py`). When it lands, the
-  traffic code switches the ACK payload to the real fields.
+- ACKs are built with the protocol's `make_ack()`: the on-air payload names the
+  answered message (`ref_msg_type`, `ref_seq_no`), the result (ACCEPTED), and
+  `time_boot_ms` (the sender's clock: ms since the start of the recording). The
+  log repeats them (`ref_msg_id`, `ref_seq_no`, `ref_msg_type`, `payload_hex`).
+- COLLISION_WARNING is unicast to the drone at risk (review fix): a broadcast that
+  needs an ACK from every receiver, resent to everyone when one ACK is missing,
+  grows into an ACK storm as the swarm grows. Broadcast awareness is already
+  covered by POSITION_REPORT.
 - No ACK from every expected receiver within 250 ms (`ack_timeout_ms`) → **resend**,
   same `seq_no`, `retry + 1`, at most 3 times (`max_retries`).
 - `loss_prob` (default 0, Level 0) drops packets at the receiver only to exercise
@@ -67,10 +71,12 @@ ACK > COLLISION_WARNING > TASK_ASSIGN > POSITION_REPORT > BEACON (design choice)
 pkt_start, pkt_end, ready_sample, msg_power, mac`, plus `slot_index, slot_owner`
 (TDMA) and `ref_msg_id, ref_seq_no, ref_msg_type` (ACK).
 
-## Real-data check (Mavic Air + Mavic Pro, 2 s)
-Default rates: 27 messages (6 BEACON, 21 POSITION_REPORT); channel busy 0.30% of
-the time. With raised event rates and 20% loss: every ACK goes to the right sender
-and names the right message; resends happen; never two messages on air at once.
+## Real-data check (simple scenario)
+Run: `swarmrf --config configs/simple_beacon_position.yaml build`, seed 7, DJI Mavic Air + Mavic Pro (2 s each).
+27 messages (22 POSITION_REPORT, 5 BEACON; drone 1: 14, drone 2: 13), none dropped;
+channel busy 0.30% of the time; never two messages on air at once. Same numbers as
+`docs/MEMBER3_TRAFFIC_REPORT.md`. ACKs and resends (events on, with loss) are
+covered by `tests/test_traffic.py`.
 
 ## ⚠️ Open: example length
 Examples are 5 ms (`example_ms`). With realistic rates the channel is busy ~0.3–0.5%
