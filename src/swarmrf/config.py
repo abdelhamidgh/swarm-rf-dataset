@@ -35,7 +35,7 @@ class Config:
     mac: str = "tdma"                # channel access: "tdma" (slots) | "csma" (listen, back off)
     include_gcs: bool = True         # the GCS (id 255) shares the channel with the drones
     beacon_hz: float = 1.0           # MAVLink heartbeat practice (sourced)
-    position_hz: float = 5.0         # placeholder (PX4-style default), not yet sourced
+    position_hz: float = 5.0         # PX4 GLOBAL_POSITION_INT, 5 Hz, NORMAL mode (sourced)
     collision_warning_per_min: float = 4.0   # placeholder, "busy mission" scenario
     task_assign_per_min: float = 12.0        # placeholder, "busy mission" scenario
     timer_jitter: float = 0.25       # RFC 5148: each interval shortened by 0..25% (max 1/4)

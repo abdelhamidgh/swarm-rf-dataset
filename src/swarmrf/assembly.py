@@ -13,7 +13,8 @@ import pandas as pd
 from .io import load_conditioned, read_catalog
 from .overlay import overlap_overlay
 from .synthesis import synthesize_and_insert
-from .traffic import simulate_traffic, BROADCAST_ID, GCS_ID
+from .traffic import simulate_traffic
+from .protocol.messages import BROADCAST_ID, GCS_ID
 
 
 def node_name(node_id, drones):

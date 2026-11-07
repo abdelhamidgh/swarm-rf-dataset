@@ -3,9 +3,8 @@ import numpy as np
 import pytest
 
 from swarmrf.config import Config
-from swarmrf.protocol.messages import MsgType
-from swarmrf.traffic import (simulate_traffic, usable_intervals, packet_samples,
-                             BROADCAST_ID, GCS_ID)
+from swarmrf.protocol.messages import MsgType, AckFields, BROADCAST_ID, GCS_ID
+from swarmrf.traffic import simulate_traffic, usable_intervals, packet_samples
 
 FS = 60_000_000
 
@@ -125,3 +124,27 @@ def test_simple_scenario_config_has_only_beacons_and_positions():
     assert {r["msg_type"] for r in sent} == {"BEACON", "POSITION_REPORT"}
     assert {r["src_id"] for r in sent} == {1, 2}                      # drones only, no GCS
     assert all(r["dst_id"] == BROADCAST_ID for r in sent)
+
+
+def test_collision_warning_goes_to_one_drone_only_no_ack_storm():
+    """Review fix 1: TCAS-style, the warning goes to the drone at risk, not to all."""
+    _, *_, sent, _ = _run(mac="tdma", collision_warning_per_min=600, loss_prob=0.5)
+    warnings = [r for r in sent if r["msg_type"] == "COLLISION_WARNING"]
+    assert warnings
+    for w in warnings:
+        assert w["dst_id"] in (1, 2) and w["dst_id"] != w["src_id"]        # one drone, not ALL
+        acks = [a for a in sent if a["msg_type"] == "ACK" and a.get("ref_msg_id") == w["msg_id"]]
+        assert {a["src_id"] for a in acks} <= {w["dst_id"]}               # only that drone answers
+
+
+def test_on_air_ack_payload_names_the_answered_message():
+    """Review fix 5: the ACK itself (not only the log) says what it answers."""
+    _, *_, sent, _ = _run(mac="csma", task_assign_per_min=300)
+    by_id = {r["msg_id"]: r for r in sent if r["msg_type"] != "ACK"}
+    acks = [r for r in sent if r["msg_type"] == "ACK"]
+    assert acks
+    for a in acks:
+        f = AckFields.unpack(bytes.fromhex(a["payload_hex"]))
+        orig = by_id[a["ref_msg_id"]]
+        assert f.ref_msg_type.value == orig["msg_type"] and f.ref_seq_no == orig["seq_no"]
+        assert f.time_boot_ms == int(a["pkt_start"] / FS * 1000)

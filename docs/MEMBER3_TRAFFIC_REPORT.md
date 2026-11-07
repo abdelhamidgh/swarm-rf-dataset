@@ -49,6 +49,8 @@ Sources:
 
 ## 5. Results on the real recordings (DJI Mavic Air + Mavic Pro, 2 s)
 
+Run: `swarmrf --config configs/simple_beacon_position.yaml build`, seed 7, DJI Mavic Air + Mavic Pro (2 s each).
+
 | Check | Result |
 |---|---|
 | Messages sent | 27 (22 POSITION_REPORT, 5 BEACON); drone 1: 14, drone 2: 13 |
@@ -69,7 +71,9 @@ same seed giving the same traffic.
 ## 6. Beyond the simple scenario (built, off in the simple file)
 The same code also supports, as settings (see `docs/TRAFFIC_SPEC.md`):
 - TASK_ASSIGN and COLLISION_WARNING at random times, with **ACK replies**,
-  a 250 ms timeout and up to 3 resends (MAVLink command pattern).
+  a 250 ms timeout and up to 3 resends (MAVLink command pattern). A warning goes
+  to the one drone at risk (TCAS-style), not to everyone.
+- The ACK itself names the message it answers (Member 2's `make_ack`).
 - The ground station (id 255) on the same channel.
 - Channel sharing by **TDMA** (turns) or **CSMA** (listen, random wait, then talk).
 
@@ -83,8 +87,6 @@ Their exact rates and timeouts are **placeholders**, not yet sourced.
 2. **Example length (team decision).** Only 7% of the 5 ms examples hold a message,
    because realistic traffic is sparse. Options: longer examples, or accept it.
 3. **Only 2 recordings.** Enough for a sample, not for model generalization tests.
-4. **ACK fields in the message.** Which message an ACK answers is in the log, not
-   yet inside the ACK itself. That is Member 2's protocol Stage A.
 
 ## 8. How to run
 ```bash
@@ -103,4 +105,5 @@ keep working.
 - `src/swarmrf/assembly.py`: chooses the traffic mode; labels name `GCS` / `ALL`
 - `src/swarmrf/validation.py`: the data card mentions the traffic mode
 - `tests/test_traffic.py` (new): 10 tests
-- Protocol files (`messages.py`, `PROTOCOL_SPEC.md`): **unchanged** (Member 2's)
+- Protocol files (`messages.py`, `PROTOCOL_SPEC.md`): **unchanged** (Member 2's);
+  the traffic code uses its `BROADCAST_ID`, `GCS_ID` and `make_ack`
