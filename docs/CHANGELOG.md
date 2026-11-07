@@ -1,3 +1,27 @@
+# 2026-11-07 — Protocol v3.3: Stage A, ACK fields and addressing (Member 2)
+
+From *Protocol_Remaining_Updates* (6 Nov), Stage A, items 1 and 2.
+
+- **Addressing:** `BROADCAST_ID = 0`, `GCS_ID = 255`, drones 1–254 (MAVLink
+  convention), now in `messages.py` and exported by `swarmrf.protocol`.
+  Invalid ids and a broadcast sender raise `ValueError` (v3.2 silently did
+  `id & 0xFF`, so 256 became 0 = broadcast).
+- **ACK payload** (2 → 7 bytes): `[ref_msg_type][ref_seq_no][result][time_boot_ms]`.
+  Result codes are MAVLink `MAV_RESULT` values (`AckResult`). New `make_ack()`
+  and `Message.ack_fields()`. Malformed ACKs are rejected even with a correct CRC.
+- ACK repeats 21 → 13: the ACK lasts 0.231 ms (1386 bits), inside the 0.20–0.26 ms window.
+- `make_random_message(ACK)` now builds a well-formed ACK, so `synthesis.py` and
+  `traffic.py` keep working unchanged.
+
+**Tests:** 74 new in `tests/test_protocol.py`; 230 pass.
+
+**Follow-up for `traffic.py` (Member 3):** import `BROADCAST_ID` / `GCS_ID` from
+`swarmrf.protocol` instead of defining them, and build ACKs with `make_ack()` so
+the on-air ACK carries the `ref_*` values that are now only in the log. A test
+already checks that the two sets of ids stay equal.
+
+---
+
 # 2026-11-06 — Traffic rules: simulation Stage B (Member 3)
 
 From *Protocol_Remaining_Updates* (6 Nov), items 3–6. Stage A (ACK fields and

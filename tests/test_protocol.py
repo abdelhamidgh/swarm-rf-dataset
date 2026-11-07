@@ -389,3 +389,138 @@ def test_too_short_input_is_rejected():
     for bad in ("", PREAMBLE_BITS[:10]):
         with pytest.raises(ValueError):
             Message.parse_on_air_bits(bad)
+
+
+# ---------------------------------------------------------------------------
+# v3.3 tests -- Protocol_Remaining_Updates, Stage A: item 1 (ACK fields) and
+# item 2 (addressing for a flat swarm).
+# ---------------------------------------------------------------------------
+from swarmrf.protocol import (
+    BROADCAST_ID, GCS_ID, MAX_DRONE_ID, AckResult, AckFields, make_ack, check_addresses,
+)
+
+
+# ---- item 2: addressing ----------------------------------------------------
+
+def test_addressing_follows_the_mavlink_convention():
+    assert (BROADCAST_ID, GCS_ID, MAX_DRONE_ID) == (0, 255, 254)
+
+
+def test_traffic_uses_the_same_ids_as_the_protocol():
+    """traffic.py defined its own ids before Stage A; they must not drift apart."""
+    from swarmrf import traffic
+    assert traffic.BROADCAST_ID == BROADCAST_ID and traffic.GCS_ID == GCS_ID
+
+
+@pytest.mark.parametrize("mt", list(MsgType))
+@pytest.mark.parametrize("src,dst", [(GCS_ID, 3), (3, GCS_ID), (1, BROADCAST_ID),
+                                     (GCS_ID, BROADCAST_ID), (MAX_DRONE_ID, 1)])
+def test_gcs_and_broadcast_survive_the_air(mt, src, dst):
+    msg = make_random_message(mt, random.Random(5), src, dst, 9)
+    rec = Message.parse_on_air_bits(msg.build_on_air_bits())
+    assert (rec.src_id, rec.dst_id, rec.seq_no, rec.payload) == (src, dst, 9, msg.payload)
+
+
+@pytest.mark.parametrize("src,dst", [(BROADCAST_ID, 1), (256, 1), (-1, 1), (1, 256), (1, -1)])
+def test_bad_addresses_are_rejected_not_cut_to_one_byte(src, dst):
+    """v3.2 silently did `id & 0xFF`, so 256 became 0 (= broadcast)."""
+    with pytest.raises(ValueError):
+        make_random_message(MsgType.BEACON, random.Random(0), src, dst, 0).serialize()
+
+
+def test_received_packet_from_broadcast_id_is_rejected():
+    """A packet claiming to come from 0 (everyone) is invalid even with a correct CRC."""
+    data = bytearray(make_random_message(MsgType.BEACON, random.Random(0), 1, 2, 0).serialize())
+    data[2] = BROADCAST_ID
+    data[-2:] = crc16(bytes(data[:-2])).to_bytes(2, "little")
+    with pytest.raises(ValueError, match="src_id"):
+        Message.deserialize(bytes(data))
+
+
+def test_check_addresses_accepts_every_valid_pair():
+    for src in (1, 2, MAX_DRONE_ID, GCS_ID):
+        for dst in (BROADCAST_ID, 1, MAX_DRONE_ID, GCS_ID):
+            check_addresses(src, dst)
+
+
+# ---- item 1: ACK fields ----------------------------------------------------
+
+def test_result_codes_are_mavlinks_mav_result_values():
+    assert {r.name: int(r) for r in AckResult} == {
+        "ACCEPTED": 0, "TEMPORARILY_REJECTED": 1, "DENIED": 2, "UNSUPPORTED": 3,
+        "FAILED": 4, "IN_PROGRESS": 5, "CANCELLED": 6}
+
+
+def test_ack_payload_layout():
+    """[ref_msg_type][ref_seq_no][result][time_boot_ms, 4 bytes, low byte first]"""
+    f = AckFields(MsgType.TASK_ASSIGN, 42, AckResult.IN_PROGRESS, 0x01020304)
+    raw = f.pack()
+    assert len(raw) == PAYLOAD_SIZES[MsgType.ACK] == 7
+    assert raw == bytes([list(MsgType).index(MsgType.TASK_ASSIGN), 42, 5, 4, 3, 2, 1])
+    assert AckFields.unpack(raw) == f
+
+
+def test_ack_clock_wraps_like_a_uint32():
+    f = AckFields(MsgType.BEACON, 0, AckResult.ACCEPTED, 2 ** 32 + 7)
+    assert AckFields.unpack(f.pack()).time_boot_ms == 7
+
+
+@pytest.mark.parametrize("ref", [t for t in MsgType if t is not MsgType.ACK])
+@pytest.mark.parametrize("result", list(AckResult))
+def test_ack_answers_its_message_over_the_air(ref, result):
+    cmd = make_random_message(ref, random.Random(3), GCS_ID, 4, 77)
+    ack = make_ack(cmd, src_id=4, seq_no=12, result=result, time_boot_ms=123456)
+    assert (ack.msg_type, ack.src_id, ack.dst_id, ack.seq_no) == (MsgType.ACK, 4, GCS_ID, 12)
+    rec = Message.parse_on_air_bits(ack.build_on_air_bits())
+    assert rec.ack_fields() == AckFields(ref, 77, result, 123456)
+
+
+def test_ack_to_a_broadcast_goes_back_to_its_sender():
+    warn = make_random_message(MsgType.COLLISION_WARNING, random.Random(1), 2, BROADCAST_ID, 5)
+    assert make_ack(warn, src_id=3, seq_no=0).dst_id == 2
+
+
+def test_a_resend_is_acknowledged_by_the_same_seq_no():
+    cmd = make_random_message(MsgType.TASK_ASSIGN, random.Random(4), 1, 2, 30)
+    resend = Message(cmd.msg_type, cmd.src_id, cmd.dst_id, cmd.seq_no, cmd.payload)
+    assert make_ack(cmd, 2, 0).ack_fields() == make_ack(resend, 2, 0).ack_fields()
+
+
+def test_make_ack_rejects_nonsense():
+    cmd = make_random_message(MsgType.TASK_ASSIGN, random.Random(0), 1, 2, 0)
+    with pytest.raises(ValueError, match="own"):
+        make_ack(cmd, src_id=1, seq_no=0)                       # acknowledging yourself
+    with pytest.raises(ValueError, match="another ACK"):
+        make_ack(make_ack(cmd, 2, 0), src_id=1, seq_no=1)       # ACK of an ACK
+
+
+@pytest.mark.parametrize("byte,value,why", [(0, 99, "unknown message-type"),
+                                            (0, list(MsgType).index(MsgType.ACK), "another ACK"),
+                                            (2, 7, "result code")])
+def test_malformed_ack_is_rejected_even_with_a_correct_crc(byte, value, why):
+    cmd = make_random_message(MsgType.TASK_ASSIGN, random.Random(0), 1, 2, 0)
+    data = bytearray(make_ack(cmd, 2, 0).serialize())
+    data[5 + byte] = value                                      # payload starts at byte 5
+    data[-2:] = crc16(bytes(data[:-2])).to_bytes(2, "little")
+    with pytest.raises(ValueError, match=why):
+        Message.deserialize(bytes(data))
+
+
+def test_ack_fields_only_on_acks():
+    with pytest.raises(ValueError, match="not an ACK"):
+        make_random_message(MsgType.BEACON, random.Random(0), 1, 2, 0).ack_fields()
+
+
+def test_random_acks_are_well_formed():
+    """synthesis.py and traffic.py make ACKs with make_random_message: they must decode."""
+    rng = random.Random(8)
+    for _ in range(500):
+        ack = make_random_message(MsgType.ACK, rng, 1, 2, rng.randint(0, 255))
+        f = Message.parse_on_air_bits(ack.build_on_air_bits()).ack_fields()
+        assert f.ref_msg_type is not MsgType.ACK and f.result is AckResult.ACCEPTED
+
+
+def test_longer_ack_still_fits_the_duration_window():
+    assert REPEAT_COUNTS[MsgType.ACK] % 2 == 1
+    assert 0.20 <= on_air_ms(MsgType.ACK) <= 0.26
+    assert on_air_bits(MsgType.ACK) == 26 + 16 * 7 + (7 + 5) * 8 * 13      # 1386 bits, 0.231 ms

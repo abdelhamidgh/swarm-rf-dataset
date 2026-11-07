@@ -1,8 +1,10 @@
-# Inter-Drone Communication Protocol Spec (v3.2)
+# Inter-Drone Communication Protocol Spec (v3.3)
 
-**Status:** v3.2 — protocol review points 1, 4, 8 (v3), 3 (whitening, v3.1), 9
-(preamble, v3.2) and 10 (durations documented, v3) implemented. Remaining review
-points (ACK fields, new message types, ACK rules) are separate changes.
+**Status:** v3.3 — protocol review points 1, 4, 8 (v3), 3 (whitening, v3.1), 9
+(preamble, v3.2) and 10 (durations documented, v3) implemented, plus Stage A of
+*Protocol_Remaining_Updates* (v3.3): ACK fields and flat-swarm addressing.
+Traffic rules (who sends what, when; ACK rules; channel access) are in
+`docs/TRAFFIC_SPEC.md`.
 **Scope:** This protocol is entirely synthetic, designed for this project. It does not
 represent any real, standardized, or manufacturer-specific drone-to-drone protocol.
 
@@ -14,6 +16,8 @@ represent any real, standardized, or manufacturer-specific drone-to-drone protoc
 | 4. Finding the type | Type byte repeated inside every copy; decoder guessed the type by trying every type's total length, so all lengths had to be unique | Type and length sent first in a short header; decoder reads them, then splits the body |
 | 8. Checksum | CRC-8 (1 byte) | CRC-16/MCRF4XX (2 bytes), the CRC MAVLink uses |
 | 3. Whitening (v3.1) | Repeated copies identical on air: sharp spectral lines 21–30 dB above the band's typical level | Everything after the preamble XORed with a pseudo-random stream; lines at about 10 dB, the same as random bits |
+| Stage A item 2: Addressing (v3.3) | `dst_id = 0` meant broadcast, no id for the ground station; ids were silently cut to one byte (`id & 0xFF`, so 256 became 0 = broadcast) | Broadcast 0, GCS 255, drones 1–254 (MAVLink convention); invalid ids and a broadcast sender are rejected |
+| Stage A item 1: ACK fields (v3.3) | 2 random payload bytes: an ACK did not say what it acknowledged | `[ref_msg_type][ref_seq_no][result][time_boot_ms]`, 7 bytes; result codes = MAVLink `MAV_RESULT`; ACK repeats 21 → 13 |
 | 9. Preamble (v3.2) | 32-bit pattern made of one 16-bit pattern written twice: a misaligned match reached ~48% of the true peak; decoder demanded an exact match | 13-chip Barker code (26 bits): misaligned matches at most ~13.5%; up to 3 wrong bits accepted |
 
 ## Transport Layer
@@ -71,11 +75,40 @@ BODY             = [src_id][dst_id][seq_no][payload][crc16 lo][crc16 hi]
 |-------------|----------|--------|--------------------------------------------------------------|
 | msg_type    | 1 byte   | header | BEACON, ACK, POSITION_REPORT, COLLISION_WARNING, TASK_ASSIGN |
 | payload_len | 1 byte   | header | must equal the type's payload size                           |
-| src_id      | 1 byte   | body   | sender id                                                    |
-| dst_id      | 1 byte   | body   | 0 = broadcast, or a specific node id                         |
+| src_id      | 1 byte   | body   | sender: drone 1–254 or GCS 255 (never 0)                     |
+| dst_id      | 1 byte   | body   | 0 = broadcast, drone 1–254, or GCS 255                       |
 | seq_no      | 1 byte   | body   | increments per message, wraps at 256                         |
 | payload     | varies   | body   | size depends on msg_type                                     |
 | checksum    | 2 bytes  | body   | CRC-16/MCRF4XX over header + body; check value 0x6F91        |
+
+## Addressing (flat swarm)
+
+| Id | Meaning |
+|---|---|
+| 0 | Broadcast: every node (`BROADCAST_ID`). Only valid as a receiver |
+| 1–254 | Drones (`MAX_DRONE_ID` = 254) |
+| 255 | Ground control station (`GCS_ID`) |
+
+Same convention as MAVLink (target 0 = broadcast, GCS system id 255). Every
+node may send to every node; there is no leader. Ids outside 0–255, and a
+packet whose sender is 0, are rejected by both `serialize()` and `deserialize()`.
+
+## ACK Payload
+
+An ACK names the message it answers. It is sent to that message's sender
+(also when the message was a broadcast), so no extra address field is needed.
+
+| Byte | Field | Notes |
+|---|---|---|
+| 0 | ref_msg_type | type of the acknowledged message; never ACK (ACKs are not acknowledged) |
+| 1 | ref_seq_no | its `seq_no`. A resend keeps its `seq_no`, so it is acknowledged the same way |
+| 2 | result | MAVLink `MAV_RESULT` value: 0 accepted, 1 temporarily rejected, 2 denied, 3 unsupported, 4 failed, 5 in progress, 6 cancelled |
+| 3–6 | time_boot_ms | sender's clock (ms since start, uint32, low byte first, wraps) |
+
+Build one with `make_ack(for_msg, src_id, seq_no, result, time_boot_ms)`; read one
+with `Message.ack_fields()`. A malformed ACK payload (unknown type or result, or
+an ACK of an ACK) is rejected even if its CRC is correct. Which messages need an
+ACK, and the timeout and resends, are traffic rules (`docs/TRAFFIC_SPEC.md`).
 
 ## Message Types, Sizes, and Repeat Counts
 
@@ -85,7 +118,7 @@ Total bits = 26 preamble + 112 header (16 × 7) + body bits × N.
 | msg_type          | Payload | Body bytes | Repeats (N) | Total bits | Duration |
 |-------------------|---------|------------|-------------|------------|----------|
 | BEACON            | 4 B     | 9 B        | 15          | 1218       | 0.203 ms |
-| ACK               | 2 B     | 7 B        | 21          | 1314       | 0.219 ms |
+| ACK               | 7 B     | 12 B       | 13          | 1386       | 0.231 ms |
 | POSITION_REPORT   | 12 B    | 17 B       | 9           | 1362       | 0.227 ms |
 | COLLISION_WARNING | 8 B     | 13 B       | 11          | 1282       | 0.214 ms |
 | TASK_ASSIGN       | 20 B    | 25 B       | 7           | 1538       | 0.256 ms |
