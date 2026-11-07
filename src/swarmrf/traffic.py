@@ -156,7 +156,7 @@ def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2)):
              "dst": dst, "ready": int(t_s * fs), "ref": ref, "retry": retry, "seq_no": seq_no}
         push(m["ready"], "ready", m)
 
-    # --- periodic timers (random phase, +-jitter) and random events ----------
+    # --- periodic timers (random phase, RFC 5148 jitter) and random events ---
     rates = {MsgType.BEACON: cfg.beacon_hz, MsgType.POSITION_REPORT: cfg.position_hz}
     for node in nodes:
         for mt in PERIODIC:
@@ -168,7 +168,9 @@ def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2)):
             t = rng.uniform(0, period)
             while t < dur:
                 request(t, node, mt, BROADCAST_ID)
-                t += period * (1 + rng.uniform(-cfg.timer_jitter, cfg.timer_jitter))
+                # RFC 5148 jitter: shorten each interval by a random 0..timer_jitter
+                # fraction (never lengthen it), so nodes don't stay in sync.
+                t += period * (1 - rng.uniform(0, cfg.timer_jitter))
     for t in _poisson_times(cfg.collision_warning_per_min / 60.0, dur, rng):
         request(t, int(rng.choice(list(drones))), MsgType.COLLISION_WARNING, BROADCAST_ID)
     for t in _poisson_times(cfg.task_assign_per_min / 60.0, dur, rng):

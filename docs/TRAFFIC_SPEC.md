@@ -18,8 +18,8 @@ is a team decision).
 
 | Type | Trigger | Rate (setting) | Sender | Receiver | Needs ACK | Source |
 |---|---|---|---|---|---|---|
-| BEACON | periodic, ±25% jitter, random start | 1 Hz (`beacon_hz`) | every node | all (0) | no | MAVLink heartbeat, typically 1 Hz |
-| POSITION_REPORT | periodic, ±25% jitter | 5 Hz (`position_hz`) | each drone | all (0) | no | placeholder (PX4-style default) |
+| BEACON | periodic, RFC 5148 jitter, random start | 1 Hz (`beacon_hz`) | every node | all (0) | no | MAVLink heartbeat "typically 1 Hz"; PX4 HEARTBEAT 1 Hz (verified) |
+| POSITION_REPORT | periodic, RFC 5148 jitter | 5 Hz (`position_hz`) | each drone | all (0) | no | PX4 GLOBAL_POSITION_INT 5 Hz, NORMAL mode (verified) |
 | COLLISION_WARNING | random event (Poisson) | 4 / min (`collision_warning_per_min`) | a drone | all (0) | yes, from every receiver | placeholder, "busy mission" |
 | TASK_ASSIGN | random event (Poisson) | 12 / min (`task_assign_per_min`) | GCS or a drone | one other drone | yes | placeholder, "busy mission" |
 | ACK | reply | one per received command | each receiver | the command's sender | no | MAVLink COMMAND_ACK pattern |
@@ -27,6 +27,16 @@ is a team decision).
 - MISSION_CMD is dropped: a GCS command is a TASK_ASSIGN from id 255.
 - TASK_STATUS stays optional (not added).
 - A newer periodic report replaces an older one still waiting (`superseded`).
+
+## Timer jitter
+Each periodic interval is shortened by a random 0–25% (`timer_jitter`), never
+lengthened, as RFC 5148 recommends for periodic messages in ad hoc networks
+(jitter SHOULD NOT exceed a quarter of the interval). Each timer also starts at a
+random moment.
+
+## Simple scenario
+`configs/simple_beacon_position.yaml`: drones only, BEACON + POSITION_REPORT, no
+events, no ACKs. Report: `docs/MEMBER3_TRAFFIC_REPORT.md`.
 
 ## ACK rules (item 3)
 - `ack_required`: TASK_ASSIGN and COLLISION_WARNING.
@@ -69,5 +79,6 @@ and its ACK, periodic reports) span hundreds of ms. The team must choose: longer
 examples, longer examples filtered to the swarm channel, or higher (justified) rates.
 
 ## Assumptions
-- Every rate except the 1 Hz heartbeat is a placeholder until sourced.
+- BEACON 1 Hz and POSITION_REPORT 5 Hz are sourced; event rates, ACK delay,
+  timeout, retries and CSMA values are placeholders.
 - Payload content does not matter yet (random), only types, sizes, who, and when.

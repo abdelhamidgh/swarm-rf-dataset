@@ -13,12 +13,17 @@ addressing in `messages.py`) is left to Member 2; the protocol files are unchang
 - ACK references (`ref_msg_id`, `ref_seq_no`, `ref_msg_type`) are in the log; the
   on-air ACK payload gets them with Member 2's Stage A.
 - Labels name the GCS and broadcast (`GCS`, `ALL`) in `interdrone_links`.
+- Timer jitter follows RFC 5148: each interval shortened by 0–25%, never lengthened.
+- Simple scenario (supervisor: start simple): `configs/simple_beacon_position.yaml`,
+  BEACON 1 Hz + POSITION_REPORT 5 Hz between the two drones (MAVLink / PX4, verified).
+  Report: `docs/MEMBER3_TRAFFIC_REPORT.md`.
 
-**Tests:** 8 new (`tests/test_traffic.py`); 154 pass. Member 4's audit still PASSES (default mode).
+**Tests:** 10 new (`tests/test_traffic.py`); 156 pass. Member 4's audit still PASSES (default mode).
 Real data, default rates: 27 messages in 2 s, channel busy 0.30%.
 
-**Open:** example length (5 ms examples rarely hold a message at realistic rates);
-every rate except the 1 Hz heartbeat is a placeholder.
+**Open:** Member 4's audit does not support `simulated` mode yet; example length
+(5 ms examples rarely hold a message at realistic rates); event rates and ACK
+timings are placeholders.
 
 ---
 

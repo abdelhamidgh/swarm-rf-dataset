@@ -101,3 +101,27 @@ def test_same_seed_same_traffic():
     b = _run(mac="csma", task_assign_per_min=300)[4]
     assert [(r["pkt_start"], r["msg_type"], r["src_id"]) for r in a] == \
            [(r["pkt_start"], r["msg_type"], r["src_id"]) for r in b]
+
+
+def test_timer_jitter_follows_rfc5148_shorten_only():
+    """RFC 5148: jitter shortens the interval by 0..1/4 of it, never lengthens it."""
+    _, *_, sent, _ = _run(mac="tdma", beacon_hz=0, task_assign_per_min=0, collision_warning_per_min=0)
+    for node in (1, 2):
+        t = sorted(r["ready_sample"] for r in sent
+                   if r["src_id"] == node and r["msg_type"] == "POSITION_REPORT")
+        gaps = np.diff(t) / FS
+        assert len(gaps) >= 5
+        assert (gaps >= 0.2 * 0.75 - 1e-9).all() and (gaps <= 0.2 + 1e-9).all()
+
+
+def test_simple_scenario_config_has_only_beacons_and_positions():
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    cfg = Config.from_yaml(os.path.join(root, "configs", "simple_beacon_position.yaml"))
+    cfg.fs_hz = FS
+    iq, gaps = _scene()
+    _, log = simulate_traffic(iq, gaps, cfg, np.random.default_rng(1), FS)
+    sent = [r for r in log if r["inserted"]]
+    assert {r["msg_type"] for r in sent} == {"BEACON", "POSITION_REPORT"}
+    assert {r["src_id"] for r in sent} == {1, 2}                      # drones only, no GCS
+    assert all(r["dst_id"] == BROADCAST_ID for r in sent)

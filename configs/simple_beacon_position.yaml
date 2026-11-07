@@ -1,0 +1,19 @@
+# Simple scenario: the two drones exchange only BEACON and POSITION_REPORT.
+# No tasks, no warnings, no ACKs, no ground station. Clean (Level 0).
+# Run:  swarmrf --config configs/simple_beacon_position.yaml build --catalog corpus_catalog.csv --outdir out_simple
+# Report: docs/MEMBER3_TRAFFIC_REPORT.md
+
+traffic_mode: simulated
+mac: tdma                       # 2 ms turns: drone 1, drone 2, drone 1, ...
+include_gcs: false              # drone-to-drone only
+
+beacon_hz: 1.0                  # MAVLink heartbeat: "typically 1 Hz" on RF links; PX4 HEARTBEAT 1 Hz
+position_hz: 5.0                # PX4 default: GLOBAL_POSITION_INT 5 Hz in MAVLink NORMAL mode (radio link)
+timer_jitter: 0.25              # RFC 5148: shorten each interval by 0..25%
+
+task_assign_per_min: 0.0        # off in the simple scenario
+collision_warning_per_min: 0.0  # off in the simple scenario
+loss_prob: 0.0                  # nothing lost
+
+background: zero                # Level 0: exact silence between bursts
+msg_power: 1.0
