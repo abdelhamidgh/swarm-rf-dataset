@@ -1,3 +1,32 @@
+# 2026-11-06 — Traffic rules: simulation Stage B (Member 3)
+
+From *Protocol_Remaining_Updates* (6 Nov), items 3–6. Stage A (ACK fields and
+addressing in `messages.py`) is left to Member 2; the protocol files are unchanged.
+
+- New `src/swarmrf/traffic.py` + `docs/TRAFFIC_SPEC.md`. Opt-in:
+  `traffic_mode: simulated` (default stays `per_gap`, which Member 4's audit checks).
+- Timers (BEACON 1 Hz, POSITION_REPORT 5 Hz, ±25% jitter), random events
+  (TASK_ASSIGN, COLLISION_WARNING), ACK replies, 250 ms timeout, up to 3 resends (same seq_no).
+- Flat swarm on one shared channel: drones 1, 2 and the GCS (255); 0 = broadcast.
+- Channel access setting: `mac: tdma` (slots rotate 1, 2, 255) or `csma`
+  (listen, random back-off). Never two messages on air; only inside silent gaps.
+- ACK references (`ref_msg_id`, `ref_seq_no`, `ref_msg_type`) are in the log; the
+  on-air ACK payload gets them with Member 2's Stage A.
+- Labels name the GCS and broadcast (`GCS`, `ALL`) in `interdrone_links`.
+- Timer jitter follows RFC 5148: each interval shortened by 0–25%, never lengthened.
+- Simple scenario (supervisor: start simple): `configs/simple_beacon_position.yaml`,
+  BEACON 1 Hz + POSITION_REPORT 5 Hz between the two drones (MAVLink / PX4, verified).
+  Report: `docs/MEMBER3_TRAFFIC_REPORT.md`.
+
+**Tests:** 10 new (`tests/test_traffic.py`); 156 pass. Member 4's audit still PASSES (default mode).
+Real data, default rates: 27 messages in 2 s, channel busy 0.30%.
+
+**Open:** Member 4's audit does not support `simulated` mode yet; example length
+(5 ms examples rarely hold a message at realistic rates); event rates and ACK
+timings are placeholders.
+
+---
+
 # 2026-11-01 — Supervisor's rule: recordings overlap, messages take turns (Member 3)
 
 - Merged `main` (Member 1's overlap mode). Assembly now uses `overlap_overlay`:
