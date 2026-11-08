@@ -45,34 +45,65 @@ def recording_ids(catalog):
     return ids
 
 
-def assign_recording_splits(rec_ids, rng, fracs=(0.6, 0.2, 0.2)):
+def drone_model_of(rec_id):
+    """Drone model of a recording id: 'DJI_Mavic_Pro#2' -> 'DJI_Mavic_Pro'."""
+    return str(rec_id).split("#")[0]
+
+
+def _split_sizes(n, fracs):
+    """(n_train, n_val, n_test) and a note, by the number of recordings."""
+    if n < 4:
+        return (n, 0, 0), (f"only {n} recording(s): need >= 4 for a train/test split, "
+                           f">= 6 for train/val/test")
+    if n < 6:
+        n_te = max(2, round(fracs[2] / (fracs[0] + fracs[2]) * n))
+        return (n - n_te, 0, n_te), (f"{n} recordings: train/test only "
+                                     f"(need >= 6 for a val split)")
+    n_va = max(2, round(fracs[1] * n))
+    n_te = max(2, round(fracs[2] * n))
+    return (n - n_va - n_te, n_va, n_te), None
+
+
+def _deal(recs, sizes):
+    out, k = {}, 0
+    for name, size in zip(("train", "val", "test"), sizes):
+        for r in recs[k:k + size]:
+            out[r] = name
+        k += size
+    return out
+
+
+def assign_recording_splits(rec_ids, rng, fracs=(0.6, 0.2, 0.2), models=False):
     """Assign whole RECORDINGS to splits so no signal appears in two splits.
 
     Every non-empty split needs >= 2 recordings (a pair needs two):
       < 4 recordings -> all train (no held-out test possible)
       4-5            -> train / test
       >= 6           -> train / val / test
-    Returns (split_by_recording, note_or_None).
+    models=True: also try to give every split at least two different drone
+    models, so each split can form pairs of two different drones (used when
+    same-drone pairs are not allowed). Returns (split_by_recording, note_or_None).
     """
     recs = sorted(rec_ids)
     rng.shuffle(recs)
-    n = len(recs)
-    if n < 4:
-        return {r: "train" for r in recs}, (
-            f"only {n} recording(s): need >= 4 for a train/test split, "
-            f">= 6 for train/val/test")
-    if n < 6:
-        n_te = max(2, round(fracs[2] / (fracs[0] + fracs[2]) * n))
-        n_tr = n - n_te
-        out = {r: ("train" if i < n_tr else "test") for i, r in enumerate(recs)}
-        return out, f"{n} recordings: train/test only (need >= 6 for a val split)"
-    n_va = max(2, round(fracs[1] * n))
-    n_te = max(2, round(fracs[2] * n))
-    n_tr = n - n_va - n_te
-    out = {}
-    for i, r in enumerate(recs):
-        out[r] = "train" if i < n_tr else ("val" if i < n_tr + n_va else "test")
-    return out, None
+    sizes, note = _split_sizes(len(recs), fracs)
+    out = _deal(recs, sizes)
+    if not models or len(set(map(drone_model_of, recs))) < 2:
+        return out, note
+
+    def ok(assign):
+        for name, size in zip(("train", "val", "test"), sizes):
+            if size and len({drone_model_of(r) for r, sp in assign.items() if sp == name}) < 2:
+                return False
+        return True
+
+    for _ in range(500):
+        if ok(out):
+            return out, note
+        rng.shuffle(recs)
+        out = _deal(recs, sizes)
+    extra = "could not give every split two different drone models"
+    return out, (note + "; " if note else "") + extra
 
 
 def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
@@ -141,13 +172,17 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
     catalog["recording_id"] = recording_ids(catalog)
 
     split_of, note = assign_recording_splits(
-        catalog["recording_id"], np.random.default_rng(cfg.seed), cfg.split_fracs)
+        catalog["recording_id"], np.random.default_rng(cfg.seed), cfg.split_fracs,
+        models=not cfg.allow_same_drone_pairs)
     if note:
         print(f"  [NOTE] {note}")
     catalog["split"] = catalog["recording_id"].map(split_of)
 
     combos = [(i, j) for i, j in itertools.combinations(range(len(catalog)), 2)
-              if catalog.at[i, "split"] == catalog.at[j, "split"]]
+              if catalog.at[i, "split"] == catalog.at[j, "split"]
+              and (cfg.allow_same_drone_pairs or
+                   drone_model_of(catalog.at[i, "recording_id"])
+                   != drone_model_of(catalog.at[j, "recording_id"]))]
     if max_pairs > 0:
         combos = combos[:max_pairs]
     print(f"  {len(catalog)} recordings -> {len(combos)} same-split pair(s)")

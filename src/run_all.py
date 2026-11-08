@@ -22,11 +22,10 @@ from swarmrf.io import save_conditioned, load_conditioned, write_catalog
 # EDIT THIS: list every .dat file you have, with a clear drone name for each.
 # ---------------------------------------------------------------------------
 DAT_FILES = [
-    ("data-sample/AIR_0001_00.dat", "DJI_Mavic_Air"),
-    ("data-sample/MA1_0001_00.dat", "DJI_Mavic_Pro"),
-    ("data-sample/PHA_0001_00.dat", "DJI_Phantom_4"),
-    ("data-sample/INS_0001_00.dat", "DJI_Inspire_2"),
-    ("data-sample/MAV_0001_00.dat", "DJI_Mavic_Pro_2"),
+    ("data-sample/MA1_0010_00.dat", "DJI_Mavic_Pro"),
+    ("data-sample/MA1_0010_01.dat", "DJI_Mavic_Pro"),
+    ("data-sample/MAV_0010_00.dat", "DJI_Mavic_2"),
+    ("data-sample/MAV_0010_01.dat", "DJI_Mavic_2"),
     #add every remaining .dat file here
 ]
 
@@ -37,6 +36,7 @@ OUT_DIR = "dataset_final"
 
 def main():
     cfg = Config()
+    cfg.allow_same_drone_pairs = False   # a pair is always two DIFFERENT drone models
     os.makedirs(CORPUS_DIR, exist_ok=True)
 
     # --- Step 1: condition every file -------------------------------------

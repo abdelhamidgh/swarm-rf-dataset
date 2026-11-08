@@ -42,6 +42,7 @@ max_queue_delay_ms: 1000.0
 # assembly + labeling (Stage 5)
 example_ms: 5.0
 split_fracs: [0.6, 0.2, 0.2]   # assigned per recording, not per pair
+allow_same_drone_pairs: true   # false: never overlay two recordings of the same drone model
 min_packet_overlap: 0.5
 min_active_frac: 0.02
 

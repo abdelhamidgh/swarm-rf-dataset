@@ -182,3 +182,17 @@ def test_full_demo_build(tmp_path):
         text = report_file.read()
     assert "balanced acc" in text and "always-" in text and "t-interval" in text
     assert bal is not None
+
+
+def test_no_same_drone_pairs_when_disabled():
+    """With allow_same_drone_pairs=False every split holds two different
+    drone models, and drone_model_of strips the #n suffix."""
+    from swarmrf.assembly import drone_model_of
+    assert drone_model_of("DJI_Mavic_Pro#2") == "DJI_Mavic_Pro"
+    assert drone_model_of("DJI_Mavic_Air") == "DJI_Mavic_Air"
+    ids = ["A#1", "A#2", "B#1", "B#2"]
+    for seed in range(20):
+        split, _ = assign_recording_splits(ids, np.random.default_rng(seed), models=True)
+        for sp in set(split.values()):
+            members = {drone_model_of(r) for r, s in split.items() if s == sp}
+            assert members == {"A", "B"}, (seed, split)
