@@ -184,26 +184,55 @@ def test_full_demo_build(tmp_path):
     assert bal is not None
 
 
-def test_no_same_drone_pairs_when_disabled():
-    """With allow_same_drone_pairs=False every split holds two different
-    drone models, and drone_model_of strips the #n suffix."""
-    from swarmrf.assembly import drone_model_of
-    assert drone_model_of("DJI_Mavic_Pro#2") == "DJI_Mavic_Pro"
-    assert drone_model_of("DJI_Mavic_Air") == "DJI_Mavic_Air"
-    ids = ["A#1", "A#2", "B#1", "B#2"]
+def _catalog(models):
+    """A small catalog: drone_model and recording_id like the real one."""
+    import pandas as pd
+    from swarmrf.assembly import recording_ids
+    cat = pd.DataFrame({"drone_model": models})
+    cat["recording_id"] = recording_ids(cat)
+    return cat
+
+
+def test_split_keeps_two_models_in_every_split():
+    """With a model map, every split holds two different drone models.
+    Model names may contain '#' (the catalog column is used, not the id)."""
+    cat = _catalog(["A#x", "A#x", "B", "B"])
+    model_of = dict(zip(cat["recording_id"], cat["drone_model"]))
     for seed in range(20):
-        split, _ = assign_recording_splits(ids, np.random.default_rng(seed), models=True)
+        split, _ = assign_recording_splits(list(cat["recording_id"]),
+                                           np.random.default_rng(seed), model_of=model_of)
         for sp in set(split.values()):
-            members = {drone_model_of(r) for r, s in split.items() if s == sp}
-            assert members == {"A", "B"}, (seed, split)
+            members = {model_of[r] for r, s in split.items() if s == sp}
+            assert members == {"A#x", "B"}, (seed, split)
+
+
+def test_select_pairs_never_pairs_same_model_when_disabled():
+    """The pair filter behind run_batch: no pair has two recordings of the same
+    model when allow_same_drone_pairs is False, and same-model pairs come back
+    when it is True."""
+    from swarmrf.assembly import select_pairs
+    cat = _catalog(["A", "A", "B", "B"])
+    model_of = dict(zip(cat["recording_id"], cat["drone_model"]))
+    split, _ = assign_recording_splits(list(cat["recording_id"]),
+                                       np.random.default_rng(7), model_of=model_of)
+    cat["split"] = cat["recording_id"].map(split)
+    pairs = select_pairs(cat, allow_same_drone_pairs=False)
+    assert len(pairs) == 2                                   # one pair per split
+    for i, j in pairs:
+        assert cat.at[i, "drone_model"] != cat.at[j, "drone_model"]
+        assert cat.at[i, "split"] == cat.at[j, "split"]
+    cat["split"] = "train"                                   # everything in one split
+    assert len(select_pairs(cat, allow_same_drone_pairs=True)) == 6
+    assert len(select_pairs(cat, allow_same_drone_pairs=False)) == 4
 
 
 def test_one_drone_model_gives_a_note_and_default_matches_yaml():
     """One drone model + no same-drone pairs: say so (not a silent 0 pairs).
     And the value in configs/default.yaml equals the Config default, so
     metadata.json shows what the team expects."""
-    split, note = assign_recording_splits(["A#1", "A#2", "A#3", "A#4"],
-                                          np.random.default_rng(0), models=True)
+    ids = ["A#1", "A#2", "A#3", "A#4"]
+    split, note = assign_recording_splits(ids, np.random.default_rng(0),
+                                          model_of={r: "A" for r in ids})
     assert note and "one drone model" in note
     here = os.path.dirname(os.path.abspath(__file__))
     yaml_cfg = Config.from_yaml(os.path.join(here, "..", "configs", "default.yaml"))
