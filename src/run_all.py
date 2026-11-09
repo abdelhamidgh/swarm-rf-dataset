@@ -36,7 +36,7 @@ OUT_DIR = "dataset_final"
 
 def main():
     cfg = Config()
-    cfg.allow_same_drone_pairs = False   # a pair is always two DIFFERENT drone models
+    cfg.background = "recorded"
     os.makedirs(CORPUS_DIR, exist_ok=True)
 
     # --- Step 1: condition every file -------------------------------------

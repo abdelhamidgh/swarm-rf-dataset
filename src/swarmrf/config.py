@@ -52,8 +52,8 @@ class Config:
     example_ms: float = 5.0          # length of each labeled example (swarm patterns need
                                      # hundreds of ms; team decision pending, see TRAFFIC_SPEC)
     split_fracs: tuple = (0.6, 0.2, 0.2)   # train / val / test, by RECORDING
-    allow_same_drone_pairs: bool = True    # False: never overlay two recordings of the same
-                                           # drone model (a pair is two DIFFERENT drones)
+    allow_same_drone_pairs: bool = False   # False (default, supervisor's preference): a pair is
+                                           # two DIFFERENT drone models. True: same-model pairs allowed
     min_packet_overlap: float = 0.5  # packet counts only if >= this fraction is inside the example
     min_active_frac: float = 0.02    # drone counts as active if it transmits >= this fraction of the example
 

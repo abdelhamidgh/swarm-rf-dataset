@@ -88,8 +88,11 @@ def assign_recording_splits(rec_ids, rng, fracs=(0.6, 0.2, 0.2), models=False):
     rng.shuffle(recs)
     sizes, note = _split_sizes(len(recs), fracs)
     out = _deal(recs, sizes)
-    if not models or len(set(map(drone_model_of, recs))) < 2:
+    if not models:
         return out, note
+    if len(set(map(drone_model_of, recs))) < 2:
+        extra = "all recordings are one drone model: no different-model pairs possible"
+        return out, (note + "; " if note else "") + extra
 
     def ok(assign):
         for name, size in zip(("train", "val", "test"), sizes):
@@ -186,6 +189,9 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
     if max_pairs > 0:
         combos = combos[:max_pairs]
     print(f"  {len(catalog)} recordings -> {len(combos)} same-split pair(s)")
+    if not combos:
+        print("  [NOTE] 0 pairs: no two recordings of different drone models share a split "
+              "(set allow_same_drone_pairs: true to allow same-model pairs)")
 
     all_rows, all_ins, fs = [], [], None
     for i, j in combos:

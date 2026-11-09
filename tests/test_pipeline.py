@@ -196,3 +196,15 @@ def test_no_same_drone_pairs_when_disabled():
         for sp in set(split.values()):
             members = {drone_model_of(r) for r, s in split.items() if s == sp}
             assert members == {"A", "B"}, (seed, split)
+
+
+def test_one_drone_model_gives_a_note_and_default_matches_yaml():
+    """One drone model + no same-drone pairs: say so (not a silent 0 pairs).
+    And the value in configs/default.yaml equals the Config default, so
+    metadata.json shows what the team expects."""
+    split, note = assign_recording_splits(["A#1", "A#2", "A#3", "A#4"],
+                                          np.random.default_rng(0), models=True)
+    assert note and "one drone model" in note
+    here = os.path.dirname(os.path.abspath(__file__))
+    yaml_cfg = Config.from_yaml(os.path.join(here, "..", "configs", "default.yaml"))
+    assert yaml_cfg.allow_same_drone_pairs == Config().allow_same_drone_pairs
