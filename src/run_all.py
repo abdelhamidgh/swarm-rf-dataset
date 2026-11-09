@@ -38,7 +38,7 @@ OUT_DIR = "dataset_final"
 def main():
     cfg = Config()
     os.makedirs(CORPUS_DIR, exist_ok=True)
-
+    #cfg.background = "recorded"            #if you want to keep the noise just remove the "#" at the biginning
     # --- Step 1: condition every file -------------------------------------
     print("=== Step 1: conditioning every drone recording ===")
     conditioned_paths = []
