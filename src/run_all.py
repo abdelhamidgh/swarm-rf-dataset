@@ -46,7 +46,12 @@ def main():
         if not os.path.exists(dat_path):
             print(f"  [SKIP] {dat_path} not found")
             continue
-        out_path = os.path.join(CORPUS_DIR, f"{drone_name}_conditioned.npz")
+        # one conditioned file per RECORDING (named after the .dat file), so two recordings
+        # of the same drone model never overwrite each other
+        stem = os.path.splitext(os.path.basename(dat_path))[0]
+        out_path = os.path.join(CORPUS_DIR, f"{stem}_conditioned.npz")
+        if out_path in conditioned_paths:
+            raise SystemExit(f"Two entries in DAT_FILES map to the same output: {out_path}")
         iq, mask, meta = condition_file(dat_path, cfg, drone_name)
         save_conditioned(out_path, iq, mask, meta)
         print(f"  {drone_name:<20} talking {100*mask.mean():.1f}%  -> {out_path}")
