@@ -36,7 +36,7 @@ OUT_DIR = "dataset_final"
 
 def main():
     cfg = Config()
-    cfg.background = "recorded"
+    # cfg.background = "recorded"   # optional: keep the recordings' natural background (default is "zero")
     os.makedirs(CORPUS_DIR, exist_ok=True)
 
     # --- Step 1: condition every file -------------------------------------
