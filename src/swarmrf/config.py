@@ -5,6 +5,8 @@ configs/default.yaml documents them and can override them.
 """
 from dataclasses import dataclass, asdict, field
 
+from .noise import NOISE_TYPES
+
 
 @dataclass
 class Config:
@@ -48,6 +50,11 @@ class Config:
     csma_cw: int = 16                # CSMA back-off window: 0..cw-1 units
     max_queue_delay_ms: float = 1000.0   # a message waiting longer is dropped as expired
 
+    # --- noise (Level 1), see noise.py ---
+    noise_type: str = "none"        # "none" = Level 0: no added noise (default)
+                                     # "awgn" = white Gaussian noise on every sample
+    noise_snr_db: float = 10.0       # message power (msg_power) over the added noise power, in dB
+
     # --- assembly + labeling (Stage 5) ---
     example_ms: float = 5.0          # length of each labeled example (swarm patterns need
                                      # hundreds of ms; team decision pending, see TRAFFIC_SPEC)
@@ -59,6 +66,10 @@ class Config:
 
     # --- reproducibility ---
     seed: int = 7
+
+    def __post_init__(self):
+        if self.noise_type not in NOISE_TYPES:
+            raise ValueError(f"noise_type must be one of {NOISE_TYPES}, got {self.noise_type!r}")
 
     @classmethod
     def from_yaml(cls, path):

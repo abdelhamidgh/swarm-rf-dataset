@@ -37,6 +37,8 @@ OUT_DIR = "dataset_final"
 def main():
     cfg = Config()
     # cfg.background = "recorded"   # optional: keep the recordings' natural background (default is "zero")
+    #cfg.noise_type = "awgn"
+    #cfg.noise_snr_db = 10.0
     os.makedirs(CORPUS_DIR, exist_ok=True)
 
     # --- Step 1: condition every file -------------------------------------
