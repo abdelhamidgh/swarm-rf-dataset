@@ -22,11 +22,10 @@ from swarmrf.io import save_conditioned, load_conditioned, write_catalog
 # EDIT THIS: list every .dat file you have, with a clear drone name for each.
 # ---------------------------------------------------------------------------
 DAT_FILES = [
-    ("data-sample/AIR_0001_00.dat", "DJI_Mavic_Air"),
-    ("data-sample/MA1_0001_00.dat", "DJI_Mavic_Pro"),
-    ("data-sample/PHA_0001_00.dat", "DJI_Phantom_4"),
-    ("data-sample/INS_0001_00.dat", "DJI_Inspire_2"),
-    ("data-sample/MAV_0001_00.dat", "DJI_Mavic_Pro_2"),
+    ("data-sample/MA1_0010_00.dat", "DJI_Mavic_Pro"),
+    ("data-sample/MA1_0010_01.dat", "DJI_Mavic_Pro"),
+    ("data-sample/MAV_0010_00.dat", "DJI_Mavic_2"),
+    ("data-sample/MAV_0010_01.dat", "DJI_Mavic_2"),
     #add every remaining .dat file here
 ]
 
@@ -37,6 +36,7 @@ OUT_DIR = "dataset_final"
 
 def main():
     cfg = Config()
+    # cfg.background = "recorded"   # optional: keep the recordings' natural background (default is "zero")
     os.makedirs(CORPUS_DIR, exist_ok=True)
 
     # --- Step 1: condition every file -------------------------------------
@@ -46,7 +46,12 @@ def main():
         if not os.path.exists(dat_path):
             print(f"  [SKIP] {dat_path} not found")
             continue
-        out_path = os.path.join(CORPUS_DIR, f"{drone_name}_conditioned.npz")
+        # one conditioned file per RECORDING (named after the .dat file), so two recordings
+        # of the same drone model never overwrite each other
+        stem = os.path.splitext(os.path.basename(dat_path))[0]
+        out_path = os.path.join(CORPUS_DIR, f"{stem}_conditioned.npz")
+        if out_path in conditioned_paths:
+            raise SystemExit(f"Two entries in DAT_FILES map to the same output: {out_path}")
         iq, mask, meta = condition_file(dat_path, cfg, drone_name)
         save_conditioned(out_path, iq, mask, meta)
         print(f"  {drone_name:<20} talking {100*mask.mean():.1f}%  -> {out_path}")

@@ -4,7 +4,12 @@
 *.npy
 data-sample/
 corpus/
-dataset_final/iq/
+dataset_final*/
+report/
+src/corpus_catalog.csv
+src/gap_noise_check.py
+src/gap_noise_summary.csv
+
 
 # Python
 __pycache__/
@@ -20,3 +25,20 @@ gaps_out/
 # project 2 generated files
 project2/out/
 project2/codespaces/sitl_frames.csv
+
+# Secrets and environment files - never commit
+.env
+*.pem
+*.key
+
+# Large raw captures
+*.mat
+
+# Test, editor and OS leftovers
+.pytest_cache/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+
