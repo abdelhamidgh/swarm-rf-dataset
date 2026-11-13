@@ -39,6 +39,10 @@ csma_backoff_us: 20.0
 csma_cw: 16
 max_queue_delay_ms: 1000.0
 
+# noise (Level 1), see noise.py
+noise_type: none       # none = Level 0 (no added noise) | awgn = white Gaussian noise
+noise_snr_db: 10.0     # message power (msg_power) over the added noise power, in dB
+
 # assembly + labeling (Stage 5)
 example_ms: 5.0
 split_fracs: [0.6, 0.2, 0.2]   # assigned per recording, not per pair

@@ -133,6 +133,12 @@ def write_data_card(outdir, labels_df, insertions_df, fs, cfg):
     n_pres = int(labels_df["interdrone_present"].sum())
     pairs = sorted(labels_df["source_pair"].unique())
     recs = sorted(set(labels_df["rec_a"]) | set(labels_df["rec_b"]))
+    if cfg.noise_type == "none":
+        noise_line = "CLEAN stage: no noise, no SNR variation and no radio impairments were added"
+    else:
+        noise_line = (f"NOISE (Level 1): {cfg.noise_type} noise added to every sample at "
+                      f"{cfg.noise_snr_db} dB against the message power ({cfg.msg_power}); "
+                      f"no other radio impairments")
     card = f"""# DATA CARD - Synthetic Drone-Swarm RF Dataset
 
 ## This is a SIMULATED swarm, not a real capture.
@@ -148,14 +154,14 @@ real multi-drone capture and no real inter-drone protocol were used.
 
 ## Build parameters
 - Recordings: kept as recorded, may overlap; background: {cfg.background}
-  ("zero" = Level 0, exact silence between bursts)
+  ("zero" = Level 0, exact silence between bursts, before any added noise)
 - Messages follow TDMA: {cfg.slot_ms} ms slots alternating drone 1 / drone 2; a message
   sits inside a gap AND inside its sender's slot (else skipped as `outside_slot`)
 - Traffic: {cfg.traffic_mode}{f" (MAC {cfg.mac}, GCS on channel: {cfg.include_gcs}; see TRAFFIC_SPEC.md)" if cfg.traffic_mode == "simulated" else " (one message in some gaps)"}
 - Example length: {cfg.example_ms} ms
 - Insert probability: {cfg.insert_prob}; message power: {cfg.msg_power} (fixed, same for all)
 - Messages: {"real protocol" if cfg.use_real_messages else "random QPSK"}
-- CLEAN stage: no noise, no SNR variation and no radio impairments were added
+- {noise_line}
 - A packet counts as present if >= {cfg.min_packet_overlap:.0%} of it is inside the
   example; smaller pieces are flagged `interdrone_partial`.
 - A drone counts as active if it transmits >= {cfg.min_active_frac:.0%} of the example.

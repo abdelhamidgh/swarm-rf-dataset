@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from .io import load_conditioned, read_catalog
+from .noise import add_noise
 from .overlay import overlap_overlay
 from .synthesis import synthesize_and_insert
 from .traffic import simulate_traffic
@@ -125,12 +126,19 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
     described separately by the `interdrone_*` labels (`interdrone_links` says
     which drone sent each one). A packet counts as present only if >= cfg.min_packet_overlap of it is
     inside the example; smaller pieces are flagged as interdrone_partial.
+
+    If cfg.noise_type is not "none", noise is added to each example just before it
+    is saved (every sample, at cfg.noise_snr_db against cfg.msg_power). It never
+    changes the labels. The noise has its own random stream, so the message
+    insertion is the same with noise on or off.
     """
     N = len(iq)
     ex_len = int(example_len_s * fs)
     act1 = np.asarray(mask1[:N], dtype=bool)
     act2 = np.asarray(mask2[:N], dtype=bool)
     packets = [r for r in insertions if r["inserted"]]
+    noise_rng = (None if cfg.noise_type == "none"
+                 else np.random.default_rng([pair_seed(pair_id, cfg.seed), 1]))
 
     rows, idx = [], 0
     for start in range(0, N - ex_len + 1, ex_len):
@@ -156,7 +164,10 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
             else:
                 partial = True
 
-        np.save(os.path.join(iq_dir, ex_id + ".npy"), iq[start:end].astype(np.complex64))
+        example = iq[start:end]
+        if noise_rng is not None:
+            example = add_noise(example, cfg.noise_snr_db, noise_rng, ref_power=cfg.msg_power)
+        np.save(os.path.join(iq_dir, ex_id + ".npy"), example.astype(np.complex64))
         rows.append({"id": ex_id, "source_pair": pair_id,
                      "drone_a": drones[0], "drone_b": drones[1],
                      "start_sample": start, "end_sample": end,
