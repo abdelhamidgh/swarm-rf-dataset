@@ -131,6 +131,7 @@ def test_noise_off_gives_identical_examples(tmp_path):
     iq = _stream()
     base = Config(fs_hz=1000, example_ms=100.0)
     _, saved = _cut(tmp_path, "off", base, iq)
+    assert len(saved) == 4
     for i, ex in enumerate(saved):
         assert np.array_equal(ex, iq[i * 100:(i + 1) * 100])
 
@@ -148,6 +149,7 @@ def test_labels_are_the_same_with_noise_on_or_off(tmp_path):
 def test_noise_reaches_the_silent_parts(tmp_path):
     cfg = Config(fs_hz=1000, example_ms=100.0, noise_type="awgn", noise_snr_db=0.0)
     _, saved = _cut(tmp_path, "on", cfg, np.zeros(400, np.complex64))
+    assert len(saved) == 4
     assert all(np.all(np.abs(ex) > 0) for ex in saved)                  # no sample stays exactly zero
 
 
@@ -155,6 +157,7 @@ def test_same_seed_gives_the_same_noisy_examples(tmp_path):
     cfg = Config(fs_hz=1000, example_ms=100.0, noise_type="awgn", noise_snr_db=3.0)
     _, a = _cut(tmp_path, "a", cfg, _stream())
     _, b = _cut(tmp_path, "b", cfg, _stream())
+    assert len(a) == len(b) == 4
     assert all(np.array_equal(x, y) for x, y in zip(a, b))
 
 
