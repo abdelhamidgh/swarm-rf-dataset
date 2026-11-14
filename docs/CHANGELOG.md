@@ -1,3 +1,33 @@
+# 2026-11-14 — Level 1 noise sweep and plot (Member 4, Tasks B and C)
+
+- **`scripts/noise_sweep.py`** (Task B): takes a CLEAN built dataset
+  (`noise_type: none`), adds noise in memory at each SNR point and noise seed
+  with the pipeline's own `add_noise`, and trains and tests the baseline
+  classifier (`validation.py`) at the same SNR (matched condition). Nothing extra
+  is written to disk. Writes `sweep_results.csv` (one row per noise type, SNR,
+  seed) and `sweep_summary.json`. A clean row (no added noise) must match
+  `validation_report.md`, which checks the set-up. Also: an in-band SNR column,
+  `--pilot` (coarse +20 to −40 dB run), `--score-on heldout`, and a warning when
+  fewer than 20 scored examples hold a message. Refuses datasets built with noise.
+  The fitted background model plugs in through `make_noise_model()` once merged.
+- **`scripts/plot_noise_sweep.py`** (Task C): reads one or more sweep folders (one
+  per noise type) and writes `noise_sweep.png/.pdf` (balanced accuracy and AUC
+  against SNR, seed min–max band, clean and chance lines, in-band SNR on the top
+  axis), `sweep_table.md`, and `sweep_report.md` (set-up, key numbers, a DRAFT
+  interpretation for the team, limits). Refuses to mix sweeps from different datasets.
+- **Results** on the 4 real recordings (AWGN, 11 points × 5 seeds) in
+  `docs/level1_noise/`: clean 70.8%; halfway point about +1.3 dB (≈ +13 dB in-band);
+  chance at −25 dB. The curve rises again at −5/−10 dB, consistently across seeds,
+  and light noise (+20 dB) scores 73.3%, above clean. Most likely cause: the
+  baseline's features, not the data. Not yet verified (per-feature check planned).
+- **SNR definition:** message power (`msg_power`) over the total added noise power
+  across the whole sampled band, as in `noise.py`. Inside the message's own band
+  the SNR is 11.7 dB higher at 60 MS/s.
+
+**Tests:** 17 new (`tests/test_noise_sweep.py`, `tests/test_plot_noise_sweep.py`); 273 pass.
+
+---
+
 # 2026-11-07 — Traffic review fixes (Member 3)
 
 Five review comments, all fixed:
