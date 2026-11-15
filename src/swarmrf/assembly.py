@@ -131,6 +131,7 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
     is saved (every sample, at cfg.noise_snr_db against cfg.msg_power). It never
     changes the labels. The noise has its own random stream, so the message
     insertion is the same with noise on or off.
+    Each row records it in `noise_type` and `noise_snr_db` (empty when no noise).
     """
     N = len(iq)
     ex_len = int(example_len_s * fs)
@@ -139,6 +140,10 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
     packets = [r for r in insertions if r["inserted"]]
     noise_rng = (None if cfg.noise_type == "none"
                  else np.random.default_rng([pair_seed(pair_id, cfg.seed), 1]))
+    # Which noise each example carries (Level 1). The SNR is empty when no noise
+    # was added, so a Level 0 row never shows an SNR that was not applied.
+    noise_cols = {"noise_type": cfg.noise_type,
+                  "noise_snr_db": None if cfg.noise_type == "none" else float(cfg.noise_snr_db)}
 
     rows, idx = [], 0
     for start in range(0, N - ex_len + 1, ex_len):
@@ -180,7 +185,8 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
                      "interdrone_msg_types": ";".join(counted) if counted else "none",
                      "interdrone_links": ";".join(links) if links else "none",
                      "interdrone_overlap_frac": best_frac,
-                     "interdrone_partial": partial and not counted})
+                     "interdrone_partial": partial and not counted,
+                     **noise_cols})
     return rows
 
 
