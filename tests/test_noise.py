@@ -141,7 +141,11 @@ def test_labels_are_the_same_with_noise_on_or_off(tmp_path):
     rows_off, _ = _cut(tmp_path, "off", Config(fs_hz=1000, example_ms=100.0), iq)
     rows_on, saved_on = _cut(tmp_path, "on", Config(fs_hz=1000, example_ms=100.0,
                                                     noise_type="awgn", noise_snr_db=0.0), iq)
-    assert rows_off == rows_on
+    noise_keys = {"noise_type", "noise_snr_db"}
+    strip = lambda rows: [{k: v for k, v in r.items() if k not in noise_keys} for r in rows]
+    assert strip(rows_off) == strip(rows_on)                            # only the noise columns differ
+    assert all(r["noise_type"] == "none" and r["noise_snr_db"] is None for r in rows_off)
+    assert all(r["noise_type"] == "awgn" and r["noise_snr_db"] == 0.0 for r in rows_on)
     assert rows_on[1]["interdrone_present"] and rows_on[2]["interdrone_present"]
     assert any(not np.array_equal(ex, iq[i * 100:(i + 1) * 100]) for i, ex in enumerate(saved_on))
 

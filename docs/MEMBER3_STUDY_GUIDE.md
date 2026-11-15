@@ -159,6 +159,8 @@ Code: `cut_and_label_pair` in `src/swarmrf/assembly.py`.
 | `interdrone_links` | who sent each message to whom (e.g. `Mavic_Air->Mavic_Pro`) |
 | `interdrone_overlap_frac` | how much of the message is inside this piece |
 | `interdrone_partial` | only a small sliver is inside (excluded from scoring) |
+| `noise_type` | which noise was added to this piece (`none` = Level 0, `awgn` = white noise) |
+| `noise_snr_db` | how loud: message power over noise power, in dB (empty when `noise_type` is `none`) |
 
 **The 50% rule.** A message only counts as "present" if **at least half** of it
 is inside the piece. A tiny sliver at the edge can't realistically be detected,
