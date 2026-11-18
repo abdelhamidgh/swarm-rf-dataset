@@ -12,6 +12,7 @@ import pandas as pd
 
 from .io import load_conditioned, read_catalog
 from .noise import add_noise
+from .noise_model import FittedNoise, model_file_name, recording_model_names
 from .overlay import overlap_overlay
 from .synthesis import synthesize_and_insert
 from .traffic import simulate_traffic
@@ -116,8 +117,60 @@ def select_pairs(catalog, allow_same_drone_pairs):
                  or catalog.at[i, "drone_model"] != catalog.at[j, "drone_model"])]
 
 
+_MODEL_CACHE = {}
+
+
+def _load_model_file(path, fs):
+    path = os.path.abspath(path)
+    if path not in _MODEL_CACHE:
+        if not os.path.isfile(path):
+            raise FileNotFoundError(f"no noise model file {os.path.basename(path)}; "
+                                    f"run scripts/fit_noise_model.py on this catalog first")
+        _MODEL_CACHE[path] = FittedNoise.load(path)
+    model = _MODEL_CACHE[path]
+    if model.fs_hz is not None and abs(model.fs_hz - fs) > 1e-6 * fs:
+        raise ValueError(f"the noise model was fitted at {model.fs_hz:,.0f} Hz but the data "
+                         f"is {fs:,.0f} Hz; fit it again at this sample rate")
+    return model
+
+
+def load_noise_model(cfg, fs):
+    """The model object for add_noise when noise_model_path is ONE file: None for
+    white noise (or no noise), a FittedNoise for "fitted". Loaded once per file.
+    Refuses a model fitted at another sample rate (its spectrum and wobble would be
+    stretched). For a folder of per-recording models use pair_noise_models()."""
+    if cfg.noise_type != "fitted":
+        return None
+    if os.path.isdir(cfg.noise_model_path):
+        raise ValueError("noise_model_path is a folder: the models are chosen per pair "
+                         "in run_batch (pass noise_models to cut_and_label_pair)")
+    return _load_model_file(cfg.noise_model_path, fs)
+
+
+def pair_noise_models(cfg, fs, name_a, name_b):
+    """The noise models for one pair: its two recordings' own models when
+    noise_model_path is a folder made by scripts/fit_noise_model.py, else the single
+    model (or None) from load_noise_model."""
+    if cfg.noise_type != "fitted" or not os.path.isdir(cfg.noise_model_path):
+        return [load_noise_model(cfg, fs)]
+    return [_load_model_file(os.path.join(cfg.noise_model_path, model_file_name(n)), fs)
+            for n in (name_a, name_b)]
+
+
+def pair_noise_model_names(cfg, name_a=None, name_b=None):
+    """The names for the `noise_model` label, in the same order as pair_noise_models:
+    the two recordings' names for a folder of models, the file name (without .json)
+    for one model file, and "none" when no model is used (no noise or white noise)."""
+    if cfg.noise_type != "fitted":
+        return ["none"]
+    if os.path.isdir(cfg.noise_model_path):
+        return [name_a, name_b]
+    return [os.path.splitext(os.path.basename(cfg.noise_model_path))[0]]
+
+
 def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
-                       example_len_s, iq_dir, pair_id, cfg):
+                       example_len_s, iq_dir, pair_id, cfg, noise_models=None,
+                       noise_model_names=None):
     """Slice one pair's injected stream into labeled examples in the shared dir.
 
     Activity comes straight from each drone's real Stage-1 activity mask (the
@@ -131,7 +184,9 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
     is saved (every sample, at cfg.noise_snr_db against cfg.msg_power). It never
     changes the labels. The noise has its own random stream, so the message
     insertion is the same with noise on or off.
-    Each row records it in `noise_type` and `noise_snr_db` (empty when no noise).
+    Each row records it in `noise_type` and `noise_snr_db` (empty when no noise),
+    and in `noise_model`: which model made that example's noise (a recording's name,
+    a model file's name, or "none" when no model was used).
     """
     N = len(iq)
     ex_len = int(example_len_s * fs)
@@ -140,6 +195,15 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
     packets = [r for r in insertions if r["inserted"]]
     noise_rng = (None if cfg.noise_type == "none"
                  else np.random.default_rng([pair_seed(pair_id, cfg.seed), 1]))
+    # One or two noise models (two = the pair's own recordings; each example draws
+    # one of them, so the pair's noise is a mix of both recordings' backgrounds)
+    if noise_models is None:
+        noise_models = [load_noise_model(cfg, fs)]
+    if noise_model_names is None:
+        noise_model_names = (pair_noise_model_names(cfg) if len(noise_models) == 1
+                             else [f"model_{k}" for k in range(len(noise_models))])
+    if len(noise_model_names) != len(noise_models):
+        raise ValueError("noise_model_names must name every model in noise_models")
     # Which noise each example carries (Level 1). The SNR is empty when no noise
     # was added, so a Level 0 row never shows an SNR that was not applied.
     noise_cols = {"noise_type": cfg.noise_type,
@@ -170,8 +234,12 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
                 partial = True
 
         example = iq[start:end]
+        k = 0                                     # which of the pair's models this example uses
         if noise_rng is not None:
-            example = add_noise(example, cfg.noise_snr_db, noise_rng, ref_power=cfg.msg_power)
+            if len(noise_models) > 1:
+                k = int(noise_rng.integers(len(noise_models)))
+            example = add_noise(example, cfg.noise_snr_db, noise_rng, ref_power=cfg.msg_power,
+                                model=noise_models[k])
         np.save(os.path.join(iq_dir, ex_id + ".npy"), example.astype(np.complex64))
         rows.append({"id": ex_id, "source_pair": pair_id,
                      "drone_a": drones[0], "drone_b": drones[1],
@@ -186,7 +254,8 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
                      "interdrone_links": ";".join(links) if links else "none",
                      "interdrone_overlap_frac": best_frac,
                      "interdrone_partial": partial and not counted,
-                     **noise_cols})
+                     **noise_cols,
+                     "noise_model": noise_model_names[k] if noise_rng is not None else "none"})
     return rows
 
 
@@ -206,6 +275,7 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
         print(f"  [NOTE] {note}")
     catalog["split"] = catalog["recording_id"].map(split_of)
 
+    model_names = recording_model_names(catalog)
     combos = select_pairs(catalog, cfg.allow_same_drone_pairs)
     if max_pairs > 0:
         combos = combos[:max_pairs]
@@ -235,9 +305,12 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
         else:                                   # one message in some gaps (coin flip)
             injected, insertions = synthesize_and_insert(combined, gap_list, cfg, rng, fs)
 
+        models = pair_noise_models(cfg, fs, model_names[i], model_names[j])
         rows = cut_and_label_pair(injected, insertions, m1, m2, fs,
                                   meta["drones"], cfg.example_ms / 1000.0,
-                                  iq_dir, pair_id, cfg)
+                                  iq_dir, pair_id, cfg, noise_models=models,
+                                  noise_model_names=pair_noise_model_names(
+                                      cfg, model_names[i], model_names[j]))
         for r in rows:
             r["rec_a"], r["rec_b"], r["split"] = ra["recording_id"], rb["recording_id"], ra["split"]
         all_rows += rows
