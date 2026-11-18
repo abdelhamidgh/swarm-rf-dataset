@@ -352,7 +352,7 @@ def test_noise_model_column_for_each_kind_of_noise(demo, tmp_path):
                              noise_model_path=str(d / "model" / "pooled.json"), **common)}
     for expected, cfg in runs.items():
         lab, _, _ = run_batch(catalog, cfg, str(tmp_path / expected), max_pairs=1)
-        back = pd.read_csv(io.StringIO(lab.to_csv(index=False)), keep_default_na=False)
+        back = pd.read_csv(io.StringIO(lab.to_csv(index=False)))
         want = "none" if expected in ("none", "awgn") else expected
         assert (lab["noise_model"] == want).all() and (back["noise_model"] == want).all()
 
