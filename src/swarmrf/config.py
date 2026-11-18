@@ -53,7 +53,10 @@ class Config:
     # --- noise (Level 1), see noise.py ---
     noise_type: str = "none"        # "none" = Level 0: no added noise (default)
                                      # "awgn" = white Gaussian noise on every sample
+                                     # "fitted" = noise copied from our recordings' quiet parts
     noise_snr_db: float = 10.0       # message power (msg_power) over the added noise power, in dB
+    noise_model_path: str = ""       # "fitted" only: the folder made by scripts/fit_noise_model.py (each pair
+                                     # uses its two recordings' models) or one model file (e.g. pooled.json)
 
     # --- assembly + labeling (Stage 5) ---
     example_ms: float = 5.0          # length of each labeled example (swarm patterns need
@@ -70,6 +73,9 @@ class Config:
     def __post_init__(self):
         if self.noise_type not in NOISE_TYPES:
             raise ValueError(f"noise_type must be one of {NOISE_TYPES}, got {self.noise_type!r}")
+        if self.noise_type == "fitted" and not self.noise_model_path:
+            raise ValueError("noise_type 'fitted' needs noise_model_path (make it with "
+                             "scripts/fit_noise_model.py)")
 
     @classmethod
     def from_yaml(cls, path):

@@ -136,7 +136,17 @@ def write_data_card(outdir, labels_df, insertions_df, fs, cfg):
     if cfg.noise_type == "none":
         noise_line = "CLEAN stage: no noise, no SNR variation and no radio impairments were added"
     else:
-        noise_line = (f"NOISE (Level 1): {cfg.noise_type} noise added to every sample at "
+        if cfg.noise_type == "fitted":
+            src = (f"per-recording models from {os.path.basename(os.path.normpath(cfg.noise_model_path))}, "
+                   f"each pair using its own two recordings' models"
+                   if os.path.isdir(cfg.noise_model_path)
+                   else f"one model file, {os.path.basename(cfg.noise_model_path)}")
+            what = (f"fitted noise ({src}: spectrum, I/Q imbalance and power wobble of our "
+                    f"recordings' quiet parts; the `noise_model` column says which model each "
+                    f"example used)")
+        else:
+            what = f"{cfg.noise_type} noise"
+        noise_line = (f"NOISE (Level 1): {what} added to every sample at "
                       f"{cfg.noise_snr_db} dB against the message power ({cfg.msg_power}); "
                       f"no other radio impairments")
     card = f"""# DATA CARD - Synthetic Drone-Swarm RF Dataset

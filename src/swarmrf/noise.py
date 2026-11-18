@@ -11,12 +11,13 @@ on the recording, so the same SNR means the same thing for every pair.
 `noise_type`:
     "none"  no added noise (Level 0, the default)
     "awgn"  white Gaussian noise: the textbook reference
-A fitted model (noise measured from the real recordings' gaps) plugs in through
-the `model` argument of `add_noise` in the next PR.
+    "fitted" noise that copies the spectrum, I/Q imbalance and power wobble of the
+             quiet parts of our real recordings (noise_model.py; the model file is
+             made by scripts/fit_noise_model.py and named in cfg.noise_model_path)
 """
 import numpy as np
 
-NOISE_TYPES = ("none", "awgn")
+NOISE_TYPES = ("none", "awgn", "fitted")
 
 
 def noise_power(snr_db, ref_power):
@@ -45,7 +46,7 @@ def add_noise(iq, snr_db, rng, ref_power=1.0, model=None):
     ref_power  the reference (message) power, normally `cfg.msg_power`.
     model      None for white noise. Otherwise an object with
                `generate(n, power, rng)` that returns `n` complex noise samples
-               of total power `power` (the fitted model, next PR).
+               of total power `power` (for example noise_model.FittedNoise).
     """
     iq = np.asarray(iq)
     power = noise_power(snr_db, ref_power)

@@ -1,0 +1,388 @@
+"""Level 1 fitted background noise (Member 1): the model, the fit, the held-out
+check, and the pipeline with noise_type 'fitted'."""
+import io
+import json
+import os
+import sys
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from swarmrf.config import Config
+from swarmrf.noise import add_noise
+from swarmrf.noise_model import (FittedNoise, compare, fit_noise, generate_like,
+                                 measure_noise, quiet_segments, remove_events, split_half)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FS = 60e6
+
+
+def _known_model():
+    f = np.fft.fftshift(np.fft.fftfreq(256))
+    psd = np.where(np.abs(f) < 0.23, 1.0, 0.02) * (1 + 0.5 * np.cos(2 * np.pi * 3 * f))
+    return FittedNoise(psd, q_gain=0.88, iq_phase=0.06, wobble_sigma=0.25, wobble_ms=0.06, fs_hz=FS)
+
+
+@pytest.fixture(scope="module")
+def pieces():
+    rng = np.random.default_rng(1)
+    return [_known_model().generate(300_000, 0.02, rng) for _ in range(12)]
+
+
+# --- the model on its own -------------------------------------------------------
+@pytest.mark.parametrize("snr_db", [10, 0, -10])
+def test_power_matches_the_snr_within_0p1_db(snr_db):
+    noisy = add_noise(np.zeros(3_000_000, np.complex64), snr_db, np.random.default_rng(2),
+                      ref_power=1.0, model=_known_model())
+    measured = 10 * np.log10(1.0 / np.mean(np.abs(noisy) ** 2))
+    assert abs(measured - snr_db) < 0.1
+
+
+def test_generated_noise_has_the_model_properties():
+    m = _known_model()
+    s = measure_noise([m.generate(3_000_000, 1.0, np.random.default_rng(3))], FS)
+    assert s["q_over_i_std"] == pytest.approx(0.88, abs=0.01)
+    assert s["iq_corr"] == pytest.approx(np.sin(0.06), abs=0.01)
+    db = lambda p: 10 * np.log10(p)
+    assert np.mean(np.abs(db(s["psd"]) - db(m.psd))) < 0.5        # same spectrum shape
+
+
+def test_no_wobble_and_flat_spectrum_is_white_noise():
+    m = FittedNoise(np.ones(64), fs_hz=FS)
+    s = measure_noise([m.generate(1_000_000, 1.0, np.random.default_rng(4))], FS)
+    assert s["q_over_i_std"] == pytest.approx(1.0, abs=0.01)
+    assert abs(s["excess_kurtosis"]) < 0.05
+    assert s["power_cv"] < 0.2                                      # only plain randomness
+
+
+def test_same_seed_same_noise():
+    m = _known_model()
+    a = m.generate(10_000, 1.0, np.random.default_rng(5))
+    b = m.generate(10_000, 1.0, np.random.default_rng(5))
+    assert np.array_equal(a, b) and a.dtype == np.complex64
+
+
+def test_save_and_load_give_the_same_model(tmp_path):
+    m = _known_model()
+    p = tmp_path / "m.json"
+    m.save(p)
+    back = FittedNoise.load(p)
+    assert np.allclose(back.psd, m.psd, atol=1e-5)
+    assert (back.q_gain, back.iq_phase, back.wobble_sigma, back.fs_hz) == \
+           (m.q_gain, m.iq_phase, m.wobble_sigma, m.fs_hz)
+    v = FittedNoise(np.ones(8), wobble_sigmas=[0.1, 0.3], fs_hz=FS)
+    v.save(p)
+    assert FittedNoise.load(p).wobble_sigmas == [0.1, 0.3]
+    assert json.loads(p.read_text())["kind"] == "fitted_background"
+
+
+def test_bad_models_are_refused(tmp_path):
+    with pytest.raises(ValueError):
+        FittedNoise([1.0])
+    with pytest.raises(ValueError):
+        FittedNoise(np.ones(8), q_gain=0)
+    p = tmp_path / "old.json"
+    p.write_text(json.dumps({"model_version": 99}))
+    with pytest.raises(ValueError):
+        FittedNoise.load(p)
+
+
+# --- fitting ---------------------------------------------------------------------
+def test_fit_recovers_known_settings(pieces):
+    fit = fit_noise(pieces, FS)
+    assert fit.q_gain == pytest.approx(0.88, abs=0.01)
+    assert fit.iq_phase == pytest.approx(0.06, abs=0.01)
+    assert fit.wobble_sigma == pytest.approx(0.25, abs=0.04)
+    assert fit.fs_hz == FS
+
+
+def test_held_out_half_matches(pieces):
+    fit_half, held_half = split_half(pieces)
+    model = fit_noise(fit_half, FS)
+    real = measure_noise(held_half, FS)
+    gen = measure_noise(generate_like(model, held_half, np.random.default_rng(6)), FS)
+    c = compare(real, gen)
+    assert c["psd_mean_abs_diff_db"] < 1.0
+    assert abs(c["q_over_i_std_diff"]) < 0.02 and abs(c["iq_corr_diff"]) < 0.02
+    assert c["piece_cv_median_generated"] == pytest.approx(c["piece_cv_median_real"], rel=0.25)
+
+
+# --- wobble that changes from stretch to stretch ---------------------------------
+@pytest.fixture(scope="module")
+def mixed_pieces():
+    """Half the stretches calm (sigma 0.08), half jumpy (sigma 0.45), shuffled."""
+    rng = np.random.default_rng(11)
+    base = _known_model()
+    out = []
+    for sigma in rng.permutation([0.08] * 20 + [0.45] * 20):
+        m = FittedNoise(base.psd, base.q_gain, base.iq_phase, sigma, 0.06, FS)
+        out.append(m.generate(240_000, 0.02, rng))
+    return out
+
+
+def test_fit_keeps_the_spread_of_the_wobble(mixed_pieces):
+    fit = fit_noise(mixed_pieces, FS)
+    v = np.array(fit.wobble_sigmas)
+    assert len(v) == 40
+    assert np.percentile(v, 25) < 0.15 and np.percentile(v, 75) > 0.35     # both groups seen
+    assert fit.wobble_sigma == pytest.approx(np.median(v))
+
+
+def test_each_call_draws_its_own_wobble(mixed_pieces):
+    fit = fit_noise(mixed_pieces, FS)
+    cvs = measure_noise(generate_like(fit, mixed_pieces, np.random.default_rng(12)), FS)["piece_power_cv"]
+    assert min(cvs) < 0.15 and max(cvs) > 0.35                          # calm and jumpy pieces
+
+
+def test_varying_wobble_matches_the_spread_and_one_number_does_not(mixed_pieces):
+    fit_half, held_half = split_half(mixed_pieces)
+    spread = lambda pieces: np.subtract(*np.percentile(measure_noise(pieces, FS)["piece_power_cv"], [90, 10]))
+    rng = np.random.default_rng(13)
+    real = spread(held_half)
+    varying = spread(generate_like(fit_noise(fit_half, FS), held_half, rng))
+    single = spread(generate_like(fit_noise(fit_half, FS, varying_wobble=False), held_half, rng))
+    assert varying == pytest.approx(real, rel=0.35)
+    assert single < 0.4 * real                       # one number makes every piece alike
+
+
+def test_old_model_files_without_a_spread_still_load(tmp_path):
+    d = FittedNoise(np.ones(8), wobble_sigma=0.2, fs_hz=FS).to_dict()
+    d.pop("wobble_sigmas")
+    p = tmp_path / "old.json"
+    p.write_text(json.dumps(d))
+    m = FittedNoise.load(p)
+    assert m.wobble_sigmas is None and m.wobble_sigma == 0.2
+
+
+def test_dc_is_removed_and_lines_only_on_request():
+    rng = np.random.default_rng(7)
+    n, k = 400_000, 64
+    t = np.arange(n)
+    base = (rng.standard_normal(n) + 1j * rng.standard_normal(n)) / np.sqrt(2)
+    line = 3.0 * np.exp(2j * np.pi * (10 / k) * t)                  # a narrow line in bin +10
+    x = (base + line + 2.0).astype(np.complex64)                     # plus a big DC offset
+    kept = fit_noise([x], FS, nfft=k)
+    removed = fit_noise([x], FS, nfft=k, remove_lines=True)
+    c, b = k // 2, k // 2 + 10
+    assert kept.psd[c] < 2.0 and removed.psd[c] < 2.0               # DC never in the model
+    assert kept.psd[b] > 5 * np.median(kept.psd)                    # line kept by default
+    assert removed.psd[b] < 2 * np.median(removed.psd)              # removed when asked
+
+
+def test_quiet_segments_trim_and_minimum_length():
+    fs = 1e6                                                          # 1 sample = 1 us
+    mask = np.ones(20_000, bool)
+    mask[1000:4000] = False                                           # 3 ms quiet
+    mask[6000:7500] = False                                           # 1.5 ms quiet: too short
+    segs = quiet_segments(mask, fs, margin_ms=0.3, min_ms=2.0)
+    assert segs == [(1300, 3700)]
+
+
+# --- inside the pipeline ---------------------------------------------------------
+def test_config_needs_a_model_file_for_fitted():
+    with pytest.raises(ValueError, match="noise_model_path"):
+        Config(noise_type="fitted")
+    Config(noise_type="fitted", noise_model_path="x.json")          # accepted
+
+
+@pytest.fixture(scope="module")
+def demo(tmp_path_factory):
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import make_demo_corpus
+    import fit_noise_model
+    d = tmp_path_factory.mktemp("fitted")
+    catalog = make_demo_corpus.build(str(d / "corpus"))
+    fit_noise_model.main(["--catalog", catalog, "--out", str(d / "model"), "--nfft", "128"])
+    return catalog, d
+
+
+def test_fit_script_writes_models_and_a_report_without_paths(demo):
+    _, d = demo
+    files = sorted(os.listdir(d / "model"))
+    assert "pooled.json" in files and "fit_report.md" in files and "fit_report.csv" in files
+    report = pd.read_csv(d / "model" / "fit_report.csv")
+    assert set(report["model"]) == {"own", "pooled"}
+    assert (report["match"] == "yes").all()                           # demo gaps are white noise
+    # pooling must not turn level differences between recordings into wobble
+    own = report[report["model"] == "own"]["wobble_sigma"]
+    assert report[report["model"] == "pooled"]["wobble_sigma"].iloc[0] <= own.max() + 0.01
+    text = (d / "model" / "fit_report.md").read_text(encoding="utf-8")
+    assert str(d) not in text                                         # no folder paths
+    assert str(d) not in (d / "model" / "pooled.json").read_text(encoding="utf-8")
+
+
+def test_fitted_build_keeps_labels_and_reaches_the_snr(demo, tmp_path):
+    from swarmrf.assembly import run_batch
+    from swarmrf.cli import DEMO_SPS
+    catalog, d = demo
+    common = dict(fs_hz=2_000_000, example_ms=5.0, sps=DEMO_SPS)
+    lab0, log0, _ = run_batch(catalog, Config(**common), str(tmp_path / "off"), max_pairs=2)
+    cfg = Config(noise_type="fitted", noise_snr_db=0.0,
+                 noise_model_path=str(d / "model" / "pooled.json"), **common)
+    lab1, log1, _ = run_batch(catalog, cfg, str(tmp_path / "on"), max_pairs=2)
+    cols = ["noise_type", "noise_snr_db", "noise_model"]
+    pd.testing.assert_frame_equal(lab0.drop(columns=cols), lab1.drop(columns=cols))
+    pd.testing.assert_frame_equal(log0, log1)
+    assert (lab1["noise_type"] == "fitted").all()
+    assert (lab0["noise_model"] == "none").all() and (lab1["noise_model"] == "pooled").all()
+    # in examples with no drone and no message, only our noise is there: power 1.0 at 0 dB
+    quiet = lab1[(lab1["drones_active"] == "none") & ~lab1["interdrone_present"]
+                 & ~lab1["interdrone_partial"]]
+    assert len(quiet) > 0
+    if len(quiet):
+        clean = [np.load(os.path.join(tmp_path / "off", i + ".npy")) for i in quiet["id"]]
+        noisy = [np.load(os.path.join(tmp_path / "on", i + ".npy")) for i in quiet["id"]]
+        added = np.concatenate([n - c for n, c in zip(noisy, clean)])
+        assert 10 * np.log10(np.mean(np.abs(added) ** 2)) == pytest.approx(0.0, abs=0.3)
+
+
+def test_model_from_another_sample_rate_is_refused(demo, tmp_path):
+    from swarmrf.assembly import load_noise_model
+    m = FittedNoise(np.ones(16), fs_hz=60e6)
+    p = tmp_path / "m60.json"
+    m.save(p)
+    cfg = Config(noise_type="fitted", noise_model_path=str(p))
+    with pytest.raises(ValueError, match="sample rate"):
+        load_noise_model(cfg, 2e6)
+
+
+def test_yaml_default_for_the_model_path_matches_config():
+    yaml_cfg = Config.from_yaml(os.path.join(ROOT, "configs", "default.yaml"))
+    assert yaml_cfg.noise_model_path == Config().noise_model_path == ""
+
+
+def test_the_pipeline_really_uses_the_model(demo, tmp_path):
+    """A model with a strong, easy-to-see I/Q imbalance must show up in the saved examples."""
+    from swarmrf.assembly import run_batch
+    from swarmrf.cli import DEMO_SPS
+    catalog, _ = demo
+    p = tmp_path / "lopsided.json"
+    FittedNoise(np.ones(32), q_gain=0.5, fs_hz=2e6).save(p)
+    common = dict(fs_hz=2_000_000, example_ms=5.0, sps=DEMO_SPS)
+    run_batch(catalog, Config(**common), str(tmp_path / "off"), max_pairs=1)
+    lab, _, _ = run_batch(catalog, Config(noise_type="fitted", noise_snr_db=-20.0,
+                                          noise_model_path=str(p), **common),
+                          str(tmp_path / "on"), max_pairs=1)
+    added = np.concatenate([np.load(tmp_path / "on" / (i + ".npy")) - np.load(tmp_path / "off" / (i + ".npy"))
+                            for i in lab["id"]])
+    assert added.imag.std() / added.real.std() == pytest.approx(0.5, abs=0.02)
+
+
+# --- other radios in the quiet parts -----------------------------------------------
+def _with_packets(rng, n=900_000, n_packets=3, freq=-11e6, gain_db=8.0):
+    """Calm coloured noise plus short narrowband packets (0.4 ms, like the real ones)."""
+    x = FittedNoise(_known_model().psd, 0.88, 0.06, 0.0, 0.06, FS).generate(n, 1.0, rng).astype(np.complex128)
+    plen = int(0.4e-3 * FS)
+    t = np.arange(plen) / FS
+    starts = np.sort(rng.choice(np.arange(plen, n - 2 * plen, plen * 2), n_packets, replace=False))
+    amp = np.sqrt(10 ** (gain_db / 10))
+    for s0 in starts:
+        x[s0:s0 + plen] += amp * np.exp(2j * np.pi * freq * t)
+    return x.astype(np.complex64), n_packets * plen / n
+
+
+def test_remove_events_cuts_packets_and_leaves_calm_noise_alone():
+    rng = np.random.default_rng(21)
+    noisy, share = _with_packets(rng)
+    clean, st = remove_events([noisy], FS)
+    assert st["n_events"] == 3
+    assert share <= st["removed_fraction"] < share + 0.08              # packets plus a small margin
+    calm = FittedNoise(_known_model().psd, fs_hz=FS).generate(300_000, 1.0, rng)
+    _, st2 = remove_events([calm], FS)
+    assert st2["removed_fraction"] < 0.02 and st2["n_events"] <= 2
+
+
+def test_fit_after_removing_events_has_no_packet_line_and_calm_wobble():
+    rng = np.random.default_rng(22)
+    pieces = [_with_packets(rng)[0] for _ in range(6)]
+    k = 256
+    f = np.fft.fftshift(np.fft.fftfreq(k)) * FS
+    b = int(np.argmin(np.abs(f - (-11e6))))
+    raw = fit_noise(pieces, FS, nfft=k)
+    clean = fit_noise(remove_events(pieces, FS)[0], FS, nfft=k)
+    assert raw.psd[b] > 3 * clean.psd[b]                               # the packet line is gone
+    assert clean.wobble_sigma < 0.05 < raw.wobble_sigma                # and so is the fake wobble
+
+
+# --- each pair uses its own recordings' models ----------------------------------------
+def test_a_model_folder_gives_each_pair_its_own_two_models(demo, tmp_path):
+    from swarmrf.assembly import run_batch
+    from swarmrf.cli import DEMO_SPS
+    from swarmrf.io import read_catalog
+    from swarmrf.noise_model import model_file_name, recording_model_names
+    catalog, _ = demo
+    names = recording_model_names(read_catalog(catalog).reset_index(drop=True))
+    folder = tmp_path / "models"
+    folder.mkdir()
+    for k, n in enumerate(names):                       # every recording gets an easy-to-see I/Q ratio
+        FittedNoise(np.ones(32), q_gain=0.5 if k % 2 == 0 else 2.0, fs_hz=2e6).save(folder / model_file_name(n))
+    common = dict(fs_hz=2_000_000, example_ms=5.0, sps=DEMO_SPS)
+    lab0, log0, _ = run_batch(catalog, Config(**common), str(tmp_path / "off"), max_pairs=1)
+    lab1, log1, _ = run_batch(catalog, Config(noise_type="fitted", noise_snr_db=-20.0,
+                                              noise_model_path=str(folder), **common),
+                              str(tmp_path / "on"), max_pairs=1)
+    cols = ["noise_type", "noise_snr_db", "noise_model"]
+    pd.testing.assert_frame_equal(lab0.drop(columns=cols), lab1.drop(columns=cols))
+    pd.testing.assert_frame_equal(log0, log1)
+    ratios = []
+    for i in lab1["id"]:
+        added = np.load(tmp_path / "on" / (i + ".npy")) - np.load(tmp_path / "off" / (i + ".npy"))
+        ratios.append(added.imag.std() / added.real.std())
+    ratios = np.array(ratios)
+    assert np.all((np.abs(ratios - 0.5) < 0.05) | (np.abs(ratios - 2.0) < 0.2))   # always one of the pair's two
+    assert (np.abs(ratios - 0.5) < 0.05).any() and (np.abs(ratios - 2.0) < 0.2).any()   # and both are used
+    # the noise_model label names the model that really made each example's noise
+    expected = {n: (0.5 if k % 2 == 0 else 2.0) for k, n in enumerate(names)}
+    assert set(lab1["noise_model"]) <= set(names) and len(set(lab1["noise_model"])) == 2
+    for name, r in zip(lab1["noise_model"], ratios):
+        assert r == pytest.approx(expected[name], abs=0.2)
+    assert (lab0["noise_model"] == "none").all()
+
+
+def test_noise_model_column_for_each_kind_of_noise(demo, tmp_path):
+    """none and white noise use no model; one file gives its name; the column survives the CSV."""
+    from swarmrf.assembly import run_batch
+    from swarmrf.cli import DEMO_SPS
+    catalog, d = demo
+    common = dict(fs_hz=2_000_000, example_ms=5.0, sps=DEMO_SPS)
+    runs = {"none": Config(**common),
+            "awgn": Config(noise_type="awgn", noise_snr_db=0.0, **common),
+            "pooled": Config(noise_type="fitted", noise_snr_db=0.0,
+                             noise_model_path=str(d / "model" / "pooled.json"), **common)}
+    for expected, cfg in runs.items():
+        lab, _, _ = run_batch(catalog, cfg, str(tmp_path / expected), max_pairs=1)
+        back = pd.read_csv(io.StringIO(lab.to_csv(index=False)), keep_default_na=False)
+        want = "none" if expected in ("none", "awgn") else expected
+        assert (lab["noise_model"] == want).all() and (back["noise_model"] == want).all()
+
+
+def test_noise_model_names_must_match_the_models(tmp_path):
+    from swarmrf.assembly import cut_and_label_pair
+    m = np.zeros(400, bool)
+    cfg = Config(fs_hz=1000, example_ms=100.0, noise_type="awgn", noise_snr_db=0.0)
+    with pytest.raises(ValueError, match="name every model"):
+        cut_and_label_pair(np.zeros(400, np.complex64), [], m, m, 1000, ["A", "B"], 0.1,
+                           str(tmp_path), "A__B", cfg, noise_models=[None, None],
+                           noise_model_names=["only_one"])
+
+
+def test_a_missing_recording_model_is_reported_by_name(demo, tmp_path):
+    from swarmrf.assembly import run_batch
+    from swarmrf.cli import DEMO_SPS
+    catalog, _ = demo
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    cfg = Config(fs_hz=2_000_000, sps=DEMO_SPS, noise_type="fitted", noise_model_path=str(empty))
+    with pytest.raises(FileNotFoundError, match="fit_noise_model"):
+        run_batch(catalog, cfg, str(tmp_path / "out"), max_pairs=1)
+
+
+def test_the_fit_script_and_the_pipeline_agree_on_file_names(demo):
+    from swarmrf.io import read_catalog
+    from swarmrf.noise_model import model_file_name, recording_model_names
+    catalog, d = demo
+    names = recording_model_names(read_catalog(catalog).reset_index(drop=True))
+    assert len(set(names)) == len(names)                                  # repeats get #2
+    for n in names:
+        assert (d / "model" / model_file_name(n)).is_file()
