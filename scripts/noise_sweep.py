@@ -22,10 +22,19 @@ added noise power across the whole sampled band (fs_hz wide). The
 `snr_inband_db` column converts it to the SNR inside the message's own band,
 fs / (symbol_rate x (1 + rrc_beta)) wider, for comparison with other work.
 
+Shortcut control (reviewer request, PR B+C): build the SAME dataset with
+`msg_power: 1e-6` (same seed -> same gaps, insertions and labels, but messages
+nobody can see) and sweep it with `--ref-power 1.0`, so its noise is identical
+to the main sweep's. If the classifier still beats 50% there, it is reading
+something other than the messages (e.g. the drone bursts). `labels_sha1` in the
+summary lets the plot check that both datasets have the same labels.
+
 Usage:
     python scripts/noise_sweep.py --dataset dataset_final --pilot
     python scripts/noise_sweep.py --dataset dataset_final --snr 10 0 -5 -10 -15 -20 --seeds 5
+    python scripts/noise_sweep.py --dataset dataset_control --ref-power 1.0 --snr ... --seeds 5
 """
+import hashlib
 import argparse
 import json
 import os
@@ -42,7 +51,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 from swarmrf.noise import add_noise                              # noqa: E402
 from swarmrf.validation import _features, _make_clf, _scores     # noqa: E402
 
-SCRIPT_VERSION = "1.0"
+SCRIPT_VERSION = "1.1"
 PILOT_SNR_DB = [20, 10, 0, -10, -20, -30, -40]
 CLEAN = "clean"
 SNR_DEFINITION = ("message power (msg_power) / total added noise power over the whole "
@@ -142,15 +151,25 @@ def git_commit():
 # ---------------------------------------------------------------------------
 # the sweep
 # ---------------------------------------------------------------------------
+def labels_fingerprint(labels):
+    """Short hash of (example id, label): equal only if two datasets have the same labels."""
+    text = "\n".join(f"{i},{y}" for i, y in zip(labels["id"], labels["y"]))
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+
+
 def run_sweep(dataset, snr_list, n_seeds, noise_type="awgn", base_seed=None, progress=True,
-              score_on="test"):
+              score_on="test", ref_power=None):
+    """ref_power: the power the SNR is measured against. Default: the dataset's own
+    msg_power. Give it explicitly (1.0) for a control dataset built with a tiny
+    msg_power, so its noise is the same as the main sweep's."""
     """Return (rows, info). Each example file is read once; for every
     (SNR, seed) combination a dedicated, seeded noise stream walks the examples
     in a fixed order, so the same arguments always give the same numbers."""
     labels, meta, cfg, iq_dir = load_dataset(dataset)
     tr, te, held = choose_splits(labels, score_on)
     fs = float(meta["fs_hz"])
-    ref_power = float(cfg.get("msg_power", 1.0))
+    dataset_msg_power = float(cfg.get("msg_power", 1.0))
+    ref_power = dataset_msg_power if ref_power is None else float(ref_power)
     base_seed = int(cfg.get("seed", 0) if base_seed is None else base_seed)
     model = make_noise_model(noise_type)
 
@@ -193,7 +212,9 @@ def run_sweep(dataset, snr_list, n_seeds, noise_type="awgn", base_seed=None, pro
         "snr_points_db": [float(s) for s in snr_list], "seeds_per_point": n_seeds,
         "base_seed": base_seed, "condition": "matched (train and test at the same SNR)",
         "snr_definition": SNR_DEFINITION, "inband_offset_db": off,
-        "fs_hz": fs, "msg_power": ref_power,
+        "fs_hz": fs, "ref_power": ref_power, "dataset_msg_power": dataset_msg_power,
+        "is_control": bool(dataset_msg_power < ref_power * 1e-3),
+        "labels_sha1": labels_fingerprint(labels),
         "n_examples_used": int(len(labels)), "n_recordings": meta.get("n_recordings"),
         "n_source_pairs": meta.get("n_source_pairs"), "scored_split": held,
         "dataset_config": {k: cfg.get(k) for k in ("background", "traffic_mode", "example_ms",
@@ -253,6 +274,9 @@ def main(argv=None):
                     help=f"quick coarse run: SNR {PILOT_SNR_DB}, 1 seed, to find where accuracy falls")
     ap.add_argument("--out", help="output folder (default: <dataset>/sweep_<noise>[_pilot])")
     ap.add_argument("--base-seed", type=int, help="default: the dataset's own seed")
+    ap.add_argument("--ref-power", type=float,
+                    help="power the SNR is measured against (default: the dataset's msg_power). "
+                         "Use 1.0 for a control dataset built with msg_power 1e-6")
     ap.add_argument("--score-on", choices=["test", "heldout"], default="test",
                     help="test (default, as validation_report.md) or heldout (val + test together)")
     a = ap.parse_args(argv)
@@ -268,7 +292,14 @@ def main(argv=None):
     out = a.out or os.path.join(a.dataset, f"sweep_{a.noise}" + ("_pilot" if a.pilot else ""))
 
     print(f"Noise sweep: {a.noise}, SNR {snr} dB, {seeds} seed(s) per point, matched train/test")
-    rows, info = run_sweep(a.dataset, snr, seeds, a.noise, a.base_seed, score_on=a.score_on)
+    rows, info = run_sweep(a.dataset, snr, seeds, a.noise, a.base_seed, score_on=a.score_on,
+                           ref_power=a.ref_power)
+    if info["is_control"]:
+        print(f"  CONTROL: messages at power {info['dataset_msg_power']:g}, noise set against "
+              f"{info['ref_power']:g}. Anything clearly above 50% is not from the messages.")
+    elif info["dataset_msg_power"] < 1e-3 and a.ref_power is None:
+        print("  [WARNING] this dataset's msg_power is tiny but no --ref-power was given: the "
+              "noise is scaled to the tiny messages. For a control, add --ref-power 1.0.")
     csv_path, json_path = write_outputs(rows, info, out)
     with open(json_path, encoding="utf-8") as f:
         print_table(json.load(f)["points"])

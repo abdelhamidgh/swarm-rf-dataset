@@ -13,3 +13,21 @@
 | -25 | -13.3 | 5 | 53.7% (49.9%–56.6%) | 0.560 (0.539–0.592) |
 | -30 | -18.3 | 5 | 51.4% (49.9%–54.0%) | 0.502 (0.461–0.546) |
 | -35 | -23.3 | 5 | 51.1% (46.0%–55.5%) | 0.499 (0.410–0.548) |
+**Shortcut control** (same examples and labels, messages at power 1e-06; anything above 50% is not from the messages)
+
+| SNR (dB) | main | control, mean (min–max) | message effect (main − control) |
+|---:|---:|---|---:|
+| clean | 70.8% | 70.1% (not a valid control: exact-zero gaps make even 1e-6 messages visible) | — |
+| +20 | 73.3% | 54.8% (54.7%–55.0%) | +18.5 pts |
+| +10 | 72.0% | 54.2% (53.5%–54.5%) | +17.8 pts |
+| +5 | 67.4% | 54.7% (54.3%–55.3%) | +12.7 pts |
+| 0 | 57.9% | 54.5% (54.0%–54.8%) | +3.5 pts |
+| -5 | 61.9% | 54.7% (54.2%–55.5%) | +7.3 pts |
+| -10 | 60.7% | 54.5% (53.6%–55.0%) | +6.2 pts |
+| -15 | 57.3% | 52.9% (50.6%–56.1%) | +4.4 pts |
+| -20 | 54.6% | 52.0% (51.3%–52.4%) | +2.6 pts |
+| -25 | 53.7% | 53.9% (52.0%–55.7%) | -0.2 pts |
+| -30 | 51.4% | 50.1% (48.6%–52.3%) | +1.2 pts |
+| -35 | 51.1% | 50.8% (47.2%–53.4%) | +0.3 pts |
+
+Control average over the valid points: 53.4% (highest 54.8%). Verdict: **small residual shortcut**.

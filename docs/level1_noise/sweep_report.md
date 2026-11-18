@@ -1,6 +1,6 @@
 # Level 1 noise sweep: results
 
-Generated 2026-11-14T16:50:18+00:00 by `scripts/plot_noise_sweep.py` from `C:\temp_downloads\swarm_runs\dataset_clean\dataset_final\sweep_awgn`.
+Generated 2026-11-18T17:48:59+00:00 by `scripts/plot_noise_sweep.py` from `C:\temp_downloads\swarm_runs\dataset_clean\dataset_final\sweep_awgn`.
 
 ![Noise sweep](noise_sweep.png)
 
@@ -37,13 +37,31 @@ Generated 2026-11-14T16:50:18+00:00 by `scripts/plot_noise_sweep.py` from `C:\te
 | -25 | -13.3 | 5 | 53.7% (49.9%–56.6%) | 0.560 (0.539–0.592) |
 | -30 | -18.3 | 5 | 51.4% (49.9%–54.0%) | 0.502 (0.461–0.546) |
 | -35 | -23.3 | 5 | 51.1% (46.0%–55.5%) | 0.499 (0.410–0.548) |
+**Shortcut control** (same examples and labels, messages at power 1e-06; anything above 50% is not from the messages)
+
+| SNR (dB) | main | control, mean (min–max) | message effect (main − control) |
+|---:|---:|---|---:|
+| clean | 70.8% | 70.1% (not a valid control: exact-zero gaps make even 1e-6 messages visible) | — |
+| +20 | 73.3% | 54.8% (54.7%–55.0%) | +18.5 pts |
+| +10 | 72.0% | 54.2% (53.5%–54.5%) | +17.8 pts |
+| +5 | 67.4% | 54.7% (54.3%–55.3%) | +12.7 pts |
+| 0 | 57.9% | 54.5% (54.0%–54.8%) | +3.5 pts |
+| -5 | 61.9% | 54.7% (54.2%–55.5%) | +7.3 pts |
+| -10 | 60.7% | 54.5% (53.6%–55.0%) | +6.2 pts |
+| -15 | 57.3% | 52.9% (50.6%–56.1%) | +4.4 pts |
+| -20 | 54.6% | 52.0% (51.3%–52.4%) | +2.6 pts |
+| -25 | 53.7% | 53.9% (52.0%–55.7%) | -0.2 pts |
+| -30 | 51.4% | 50.1% (48.6%–52.3%) | +1.2 pts |
+| -35 | 51.1% | 50.8% (47.2%–53.4%) | +0.3 pts |
+
+Control average over the valid points: 53.4% (highest 54.8%). Verdict: **small residual shortcut**.
 
 ## Interpretation (DRAFT: for the team to review and edit)
 
-- As the added noise grows, the baseline classifier's balanced accuracy falls from the clean level to chance, as expected: noise hides the inserted messages.
-- The curve reflects **this baseline classifier**, not how detectable the messages are. At the halfway point the message is still well above the noise inside its own band (see the top axis); a detector that looks only at the message's band, or matches the known preamble, would be expected to do much better. A flat or early drop therefore points to the classifier's five summary features as the limit.
-- The rise after the first drop is consistent across noise seeds, so it is not chance. More noise cannot make the messages easier to find; the most likely cause is that some of the baseline's features (for example the share of samples above 3x the median) change behaviour as noise fills the exact-zero gaps. **Not yet verified**: a per-feature sweep would confirm it.
-- Light noise scoring slightly above clean fits the same explanation: exact zeros between bursts (Level 0) make some features behave oddly, and a little noise removes that.
+- **Small residual shortcut.** With the messages made invisible, the classifier still averages 53.4% over the noisy points (highest 54.8%), so about 3 points above chance come from something other than the messages, most likely the drone bursts: messages only go into quiet gaps, so the label tracks how much drone traffic an example has. It is below the 55% near-chance line, but consistent across seeds; the dataset fix is to give examples without a message the same gap structure as examples with one. The control's no-noise row (70.1%) is left out: with exact-zero gaps (Level 0) even a 1e-6 message is visible, so it is not a valid control. Adding the lightest noise hides those messages at once.
+- **Real message detection** is the gap between the two lines: +18.5 points at +20 dB, shrinking as noise grows; 2 points or less from -25 dB down, where the messages are effectively not detected.
+- The rise after the first drop is **not** caused by the shortcut: the control is flat there. More noise cannot make messages easier to find, so it is a quirk of this baseline's five features. Not investigated further: the baseline is a fixed checking tool, not the product.
+- The curve reflects **this baseline classifier**, not how detectable the messages are: its five features summarise the whole example (all frequencies, all 5 ms), while the message fills about 4 MHz for about 0.23 ms. A detector that looks at the message's own band, or matches the known preamble, would be expected to do much better.
 
 ## Limits
 
@@ -51,4 +69,6 @@ Generated 2026-11-14T16:50:18+00:00 by `scripts/plot_noise_sweep.py` from `C:\te
 - Weak detector: the baseline is a logistic regression on five summary features. The curve describes it, not the limit of detectability.
 - Double noise inside bursts: the real drone-to-controller bursts already carry their own recorded noise, so very high SNR is not truly clean.
 - The message power is a fixed placeholder (1.0) until the distance level.
-- White noise is a textbook reference; the fitted background model is the realistic case (next PR). Its parts and the SNR points are proposals, not verified.
+- White noise is a textbook reference; the fitted background model (PR #18) is the realistic case, and its sweep is the next step. The SNR points are proposals, not verified.
+- The control removes the messages' power but keeps everything else; it detects shortcuts that do not need the messages, not every possible artefact.
+- Level 0 (no added noise) is not realistic: in exact-zero gaps any energy at all is visible, so the clean numbers overstate how easy detection is.

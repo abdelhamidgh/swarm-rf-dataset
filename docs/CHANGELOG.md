@@ -15,16 +15,13 @@
   against SNR, seed min–max band, clean and chance lines, in-band SNR on the top
   axis), `sweep_table.md`, and `sweep_report.md` (set-up, key numbers, a DRAFT
   interpretation for the team, limits). Refuses to mix sweeps from different datasets.
-- **Results** on the 4 real recordings (AWGN, 11 points × 5 seeds) in
-  `docs/level1_noise/`: clean 70.8%; halfway point about +1.3 dB (≈ +13 dB in-band);
-  chance at −25 dB. The curve rises again at −5/−10 dB, consistently across seeds,
-  and light noise (+20 dB) scores 73.3%, above clean. Most likely cause: the
-  baseline's features, not the data. Not yet verified (per-feature check planned).
+- **Shortcut control** (reviewer request): `noise_sweep.py --ref-power` and `plot_noise_sweep.py --control` compare the sweep with the same dataset rebuilt with invisible messages (`msg_power: 1e-6`). Accuracy above chance there does not come from the messages.
+- **Results** on the 4 real recordings (AWGN, 11 points × 5 seeds; control with invisible messages, 3 seeds) in `docs/level1_noise/`: real message detection of +18.5 points at +20 dB, shrinking with noise, gone from −25 dB. Small residual shortcut: the control averages 53.4% over the noisy points (≈3 points above chance), most likely from the drone-burst/gap structure; the dataset fix is to give examples without a message the same gap structure. The 0 dB dip is not caused by the shortcut (control flat there); it is a quirk of the baseline, not investigated further. The control’s no-noise row is not valid at Level 0 (exact-zero gaps).
 - **SNR definition:** message power (`msg_power`) over the total added noise power
   across the whole sampled band, as in `noise.py`. Inside the message's own band
   the SNR is 11.7 dB higher at 60 MS/s.
 
-**Tests:** 17 new (`tests/test_noise_sweep.py`, `tests/test_plot_noise_sweep.py`); 273 pass.
+**Tests:** 31 new (`tests/test_noise_sweep.py`, `tests/test_plot_noise_sweep.py`); 319 pass.
 # 2026-11-15 — Level 1 noise: labels and tests (Member 3)
 
 Member 3's tasks in the *Level 1 Noise Team Plan*.

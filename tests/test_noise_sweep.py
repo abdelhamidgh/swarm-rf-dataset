@@ -106,3 +106,40 @@ def test_only_awgn_until_the_fitted_model_exists():
     assert ns.make_noise_model("awgn") is None
     with pytest.raises(SystemExit, match="not available yet"):
         ns.make_noise_model("fitted")
+
+
+# ---- shortcut control (reviewer request on PR B+C) ----------------------------
+
+@pytest.fixture(scope="module")
+def demo_control(tmp_path_factory):
+    """The same demo dataset rebuilt with invisible messages (msg_power 1e-6)."""
+    d = tmp_path_factory.mktemp("control")
+    cfg = d / "control.yaml"
+    cfg.write_text("msg_power: 1.0e-6\n")
+    out = d / "demo"
+    cli_main(["--config", str(cfg), "demo", "--outdir", str(out)])
+    return str(out)
+
+
+def test_control_has_the_same_labels(demo, demo_control):
+    _, main = ns.run_sweep(demo, [0.0], 1, progress=False)
+    _, ctrl = ns.run_sweep(demo_control, [0.0], 1, progress=False, ref_power=1.0)
+    assert main["labels_sha1"] == ctrl["labels_sha1"]
+    assert ctrl["is_control"] and not main["is_control"]
+    assert (ctrl["dataset_msg_power"], ctrl["ref_power"]) == (1e-6, 1.0)
+
+
+def test_ref_power_sets_the_noise_level():
+    """Same SNR and ref_power -> the same noise, whatever the dataset's msg_power."""
+    from swarmrf.noise import add_noise
+    x = np.zeros(1000, np.complex64)
+    a = add_noise(x, -10.0, ns.noise_rng(7, -10.0, 0), ref_power=1.0)
+    b = add_noise(x, -10.0, ns.noise_rng(7, -10.0, 0), ref_power=1.0)
+    assert np.array_equal(a, b)
+    assert np.mean(np.abs(a) ** 2) == pytest.approx(10.0, rel=0.15)
+
+
+def test_without_ref_power_a_control_gets_tiny_noise(demo_control):
+    """The trap the --ref-power option exists for: noise scaled to 1e-6 messages."""
+    _, info = ns.run_sweep(demo_control, [0.0], 1, progress=False)
+    assert info["ref_power"] == 1e-6 and not info["is_control"]
