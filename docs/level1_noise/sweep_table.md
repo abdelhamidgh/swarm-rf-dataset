@@ -13,7 +13,23 @@
 | -25 | -13.3 | 5 | 53.7% (49.9%–56.6%) | 0.560 (0.539–0.592) |
 | -30 | -18.3 | 5 | 51.4% (49.9%–54.0%) | 0.502 (0.461–0.546) |
 | -35 | -23.3 | 5 | 51.1% (46.0%–55.5%) | 0.499 (0.410–0.548) |
-**Shortcut control** (same examples and labels, messages at power 1e-06; anything above 50% is not from the messages)
+
+**Fitted background model** (clean baseline: balanced accuracy 70.8%, AUC 0.780)
+
+| SNR (dB) | in-band SNR (dB) | seeds | balanced accuracy, mean (min–max) | AUC, mean (min–max) |
+|---:|---:|---:|---|---|
+| +20 |  | 5 | 73.0% (71.9%–74.2%) | 0.785 (0.784–0.790) |
+| +10 |  | 5 | 72.1% (71.7%–72.7%) | 0.803 (0.801–0.804) |
+| +5 |  | 5 | 66.8% (66.3%–67.4%) | 0.714 (0.709–0.718) |
+| 0 |  | 5 | 54.8% (52.9%–56.5%) | 0.607 (0.596–0.613) |
+| -5 |  | 5 | 56.2% (53.0%–59.2%) | 0.601 (0.556–0.644) |
+| -10 |  | 5 | 57.3% (54.2%–60.5%) | 0.594 (0.541–0.622) |
+| -15 |  | 5 | 53.2% (50.8%–56.1%) | 0.549 (0.537–0.560) |
+| -20 |  | 5 | 51.7% (50.0%–55.2%) | 0.553 (0.523–0.568) |
+| -25 |  | 5 | 49.9% (48.3%–51.3%) | 0.495 (0.463–0.531) |
+| -30 |  | 5 | 49.3% (48.2%–50.4%) | 0.514 (0.480–0.529) |
+| -35 |  | 5 | 49.2% (48.4%–49.8%) | 0.493 (0.458–0.525) |
+**Shortcut control, White noise (AWGN)** (same examples and labels, messages at power 1e-06; anything above 50% is not from the messages)
 
 | SNR (dB) | main | control, mean (min–max) | message effect (main − control) |
 |---:|---:|---|---:|
@@ -31,3 +47,21 @@
 | -35 | 51.1% | 50.8% (47.2%–53.4%) | +0.3 pts |
 
 Control average over the valid points: 53.4% (highest 54.8%). Verdict: **small residual shortcut**.
+**Shortcut control, Fitted background model** (same examples and labels, messages at power 1e-06; anything above 50% is not from the messages)
+
+| SNR (dB) | main | control, mean (min–max) | message effect (main − control) |
+|---:|---:|---|---:|
+| clean | 70.8% | 70.1% (not a valid control: exact-zero gaps make even 1e-6 messages visible) | — |
+| +20 | 73.0% | 55.4% (54.4%–55.9%) | +17.6 pts |
+| +10 | 72.1% | 53.9% (53.8%–54.2%) | +18.2 pts |
+| +5 | 66.8% | 54.2% (53.5%–55.0%) | +12.5 pts |
+| 0 | 54.8% | 53.8% (52.7%–54.9%) | +1.0 pts |
+| -5 | 56.2% | 54.1% (52.5%–55.4%) | +2.0 pts |
+| -10 | 57.3% | 52.1% (51.4%–53.3%) | +5.3 pts |
+| -15 | 53.2% | 52.6% (51.3%–53.8%) | +0.6 pts |
+| -20 | 51.7% | 51.6% (50.2%–54.7%) | +0.1 pts |
+| -25 | 49.9% | 49.6% (48.1%–50.9%) | +0.4 pts |
+| -30 | 49.3% | 49.3% (48.2%–50.4%) | +0.0 pts |
+| -35 | 49.2% | 49.4% (48.7%–50.1%) | -0.2 pts |
+
+Control average over the valid points: 52.4% (highest 55.4%). Verdict: **small residual shortcut**.
