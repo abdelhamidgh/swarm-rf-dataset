@@ -194,10 +194,84 @@ def test_three_verdicts(tmp_path, level, verdict):
 def test_a_flat_control_means_the_dip_is_not_the_shortcut(tmp_path):
     main = pns.load_sweep(_write(tmp_path / "m", "awgn", BUMPY))
     ctrl = pns.load_sweep(_write(tmp_path / "c", "awgn", {s: [0.54, 0.54] for s in BUMPY}, **CTRL))
-    keys = [pns.key_numbers(main)]
+    key = pns.key_numbers(main)
     c = pns.control_numbers(main, ctrl)
-    assert pns.dip_explained_by_shortcut(keys, c) is False
+    assert pns.dip_explained_by_shortcut(key, c) is False
     moving = pns.load_sweep(_write(tmp_path / "v", "awgn",
                                    {10: [0.5, 0.5], 0: [0.50, 0.50], -5: [0.56, 0.56],
                                     -10: [0.5, 0.5], -20: [0.5, 0.5]}, **CTRL))
-    assert pns.dip_explained_by_shortcut(keys, pns.control_numbers(main, moving)) is True
+    assert pns.dip_explained_by_shortcut(key, pns.control_numbers(main, moving)) is True
+
+
+# ---- one control per noise type (fitted background, step 2) -----------------------
+
+FIT = {"noise_model_path": "noise_model", "noise_models_used": {"rec1": 400, "rec2": 390},
+       "inband_offset_db": None}         # in-band SNR is not defined for a non-flat background
+
+
+def _two_mains_two_controls(tmp_path, fitted_level=0.58):
+    a = _write(tmp_path / "ma", "awgn", SMOOTH)
+    f = _write(tmp_path / "mf", "fitted", BUMPY, **FIT)
+    ca = _write(tmp_path / "ca", "awgn", {s: [0.50, 0.51] for s in SMOOTH}, **CTRL)
+    cf = _write(tmp_path / "cf", "fitted", {s: [fitted_level] * 2 for s in BUMPY}, **CTRL, **FIT)
+    return a, f, ca, cf
+
+
+def test_each_control_is_matched_to_its_own_noise_type(tmp_path):
+    a, f, ca, cf = _two_mains_two_controls(tmp_path)
+    out = tmp_path / "out"
+    # controls given in the "wrong" order: matching is by noise type, not by position
+    pns.main([str(a), str(f), "--control", str(cf), str(ca), "--out", str(out)])
+    report = (out / "sweep_report.md").read_text(encoding="utf-8")
+    assert "**Shortcut control, White noise (AWGN)**" in report
+    assert "**Shortcut control, Fitted background model**" in report
+    # white-noise control is at chance, fitted control at 58% -> one of each verdict
+    assert "**No meaningful shortcut.**" in report and "**Shortcut.**" in report
+    assert "Shortcut control not run yet" not in report
+
+
+def test_a_main_sweep_without_its_control_still_gets_the_warning(tmp_path):
+    a, f, ca, cf = _two_mains_two_controls(tmp_path)
+    out = tmp_path / "out"
+    pns.main([str(a), str(f), "--control", str(ca), "--out", str(out)])
+    report = (out / "sweep_report.md").read_text(encoding="utf-8")
+    assert report.count("**Shortcut control, ") == 1
+    assert "Shortcut control not run yet" in report        # for the fitted sweep
+
+
+def test_a_control_without_its_main_sweep_or_twice_is_refused(tmp_path):
+    a, f, ca, cf = _two_mains_two_controls(tmp_path)
+    with pytest.raises(SystemExit, match="no main sweep"):
+        pns.main([str(a), "--control", str(cf), "--out", str(tmp_path / "o1")])
+    ca2 = _write(tmp_path / "ca2", "awgn", {s: [0.50, 0.51] for s in SMOOTH}, **CTRL)
+    with pytest.raises(SystemExit, match="two controls"):
+        pns.main([str(a), "--control", str(ca), str(ca2), "--out", str(tmp_path / "o2")])
+
+
+def test_each_control_is_checked_against_its_own_main_sweep(tmp_path):
+    a, f, ca, cf = _two_mains_two_controls(tmp_path)
+    bad = _write(tmp_path / "cfb", "fitted", {10: [0.5, 0.5]}, **CTRL, **FIT)   # misses BUMPY points
+    with pytest.raises(SystemExit, match="missing SNR points"):
+        pns.main([str(a), str(f), "--control", str(ca), str(bad), "--out", str(tmp_path / "o")])
+
+
+def test_limits_describe_the_fitted_model_when_it_was_swept(tmp_path):
+    a, f, ca, cf = _two_mains_two_controls(tmp_path)
+    out = tmp_path / "out"
+    pns.main([str(a), str(f), "--out", str(out)])
+    report = (out / "sweep_report.md").read_text(encoding="utf-8")
+    assert "copies the background of **our lab recordings**" in report
+    assert "rec1, rec2" in report and "its sweep is the next step" not in report
+    out2 = tmp_path / "out2"
+    pns.main([str(a), "--out", str(out2)])
+    assert "its sweep is the next step" in (out2 / "sweep_report.md").read_text(encoding="utf-8")
+
+
+def test_in_band_snr_is_only_claimed_for_white_noise(tmp_path):
+    a, f, ca, cf = _two_mains_two_controls(tmp_path)
+    out = tmp_path / "out"
+    pns.main([str(f), str(a), "--out", str(out)])           # fitted first: offset still found
+    report = (out / "sweep_report.md").read_text(encoding="utf-8")
+    assert "11.7 dB higher for white noise" in report and "not reported" in report
+    fitted_part = report.split("**Fitted background model**")[1].split("**White noise")[0]
+    assert "in-band" not in fitted_part

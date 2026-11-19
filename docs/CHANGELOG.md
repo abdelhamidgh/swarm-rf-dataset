@@ -1,3 +1,56 @@
+# 2026-11-19 — Level 1 noise: fitted background in the sweep (Member 4, step 2)
+
+1. **`scripts/noise_sweep.py` 1.2: `--noise fitted`.** Uses PR #18's background
+   models. With a folder of models (`--noise-model-path noise_model --catalog
+   corpus_catalog.csv`) each example uses its own pair's two recordings' models and
+   draws one of the two per example, exactly as the pipeline does
+   (`pair_noise_models`). One `.json` file (e.g. `pooled.json`) is used for every
+   example. `sweep_summary.json` records `noise_model_path` and
+   `noise_models_used` (how many examples used each model). Refused with a clear
+   message: no model path, a folder without `--catalog`, a catalog that does not
+   hold the dataset's recordings.
+2. **In-band SNR only for white noise.** The +11.7 dB conversion assumes a flat
+   noise spectrum. The fitted background is not flat, so `snr_inband_db` is left
+   empty for fitted sweeps, and the figure's top axis says "(white noise only)".
+3. **`scripts/plot_noise_sweep.py`: one shortcut control per noise type.**
+   `--control` takes several folders and matches each to the main sweep with the
+   same noise type (order does not matter; a control without its main sweep, or
+   two controls for one type, are refused). Each control gets its own dashed line,
+   table and verdict. The Limits line about the noise now describes the fitted
+   model when it was swept.
+4. **The control dataset is not rebuilt:** the same `dataset_control` is swept
+   again with `--noise fitted --ref-power 1.0`.
+
+Tests: 12 new (6 sweep, 6 plot), 3 updated. 331 pass. Each new rule was broken on
+purpose once to check a test fails.
+
+---
+
+# 2026-11-15 — Level 1 noise: labels and tests (Member 3)
+
+Member 3's tasks in the *Level 1 Noise Team Plan*.
+
+1. **Noise columns in `labels.csv`:** `noise_type` (`none` / `awgn`) and
+   `noise_snr_db` (empty when no noise, so a Level 0 row never shows an SNR that
+   was not applied). `metadata.json` already stored both (it saves the whole config).
+2. **Noise never changes the answers, in both traffic modes:** `tests/test_noise_labels.py`
+   builds the same demo dataset with noise off and on (0 dB), for `per_gap` and
+   `simulated` (with ACKs and resends in the log), and checks that the labels
+   (except the two noise columns) and the insertion log are identical, while every
+   saved example did change. Member 1's labels test now compares rows without the
+   two new columns and checks their values.
+3. **Sweep with simulated traffic:** Member 4's `scripts/noise_sweep.py` (branch
+   `member4/noise-sweep`) runs on a simulated-traffic dataset unchanged. On the demo
+   corpus only 5 test examples hold a message, so the scores jump around: the
+   example-length decision is needed before this sweep means anything. Not run on
+   the real recordings (only 2 here; the sweep needs 4).
+
+Checked: Member 4's audit still passes on a clean demo build with the new columns.
+It fails with noise on (`saved IQ mismatch`, it expects exact clean samples): see
+the notes for Member 4. Tests: 3 new, 1 updated. 259 pass.
+
+---
+
 # 2026-11-14 — Level 1 noise sweep and plot (Member 4, Tasks B and C)
 
 - **`scripts/noise_sweep.py`** (Task B): takes a CLEAN built dataset
@@ -22,28 +75,6 @@
   the SNR is 11.7 dB higher at 60 MS/s.
 
 **Tests:** 31 new (`tests/test_noise_sweep.py`, `tests/test_plot_noise_sweep.py`); 319 pass.
-# 2026-11-15 — Level 1 noise: labels and tests (Member 3)
-
-Member 3's tasks in the *Level 1 Noise Team Plan*.
-
-1. **Noise columns in `labels.csv`:** `noise_type` (`none` / `awgn`) and
-   `noise_snr_db` (empty when no noise, so a Level 0 row never shows an SNR that
-   was not applied). `metadata.json` already stored both (it saves the whole config).
-2. **Noise never changes the answers, in both traffic modes:** `tests/test_noise_labels.py`
-   builds the same demo dataset with noise off and on (0 dB), for `per_gap` and
-   `simulated` (with ACKs and resends in the log), and checks that the labels
-   (except the two noise columns) and the insertion log are identical, while every
-   saved example did change. Member 1's labels test now compares rows without the
-   two new columns and checks their values.
-3. **Sweep with simulated traffic:** Member 4's `scripts/noise_sweep.py` (branch
-   `member4/noise-sweep`) runs on a simulated-traffic dataset unchanged. On the demo
-   corpus only 5 test examples hold a message, so the scores jump around: the
-   example-length decision is needed before this sweep means anything. Not run on
-   the real recordings (only 2 here; the sweep needs 4).
-
-Checked: Member 4's audit still passes on a clean demo build with the new columns.
-It fails with noise on (`saved IQ mismatch`, it expects exact clean samples): see
-the notes for Member 4. Tests: 3 new, 1 updated. 259 pass.
 
 ---
 

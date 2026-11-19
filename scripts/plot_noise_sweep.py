@@ -38,6 +38,10 @@ average over the valid points:
 Usage:
     python scripts/plot_noise_sweep.py dataset_final/sweep_awgn --out report/level1
     python scripts/plot_noise_sweep.py dataset_final/sweep_awgn --control dataset_control/sweep_awgn --out report/level1
+    python scripts/plot_noise_sweep.py dataset_final/sweep_awgn dataset_final/sweep_fitted \
+        --control dataset_control/sweep_awgn dataset_control/sweep_fitted --out report/level1
+
+Each control is matched to the main sweep with the same noise type.
     python scripts/plot_noise_sweep.py dataset_final/sweep_awgn dataset_final/sweep_fitted --out report/level1
 """
 import argparse
@@ -154,10 +158,11 @@ def control_numbers(main, control):
             "verdict": verdict, "shortcut": verdict != "near_chance"}
 
 
-def dip_explained_by_shortcut(keys, cnum):
+def dip_explained_by_shortcut(key, cnum):
     """Does the control move with the main curve where the main curve rises again?
-    If the control is flat there (< 2 points apart), the shortcut is not the cause."""
-    k = keys[0]
+    If the control is flat there (< 2 points apart), the shortcut is not the cause.
+    `key` is key_numbers() of the main sweep the control belongs to."""
+    k = key
     if not k["rises_again"] or not k["halfway_bracket"]:
         return None
     ctrl = {r["snr_db"]: r["control"] for r in cnum["per_snr"]}
@@ -197,7 +202,8 @@ def key_numbers(sweep):
 # ---------------------------------------------------------------------------
 # figure
 # ---------------------------------------------------------------------------
-def plot(sweeps, keys, out_dir, control=None):
+def plot(sweeps, keys, out_dir, controls=None):
+    controls = controls or {}
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -220,12 +226,18 @@ def plot(sweeps, keys, out_dir, control=None):
             ax1.plot([h], [keys[n]["halfway_level"]], marker="D", color=c, ms=7, mec="white", zorder=5)
             ax1.annotate(f"halfway: {h:+.1f} dB", (h, keys[n]["halfway_level"]),
                          xytext=(8, -16), textcoords="offset points", color=c, fontsize=9)
-    if control is not None:
+    for n, s in enumerate(sweeps):
+        control = controls.get(s["noise_type"])
+        if control is None:
+            continue
         p = control["points"]
+        c = CONTROL_COLOR if len(sweeps) == 1 else COLORS[n % len(COLORS)]
+        label = "Control" if len(sweeps) == 1 else \
+            f"Control, {NOISE_LABELS.get(s['noise_type'], s['noise_type'])}"
         for ax, m in ((ax1, "bal"), (ax2, "auc")):
-            ax.fill_between(p["snr_db"], p[f"{m}_min"], p[f"{m}_max"], color=CONTROL_COLOR, alpha=0.15, lw=0)
-            ax.plot(p["snr_db"], p[f"{m}_mean"], "--s", color=CONTROL_COLOR, ms=3.5, lw=1.5,
-                    label=f"Control: same examples, messages made invisible "
+            ax.fill_between(p["snr_db"], p[f"{m}_min"], p[f"{m}_max"], color=c, alpha=0.08, lw=0)
+            ax.plot(p["snr_db"], p[f"{m}_mean"], "--s", color=c, ms=3.5, lw=1.3, alpha=0.75,
+                    label=f"{label}: same examples, messages made invisible "
                           f"(power {control['run'].get('dataset_msg_power'):g})")
     for ax, base, name in ((ax1, ref["clean_bal"], "Balanced accuracy"),
                            (ax2, ref["clean_auc"], "ROC AUC")):
@@ -240,10 +252,13 @@ def plot(sweeps, keys, out_dir, control=None):
     ax1.legend(loc="upper left", bbox_to_anchor=(0, 0.86), fontsize=8.5, frameon=False)
     ax2.set_xlabel("SNR (dB): message power / total added noise power over the whole "
                    f"{ref['run']['fs_hz'] / 1e6:g} MHz band")
-    off = ref["run"].get("inband_offset_db")
+    off = next((s["run"]["inband_offset_db"] for s in sweeps
+                if s["run"].get("inband_offset_db") is not None), None)
     if off is not None:
+        only = " (white noise only)" if len(sweeps) > 1 else ""
         top = ax1.secondary_xaxis("top", functions=(lambda x: x + off, lambda x: x - off))
-        top.set_xlabel(f"SNR inside the message's own band (dB) = bottom axis + {off:.1f} dB", color=MUTE)
+        top.set_xlabel(f"SNR inside the message's own band (dB) = bottom axis + {off:.1f} dB{only}",
+                       color=MUTE)
         top.tick_params(colors=MUTE)
     r = ref["run"]
     fig.suptitle(f"Level 1 noise sweep: baseline classifier, matched train/test SNR\n"
@@ -290,7 +305,8 @@ def table_md(sweeps):
 
 
 def control_table_md(main, control, cnum):
-    L = [f"**Shortcut control** (same examples and labels, messages at power "
+    L = [f"**Shortcut control, {NOISE_LABELS.get(main['noise_type'], main['noise_type'])}** "
+         f"(same examples and labels, messages at power "
          f"{control['run'].get('dataset_msg_power'):g}; anything above 50% is not from the messages)", "",
          "| SNR (dB) | main | control, mean (min–max) | message effect (main − control) |",
          "|---:|---:|---|---:|",
@@ -311,53 +327,10 @@ VERDICT_TEXT = {"near_chance": "near chance (no meaningful shortcut)",
                 "shortcut": "shortcut"}
 
 
-def report_md(sweeps, keys, table, control=None, cnum=None):
-    r = sweeps[0]["run"]
-    off = r.get("inband_offset_db")
-    cfg = r.get("dataset_config", {})
-    L = ["# Level 1 noise sweep: results", "",
-         f"Generated {datetime.now(timezone.utc).isoformat(timespec='seconds')} by "
-         f"`scripts/plot_noise_sweep.py` from {', '.join('`' + s['folder'] + '`' for s in sweeps)}.", "",
-         "![Noise sweep](noise_sweep.png)", "",
-         "## Set-up", "",
-         f"- Clean dataset: {r.get('n_recordings')} recordings, {r.get('n_source_pairs')} pairs, "
-         f"{r.get('n_examples_used')} examples (partial messages excluded), background "
-         f"`{cfg.get('background')}`, traffic mode `{cfg.get('traffic_mode')}`, "
-         f"{cfg.get('example_ms')} ms examples, code `{r.get('git_commit')}`.",
-         f"- Noise added in memory to every example with the pipeline's `add_noise`; the baseline "
-         f"classifier (`validation.py`) is trained on `train` and scored on `{r.get('scored_split')}` "
-         f"at the **same** SNR (matched condition).",
-         f"- SNR: {r.get('snr_definition')}."
-         + (f" Inside the message's own band the SNR is {off:.1f} dB higher." if off is not None else ""),
-         f"- Each SNR point is repeated with {r.get('seeds_per_point')} noise seeds; the band shows the "
-         f"lowest and highest seed.", "",
-         "## Key numbers", ""]
-    for s, k in zip(sweeps, keys):
-        name = NOISE_LABELS.get(s["noise_type"], s["noise_type"])
-        L.append(f"**{name}**")
-        L.append(f"- Clean baseline: balanced accuracy {_pct(s['clean_bal'])}, AUC {_auc(s['clean_auc'])}.")
-        if k["halfway_snr_db"] is not None:
-            br = (f" (between the measured points {k['halfway_bracket'][0]:+.0f} and "
-                  f"{k['halfway_bracket'][1]:+.0f} dB)" if k["halfway_bracket"] else "")
-            ib = f", {k['halfway_snr_db'] + off:+.1f} dB in-band" if off is not None else ""
-            L.append(f"- Halfway point (balanced accuracy down to {_pct(k['halfway_level'])}): "
-                     f"about **{k['halfway_snr_db']:+.1f} dB**{ib}{br}.")
-        else:
-            L.append("- Halfway point: not reached in the measured range.")
-        if k["chance_snr_db"] is not None:
-            ib = f" ({k['chance_snr_db'] + off:+.1f} dB in-band)" if off is not None else ""
-            L.append(f"- Chance point (a seed scores 50% or below): **{k['chance_snr_db']:+.0f} dB**{ib}.")
-        else:
-            L.append("- Chance point: not reached in the measured range.")
-        if k["rises_again"]:
-            L.append(f"- The curve is not monotonic: accuracy climbs back above the halfway level at "
-                     f"{', '.join(f'{x:+.0f}' for x in k['rises_again'])} dB.")
-        if k["peak_noisy"][1] > s["clean_bal"]:
-            L.append(f"- Light noise scores above clean: {_pct(k['peak_noisy'][1])} at "
-                     f"{k['peak_noisy'][0]:+.0f} dB.")
-        L.append("")
-    L += ["## Results table", "", table,
-          "## Interpretation (DRAFT: for the team to review and edit)", ""]
+def _interpretation(k, cnum):
+    """Draft interpretation lines for one noise type: k = key_numbers() of its main
+    sweep, cnum = control_numbers() of its control (None if no control was run)."""
+    L = []
     if cnum is None:
         L += ["- **Shortcut control not run yet.** Messages only go into quiet gaps, so whether an "
               "example holds a message depends on how much drone traffic it has, which the classifier "
@@ -365,7 +338,7 @@ def report_md(sweeps, keys, table, control=None, cnum=None):
               "example's power, so accuracy clearly above 50% there may come from the drone bursts, "
               "not the messages. Run the control (`--control`) before reading this curve as message "
               "detection."]
-        if any(k["rises_again"] for k in keys):
+        if k["rises_again"]:
             L.append("- The rise after the first drop is consistent across noise seeds, so it is not "
                      "chance. More noise cannot make the messages easier to find. Two possible causes: "
                      "the classifier falling back on the drone-burst shortcut once the messages vanish, "
@@ -404,7 +377,7 @@ def report_md(sweeps, keys, table, control=None, cnum=None):
                  f"noise grows"
                  + (f"; 2 points or less from {_db(max(gone))} dB down, where the messages are "
                     f"effectively not detected." if gone else "."))
-        dip = dip_explained_by_shortcut(keys, cnum)
+        dip = dip_explained_by_shortcut(k, cnum)
         if dip is False:
             L.append("- The rise after the first drop is **not** caused by the shortcut: the "
                      "control is flat there. More noise cannot make messages easier to find, so "
@@ -413,6 +386,86 @@ def report_md(sweeps, keys, table, control=None, cnum=None):
         elif dip:
             L.append("- Where the main curve rises again, the control moves too: the rise is at "
                      "least partly the shortcut.")
+    return L
+
+
+def noise_limit(sweeps):
+    """The Limits line about the noise itself, depending on which noise types were swept."""
+    types = {s["noise_type"] for s in sweeps}
+    if "fitted" not in types:
+        return ("- White noise is a textbook reference; the fitted background model (PR #18) is the "
+                "realistic case, and its sweep is the next step. The SNR points are proposals, not verified.")
+    used = {}
+    for s in sweeps:
+        used.update(s["run"].get("noise_models_used") or {})
+    return ("- The fitted background model copies the background of **our lab recordings** (its "
+            "spectrum shape, I/Q imbalance and power wobble"
+            + (f"; models used: {', '.join(sorted(used))}" if used else "")
+            + "). It is realistic for those recordings, not for every outdoor environment: other "
+            "interference (other Wi-Fi networks, other drones, cellular) is not in it. "
+            + ("White noise is kept as the textbook reference. " if "awgn" in types else "")
+            + "The SNR points are proposals, not verified.")
+
+
+def report_md(sweeps, keys, table, controls=None, cnums=None):
+    controls, cnums = controls or {}, cnums or {}
+    r = sweeps[0]["run"]
+    off = next((s["run"]["inband_offset_db"] for s in sweeps
+                if s["run"].get("inband_offset_db") is not None), None)
+    cfg = r.get("dataset_config", {})
+    L = ["# Level 1 noise sweep: results", "",
+         f"Generated {datetime.now(timezone.utc).isoformat(timespec='seconds')} by "
+         f"`scripts/plot_noise_sweep.py` from {', '.join('`' + s['folder'] + '`' for s in sweeps)}.", "",
+         "![Noise sweep](noise_sweep.png)", "",
+         "## Set-up", "",
+         f"- Clean dataset: {r.get('n_recordings')} recordings, {r.get('n_source_pairs')} pairs, "
+         f"{r.get('n_examples_used')} examples (partial messages excluded), background "
+         f"`{cfg.get('background')}`, traffic mode `{cfg.get('traffic_mode')}`, "
+         f"{cfg.get('example_ms')} ms examples, code `{r.get('git_commit')}`.",
+         f"- Noise added in memory to every example with the pipeline's `add_noise`; the baseline "
+         f"classifier (`validation.py`) is trained on `train` and scored on `{r.get('scored_split')}` "
+         f"at the **same** SNR (matched condition).",
+         f"- SNR: {r.get('snr_definition')}."
+         + (f" Inside the message's own band the SNR is {off:.1f} dB higher" if off is not None else "")
+         + (" for white noise; the fitted background is not flat, so its in-band SNR depends on "
+            "where the message sits in the spectrum and is not reported." if
+            any(s["noise_type"] == "fitted" for s in sweeps) else "." if off is not None else ""),
+         f"- Each SNR point is repeated with {r.get('seeds_per_point')} noise seeds; the band shows the "
+         f"lowest and highest seed.", "",
+         "## Key numbers", ""]
+    for s, k in zip(sweeps, keys):
+        name = NOISE_LABELS.get(s["noise_type"], s["noise_type"])
+        off = s["run"].get("inband_offset_db")
+        L.append(f"**{name}**")
+        L.append(f"- Clean baseline: balanced accuracy {_pct(s['clean_bal'])}, AUC {_auc(s['clean_auc'])}.")
+        if k["halfway_snr_db"] is not None:
+            br = (f" (between the measured points {k['halfway_bracket'][0]:+.0f} and "
+                  f"{k['halfway_bracket'][1]:+.0f} dB)" if k["halfway_bracket"] else "")
+            ib = f", {k['halfway_snr_db'] + off:+.1f} dB in-band" if off is not None else ""
+            L.append(f"- Halfway point (balanced accuracy down to {_pct(k['halfway_level'])}): "
+                     f"about **{k['halfway_snr_db']:+.1f} dB**{ib}{br}.")
+        else:
+            L.append("- Halfway point: not reached in the measured range.")
+        if k["chance_snr_db"] is not None:
+            ib = f" ({k['chance_snr_db'] + off:+.1f} dB in-band)" if off is not None else ""
+            L.append(f"- Chance point (a seed scores 50% or below): **{k['chance_snr_db']:+.0f} dB**{ib}.")
+        else:
+            L.append("- Chance point: not reached in the measured range.")
+        if k["rises_again"]:
+            L.append(f"- The curve is not monotonic: accuracy climbs back above the halfway level at "
+                     f"{', '.join(f'{x:+.0f}' for x in k['rises_again'])} dB.")
+        if k["peak_noisy"][1] > s["clean_bal"]:
+            L.append(f"- Light noise scores above clean: {_pct(k['peak_noisy'][1])} at "
+                     f"{k['peak_noisy'][0]:+.0f} dB.")
+        L.append("")
+    L += ["## Results table", "", table,
+          "## Interpretation (DRAFT: for the team to review and edit)", ""]
+    for s_, k_ in zip(sweeps, keys):
+        if len(sweeps) > 1:
+            L += [f"**{NOISE_LABELS.get(s_['noise_type'], s_['noise_type'])}**", ""]
+        L += _interpretation(k_, cnums.get(s_["noise_type"]))
+        L.append("")
+
     L.append("- The curve reflects **this baseline classifier**, not how detectable the messages are: "
              "its five features summarise the whole example (all frequencies, all 5 ms), while the "
              "message fills about 4 MHz for about 0.23 ms. A detector that looks at the message's own "
@@ -430,8 +483,7 @@ def report_md(sweeps, keys, table, control=None, cnum=None):
           "- Double noise inside bursts: the real drone-to-controller bursts already carry their own "
           "recorded noise, so very high SNR is not truly clean.",
           "- The message power is a fixed placeholder (1.0) until the distance level.",
-          "- White noise is a textbook reference; the fitted background model (PR #18) is the "
-          "realistic case, and its sweep is the next step. The SNR points are proposals, not verified.",
+          noise_limit(sweeps),
           "- The control removes the messages' power but keeps everything else; it detects shortcuts "
           "that do not need the messages, not every possible artefact.",
           "- Level 0 (no added noise) is not realistic: in exact-zero gaps any energy at all is "
@@ -443,8 +495,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Plot and report a Level 1 noise sweep.")
     ap.add_argument("sweeps", nargs="+", help="sweep folders from noise_sweep.py (one per noise type)")
     ap.add_argument("--out", help="output folder (default: <first sweep folder>/../sweep_plot)")
-    ap.add_argument("--control", help="control sweep folder (dataset rebuilt with msg_power 1e-6, "
-                                      "swept with --ref-power 1.0)")
+    ap.add_argument("--control", nargs="+", help="control sweep folder(s), one per noise type "
+                                                 "(dataset rebuilt with msg_power 1e-6, "
+                                                 "swept with --ref-power 1.0)")
     a = ap.parse_args(argv)
 
     sweeps = [load_sweep(p) for p in a.sweeps]
@@ -452,27 +505,35 @@ def main(argv=None):
     keys = [key_numbers(s) for s in sweeps]
     out = a.out or os.path.join(os.path.dirname(os.path.abspath(sweeps[0]["folder"])), "sweep_plot")
     os.makedirs(out, exist_ok=True)
-    control = None
-    if a.control:
-        control = load_sweep(a.control)
-        check_control(sweeps[0], control)
-    cnum = control_numbers(sweeps[0], control) if control else None
-    figs = plot(sweeps, keys, out, control)
-    table = table_md(sweeps) + (control_table_md(sweeps[0], control, cnum) if control else "")
+    by_type = {sw["noise_type"]: sw for sw in sweeps}
+    controls = {}
+    for path in a.control or []:
+        c = load_sweep(path)
+        nt = c["noise_type"]
+        if nt not in by_type:
+            raise SystemExit(f"control {path} is for noise type {nt!r}, but no main sweep has it")
+        if nt in controls:
+            raise SystemExit(f"two controls for noise type {nt!r}")
+        check_control(by_type[nt], c)
+        controls[nt] = c
+    cnums = {nt: control_numbers(by_type[nt], c) for nt, c in controls.items()}
+    figs = plot(sweeps, keys, out, controls)
+    table = table_md(sweeps) + "".join(control_table_md(by_type[nt], controls[nt], cnums[nt])
+                                       for nt in by_type if nt in controls)
     with open(os.path.join(out, "sweep_table.md"), "w", encoding="utf-8") as f:
         f.write(table)
     with open(os.path.join(out, "sweep_report.md"), "w", encoding="utf-8") as f:
-        f.write(report_md(sweeps, keys, table, control, cnum))
+        f.write(report_md(sweeps, keys, table, controls, cnums))
     for s, k in zip(sweeps, keys):
         h = "not reached" if k["halfway_snr_db"] is None else f"{k['halfway_snr_db']:+.1f} dB"
         c = "not reached" if k["chance_snr_db"] is None else f"{k['chance_snr_db']:+.0f} dB"
         print(f"  {s['noise_type']}: clean {_pct(s['clean_bal'])}, halfway {h}, chance {c}"
               + (f", rises again at {k['rises_again']}" if k["rises_again"] else ""))
-    if cnum:
-        print(f"  control (messages invisible): average {_pct(cnum['level'])} over the valid "
-              f"points, highest {_pct(cnum['max_control'])} -> {VERDICT_TEXT[cnum['verdict']].upper()}"
-              + ("" if cnum["clean_valid"] else
-                 f"  (no-noise row {_pct(cnum['clean'])} left out: exact-zero gaps)"))
+    for nt, cn in cnums.items():
+        print(f"  {nt} control (messages invisible): average {_pct(cn['level'])} over the valid "
+              f"points, highest {_pct(cn['max_control'])} -> {VERDICT_TEXT[cn['verdict']].upper()}"
+              + ("" if cn["clean_valid"] else
+                 f"  (no-noise row {_pct(cn['clean'])} left out: exact-zero gaps)"))
     print("  wrote:")
     for p in figs + [os.path.join(out, "sweep_table.md"), os.path.join(out, "sweep_report.md")]:
         print(f"    {p}")

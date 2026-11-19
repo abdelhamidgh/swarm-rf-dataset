@@ -21,6 +21,9 @@ SNR definition (same as noise.py): message power (cfg.msg_power) over the TOTAL
 added noise power across the whole sampled band (fs_hz wide). The
 `snr_inband_db` column converts it to the SNR inside the message's own band,
 fs / (symbol_rate x (1 + rrc_beta)) wider, for comparison with other work.
+That conversion holds for white noise only (flat spectrum). The fitted
+background is not flat, so its in-band SNR depends on where the message sits in
+the spectrum: it is left empty for `--noise fitted`.
 
 Shortcut control (reviewer request, PR B+C): build the SAME dataset with
 `msg_power: 1e-6` (same seed -> same gaps, insertions and labels, but messages
@@ -29,10 +32,18 @@ to the main sweep's. If the classifier still beats 50% there, it is reading
 something other than the messages (e.g. the drone bursts). `labels_sha1` in the
 summary lets the plot check that both datasets have the same labels.
 
+Fitted noise (`--noise fitted`, PR #18's models): with a folder of
+per-recording models, each pair uses its own two recordings' models and every
+example randomly takes one of them, exactly as the pipeline does (the folder
+needs `--catalog`, the corpus_catalog.csv the dataset was built from, to know
+which recordings form each pair). With one model file, every example uses it.
+
 Usage:
     python scripts/noise_sweep.py --dataset dataset_final --pilot
     python scripts/noise_sweep.py --dataset dataset_final --snr 10 0 -5 -10 -15 -20 --seeds 5
     python scripts/noise_sweep.py --dataset dataset_control --ref-power 1.0 --snr ... --seeds 5
+    python scripts/noise_sweep.py --dataset dataset_final --noise fitted \
+        --noise-model-path noise_model --catalog corpus_catalog.csv --snr ... --seeds 5
 """
 import hashlib
 import argparse
@@ -51,7 +62,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 from swarmrf.noise import add_noise                              # noqa: E402
 from swarmrf.validation import _features, _make_clf, _scores     # noqa: E402
 
-SCRIPT_VERSION = "1.1"
+SCRIPT_VERSION = "1.2"
 PILOT_SNR_DB = [20, 10, 0, -10, -20, -30, -40]
 CLEAN = "clean"
 SNR_DEFINITION = ("message power (msg_power) / total added noise power over the whole "
@@ -59,19 +70,56 @@ SNR_DEFINITION = ("message power (msg_power) / total added noise power over the 
 
 
 # ---------------------------------------------------------------------------
-# noise types: "awgn" now; the fitted background model plugs in here later
+# noise types
 # ---------------------------------------------------------------------------
-def make_noise_model(noise_type):
-    """Return the `model` argument for add_noise (None = white noise).
+NOISE_TYPES = ("awgn", "fitted")
 
-    The fitted background model (Member 1's next PR) will be an object with
-    generate(n, power, rng); add it here, e.g.
-        if noise_type == "fitted": return FittedBackground.load(...)
-    """
+
+def make_noise_models(noise_type, labels, fs, noise_model_path=None, catalog_path=None):
+    """The noise model(s) every example may use, as {example id: [models]}, plus
+    {example id: [names]} for the record. One entry = always that model; two = pick
+    one per example (the pipeline's per-pair choice). None stands for white noise.
+
+    Uses the pipeline's own pair_noise_models / recording_model_names, so the sweep
+    picks exactly the models the pipeline would."""
     if noise_type == "awgn":
-        return None
-    raise SystemExit(f"noise type {noise_type!r} is not available yet "
-                     f"(only 'awgn' until the fitted background model is merged)")
+        return {i: [None] for i in labels["id"]}, {i: ["none"] for i in labels["id"]}
+    if noise_type != "fitted":
+        raise SystemExit(f"unknown noise type {noise_type!r}; use one of {NOISE_TYPES}")
+    if not noise_model_path:
+        raise SystemExit("--noise fitted needs --noise-model-path (the folder made by "
+                         "scripts/fit_noise_model.py, or one model .json)")
+    from swarmrf.assembly import pair_noise_models, pair_noise_model_names, recording_ids
+    from swarmrf.config import Config
+    from swarmrf.noise_model import recording_model_names
+    cfg = Config(noise_type="fitted", noise_model_path=noise_model_path)
+    if not os.path.isdir(noise_model_path):                      # one model for everything
+        try:
+            m = pair_noise_models(cfg, fs, None, None)
+        except (FileNotFoundError, ValueError) as e:
+            raise SystemExit(f"cannot load the noise model: {e}")
+        names = pair_noise_model_names(cfg)
+        return {i: m for i in labels["id"]}, {i: names for i in labels["id"]}
+    if not catalog_path:
+        raise SystemExit("a folder of per-recording models needs --catalog (the "
+                         "corpus_catalog.csv this dataset was built from)")
+    cat = pd.read_csv(catalog_path)
+    model_name = dict(zip(recording_ids(cat), recording_model_names(cat)))
+    models, names, cache = {}, {}, {}
+    for ex_id, ra, rb in zip(labels["id"], labels["rec_a"], labels["rec_b"]):
+        if ra not in model_name or rb not in model_name:
+            raise SystemExit(f"recording {ra if ra not in model_name else rb!r} of example "
+                             f"{ex_id} is not in {os.path.basename(catalog_path)}: use the "
+                             f"catalog the dataset was built from")
+        key = (ra, rb)
+        if key not in cache:
+            na, nb = model_name[ra], model_name[rb]
+            try:
+                cache[key] = (pair_noise_models(cfg, fs, na, nb), [na, nb])
+            except (FileNotFoundError, ValueError) as e:
+                raise SystemExit(f"cannot load the models for pair {ra} + {rb}: {e}")
+        models[ex_id], names[ex_id] = cache[key]
+    return models, names
 
 
 # ---------------------------------------------------------------------------
@@ -158,20 +206,23 @@ def labels_fingerprint(labels):
 
 
 def run_sweep(dataset, snr_list, n_seeds, noise_type="awgn", base_seed=None, progress=True,
-              score_on="test", ref_power=None):
-    """ref_power: the power the SNR is measured against. Default: the dataset's own
-    msg_power. Give it explicitly (1.0) for a control dataset built with a tiny
-    msg_power, so its noise is the same as the main sweep's."""
+              score_on="test", ref_power=None, noise_model_path=None, catalog_path=None):
     """Return (rows, info). Each example file is read once; for every
     (SNR, seed) combination a dedicated, seeded noise stream walks the examples
-    in a fixed order, so the same arguments always give the same numbers."""
+    in a fixed order, so the same arguments always give the same numbers.
+
+    ref_power: the power the SNR is measured against. Default: the dataset's own
+    msg_power. Give it explicitly (1.0) for a control dataset built with a tiny
+    msg_power, so its noise is the same as the main sweep's.
+    noise_model_path / catalog_path: for noise_type "fitted" (see make_noise_models)."""
     labels, meta, cfg, iq_dir = load_dataset(dataset)
     tr, te, held = choose_splits(labels, score_on)
     fs = float(meta["fs_hz"])
     dataset_msg_power = float(cfg.get("msg_power", 1.0))
     ref_power = dataset_msg_power if ref_power is None else float(ref_power)
     base_seed = int(cfg.get("seed", 0) if base_seed is None else base_seed)
-    model = make_noise_model(noise_type)
+    models, model_names = make_noise_models(noise_type, labels, fs, noise_model_path, catalog_path)
+    used = {}                                   # model name -> examples it was drawn for
 
     combos = [(CLEAN, 0)] + [(float(s), k) for s in snr_list for k in range(n_seeds)]
     rngs = {c: noise_rng(base_seed, c[0], c[1]) for c in combos if c[0] != CLEAN}
@@ -181,7 +232,14 @@ def run_sweep(dataset, snr_list, n_seeds, noise_type="awgn", base_seed=None, pro
     for i, ex_id in enumerate(labels["id"]):
         x = np.load(os.path.join(iq_dir, ex_id + ".npy"))
         for c in combos:
-            xn = x if c[0] == CLEAN else add_noise(x, c[0], rngs[c], ref_power=ref_power, model=model)
+            if c[0] == CLEAN:
+                xn = x
+            else:
+                ms = models[ex_id]
+                k = int(rngs[c].integers(len(ms))) if len(ms) > 1 else 0   # as the pipeline does
+                xn = add_noise(x, c[0], rngs[c], ref_power=ref_power, model=ms[k])
+                if c == combos[1]:
+                    used[model_names[ex_id][k]] = used.get(model_names[ex_id][k], 0) + 1
             feats[c][i] = _features(xn, fs)
         if progress and (i + 1) % 50 == 0:
             done = (i + 1) / len(labels)
@@ -189,7 +247,7 @@ def run_sweep(dataset, snr_list, n_seeds, noise_type="awgn", base_seed=None, pro
                   flush=True)
 
     y = labels["y"].to_numpy()
-    off = inband_offset_db(cfg, fs)
+    off = inband_offset_db(cfg, fs) if noise_type == "awgn" else None   # flat noise only
     rows = []
     for (snr, seed) in combos:
         X = feats[(snr, seed)]
@@ -209,6 +267,9 @@ def run_sweep(dataset, snr_list, n_seeds, noise_type="awgn", base_seed=None, pro
         "script_version": SCRIPT_VERSION, "git_commit": git_commit(),
         "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "dataset": os.path.abspath(dataset), "noise_type": noise_type,
+        "noise_model_path": (os.path.basename(os.path.normpath(noise_model_path))
+                             if noise_model_path else None),
+        "noise_models_used": used or None,
         "snr_points_db": [float(s) for s in snr_list], "seeds_per_point": n_seeds,
         "base_seed": base_seed, "condition": "matched (train and test at the same SNR)",
         "snr_definition": SNR_DEFINITION, "inband_offset_db": off,
@@ -269,7 +330,11 @@ def main(argv=None):
     ap.add_argument("--dataset", required=True, help="clean dataset folder (labels.csv, metadata.json, iq/)")
     ap.add_argument("--snr", type=float, nargs="+", help="SNR points in dB (full-band definition)")
     ap.add_argument("--seeds", type=int, default=5, help="noise seeds per SNR point (default 5)")
-    ap.add_argument("--noise", default="awgn", help="noise type: awgn (fitted model later)")
+    ap.add_argument("--noise", default="awgn", choices=NOISE_TYPES, help="noise type (default awgn)")
+    ap.add_argument("--noise-model-path", help="for --noise fitted: the folder made by "
+                                               "scripts/fit_noise_model.py, or one model .json")
+    ap.add_argument("--catalog", help="for a folder of models: the corpus_catalog.csv the "
+                                      "dataset was built from")
     ap.add_argument("--pilot", action="store_true",
                     help=f"quick coarse run: SNR {PILOT_SNR_DB}, 1 seed, to find where accuracy falls")
     ap.add_argument("--out", help="output folder (default: <dataset>/sweep_<noise>[_pilot])")
@@ -293,7 +358,8 @@ def main(argv=None):
 
     print(f"Noise sweep: {a.noise}, SNR {snr} dB, {seeds} seed(s) per point, matched train/test")
     rows, info = run_sweep(a.dataset, snr, seeds, a.noise, a.base_seed, score_on=a.score_on,
-                           ref_power=a.ref_power)
+                           ref_power=a.ref_power, noise_model_path=a.noise_model_path,
+                           catalog_path=a.catalog)
     if info["is_control"]:
         print(f"  CONTROL: messages at power {info['dataset_msg_power']:g}, noise set against "
               f"{info['ref_power']:g}. Anything clearly above 50% is not from the messages.")
