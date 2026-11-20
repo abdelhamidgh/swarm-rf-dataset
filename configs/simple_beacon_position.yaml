@@ -9,7 +9,7 @@ include_gcs: false              # drone-to-drone only
 
 beacon_hz: 1.0                  # MAVLink heartbeat: "typically 1 Hz" on RF links; PX4 HEARTBEAT 1 Hz
 position_hz: 5.0                # PX4 default: GLOBAL_POSITION_INT 5 Hz in MAVLink NORMAL mode (radio link)
-timer_jitter: 0.25              # RFC 5148: shorten each interval by 0..25%
+timer_jitter: 0.25              # RFC 5148: shorten each interval by 0..25%; average stays 1 Hz / 5 Hz
 
 task_assign_per_min: 0.0        # off in the simple scenario
 collision_warning_per_min: 0.0  # off in the simple scenario

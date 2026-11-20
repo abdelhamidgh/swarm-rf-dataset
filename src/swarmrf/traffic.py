@@ -117,6 +117,28 @@ class _Channel:
         return True
 
 
+def periodic_times(rate_hz, duration_s, jitter, rng):
+    """Send times of one periodic timer: random start, then RFC 5148 jitter.
+
+    RFC 5148 subtracts a random 0..MAXJITTER from each MESSAGE_INTERVAL (never
+    adds), with MAXJITTER <= MESSAGE_INTERVAL/4. Used on the nominal period
+    directly, that makes the average interval (1 - jitter/2) x period, i.e. 1.14 Hz
+    instead of 1 Hz at jitter 0.25. So MESSAGE_INTERVAL is set to
+    period / (1 - jitter/2): each interval is still only shortened, by at most
+    1/4 of MESSAGE_INTERVAL, and the AVERAGE rate equals the sourced rate (1 Hz
+    beacon, 5 Hz position), as an autopilot sending at that rate would show.
+    """
+    if rate_hz <= 0:
+        return []
+    period = 1.0 / rate_hz
+    interval = period / (1 - jitter / 2)            # RFC 5148 MESSAGE_INTERVAL
+    out, t = [], rng.uniform(0, period)
+    while t < duration_s:
+        out.append(t)
+        t += interval * (1 - rng.uniform(0, jitter))
+    return out
+
+
 def _poisson_times(rate_per_s, duration_s, rng):
     out, t = [], 0.0
     if rate_per_s <= 0:
@@ -159,15 +181,10 @@ def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2)):
         for mt in PERIODIC:
             if mt is MsgType.POSITION_REPORT and node == GCS_ID:
                 continue                                  # the GCS does not report a position
-            if rates[mt] <= 0:
-                continue
-            period = 1.0 / rates[mt]
-            t = rng.uniform(0, period)
-            while t < dur:
+            # RFC 5148 jitter (each interval only shortened, so nodes don't stay in
+            # sync), with the average rate kept at the sourced rate: see periodic_times
+            for t in periodic_times(rates[mt], dur, cfg.timer_jitter, rng):
                 request(t, node, mt, BROADCAST_ID)
-                # RFC 5148 jitter: shorten each interval by a random 0..timer_jitter
-                # fraction (never lengthen it), so nodes don't stay in sync.
-                t += period * (1 - rng.uniform(0, cfg.timer_jitter))
     for t in _poisson_times(cfg.collision_warning_per_min / 60.0, dur, rng):
         # TCAS-style: the warning goes to the one drone at risk (unicast), so only
         # that drone ACKs and a resend goes only to it. Broadcast awareness is
