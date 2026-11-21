@@ -73,8 +73,11 @@ def test_every_command_gets_its_acks_when_nothing_is_lost(mac):
     _, *_, sent, _ = _run(mac=mac, task_assign_per_min=300, collision_warning_per_min=120)
     by_id = {r["msg_id"]: r for r in sent if r["msg_type"] != "ACK"}
     acks = [r for r in sent if r["msg_type"] == "ACK"]
+    end = 2.0 * FS                                                    # the scene is 2 s long
     for r in by_id.values():
-        if r["msg_type"] in ("TASK_ASSIGN", "COLLISION_WARNING"):
+        # a command in the last 50 ms may have its ACK cut off by the end of the
+        # recording (ACK delay 1-5 ms + waiting for a slot), which is not a loss
+        if r["msg_type"] in ("TASK_ASSIGN", "COLLISION_WARNING") and r["pkt_end"] < end - 0.05 * FS:
             expected = {1, 2, GCS_ID} - {r["src_id"]} if r["dst_id"] == BROADCAST_ID else {r["dst_id"]}
             got = {a["src_id"] for a in acks if a["ref_msg_id"] == r["msg_id"]}
             assert got == expected
@@ -103,14 +106,29 @@ def test_same_seed_same_traffic():
 
 
 def test_timer_jitter_follows_rfc5148_shorten_only():
-    """RFC 5148: jitter shortens the interval by 0..1/4 of it, never lengthens it."""
+    """RFC 5148: each interval = MESSAGE_INTERVAL minus 0..1/4 of it, never more.
+    MESSAGE_INTERVAL = period / (1 - 0.25/2) = 0.2286 s for 5 Hz."""
+    interval = 0.2 / (1 - 0.25 / 2)
     _, *_, sent, _ = _run(mac="tdma", beacon_hz=0, task_assign_per_min=0, collision_warning_per_min=0)
     for node in (1, 2):
         t = sorted(r["ready_sample"] for r in sent
                    if r["src_id"] == node and r["msg_type"] == "POSITION_REPORT")
         gaps = np.diff(t) / FS
         assert len(gaps) >= 5
-        assert (gaps >= 0.2 * 0.75 - 1e-9).all() and (gaps <= 0.2 + 1e-9).all()
+        assert (gaps >= interval * 0.75 - 1e-6).all() and (gaps <= interval + 1e-6).all()
+
+
+@pytest.mark.parametrize("rate_hz", [1.0, 5.0])
+def test_jitter_keeps_the_average_rate_at_the_sourced_rate(rate_hz):
+    """Shorten-only jitter on the nominal period would give 1.14 Hz instead of 1 Hz;
+    the average over a long run must be the sourced rate (within 1%)."""
+    from swarmrf.traffic import periodic_times
+    t = periodic_times(rate_hz, 2000.0, 0.25, np.random.default_rng(3))
+    gaps = np.diff(t)
+    assert abs(1.0 / gaps.mean() - rate_hz) / rate_hz < 0.01
+    interval = 1.0 / rate_hz / (1 - 0.25 / 2)
+    assert gaps.min() >= interval * 0.75 - 1e-9 and gaps.max() <= interval + 1e-9
+    assert periodic_times(0.0, 10.0, 0.25, np.random.default_rng(3)) == []
 
 
 def test_simple_scenario_config_has_only_beacons_and_positions():

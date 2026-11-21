@@ -17,6 +17,24 @@ Tests: 337 pass (1 test replaced by 2, 5 new). Each fix was undone once on purpo
 a test fails.
 
 ---
+# 2026-11-20 — Traffic: average rate kept at the sourced rate (Member 3)
+
+Found by the SITL/MAVLink validation research: RFC 5148 jitter only shortens each
+interval (0–25%), so applied to the nominal period the AVERAGE rate was 1.14 Hz
+(BEACON) and 5.7 Hz (POSITION_REPORT), not the sourced 1 Hz and 5 Hz.
+
+- `traffic.periodic_times()`: RFC 5148's MESSAGE_INTERVAL = period / (1 − jitter/2)
+  (1.143 s / 0.229 s). Intervals are still only shortened, by at most 1/4, and the
+  average is now exactly 1 Hz / 5 Hz, as an autopilot sending at that rate would show.
+- Real recordings, `configs/simple_beacon_position.yaml`, seed 7: 24 messages
+  (19 POSITION_REPORT + 5 BEACON; was 27 = 22 + 5), channel busy 0.27%, 24 of 400
+  examples hold a message. TRAFFIC_SPEC and the traffic report updated.
+- Tests: new average-rate test (1 Hz and 5 Hz, within 1% over 2000 s); the jitter
+  test uses the new interval. The ACK test no longer expects an ACK for a command in
+  the last 50 ms of the 2 s scene (the ACK would fall after the end of the
+  recording; the new timing hit this edge case). 290 pass.
+
+---
 
 # 2026-11-19 — Level 1 noise: fitted background in the sweep (Member 4, step 2)
 
@@ -40,7 +58,6 @@ a test fails.
    model when it was swept.
 4. **The control dataset is not rebuilt:** the same `dataset_control` is swept
    again with `--noise fitted --ref-power 1.0`.
-
 Tests: 12 new (6 sweep, 6 plot), 3 updated. 331 pass. Each new rule was broken on
 purpose once to check a test fails.
 

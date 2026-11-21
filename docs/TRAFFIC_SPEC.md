@@ -34,6 +34,14 @@ lengthened, as RFC 5148 recommends for periodic messages in ad hoc networks
 (jitter SHOULD NOT exceed a quarter of the interval). Each timer also starts at a
 random moment.
 
+**Average rate (fix, 20 Nov):** shortening the nominal period itself makes the
+average interval 0.875 × period, i.e. 1.14 Hz instead of 1 Hz and 5.7 Hz instead
+of 5 Hz. So RFC 5148's MESSAGE_INTERVAL is set to period / (1 − jitter/2)
+(1.143 s for BEACON, 0.229 s for POSITION_REPORT). Each interval is then
+0.857–1.143 s (BEACON) or 0.171–0.229 s (POSITION_REPORT), still only shortened
+and by at most 1/4, and the **average** rate is exactly the sourced 1 Hz / 5 Hz,
+as an autopilot sending at that rate would show (`traffic.periodic_times`).
+
 ## Simple scenario
 `configs/simple_beacon_position.yaml`: drones only, BEACON + POSITION_REPORT, no
 events, no ACKs. Report: `docs/MEMBER3_TRAFFIC_REPORT.md`.
@@ -73,8 +81,8 @@ pkt_start, pkt_end, ready_sample, msg_power, mac`, plus `slot_index, slot_owner`
 
 ## Real-data check (simple scenario)
 Run: `swarmrf --config configs/simple_beacon_position.yaml build`, seed 7, DJI Mavic Air + Mavic Pro (2 s each).
-27 messages (22 POSITION_REPORT, 5 BEACON; drone 1: 14, drone 2: 13), none dropped;
-channel busy 0.30% of the time; never two messages on air at once. Same numbers as
+24 messages (19 POSITION_REPORT, 5 BEACON; drone 1: 12, drone 2: 12), none dropped;
+channel busy 0.27% of the time; never two messages on air at once. Same numbers as
 `docs/MEMBER3_TRAFFIC_REPORT.md`. ACKs and resends (events on, with loss) are
 covered by `tests/test_traffic.py`.
 
