@@ -275,3 +275,57 @@ def test_in_band_snr_is_only_claimed_for_white_noise(tmp_path):
     assert "11.7 dB higher for white noise" in report and "not reported" in report
     fitted_part = report.split("**Fitted background model**")[1].split("**White noise")[0]
     assert "in-band" not in fitted_part
+
+
+# ---- review fixes (PR-20) ----------------------------------------------------------
+
+def test_a_rise_is_measured_from_the_dip(tmp_path):
+    # dip at 0 dB (seeds up to 57%); -5 dB at 56.5% stays inside that band, -10 dB at 59% climbs out
+    curve = {10: [0.72, 0.72], 0: [0.55, 0.57], -5: [0.565, 0.565], -10: [0.58, 0.60], -20: [0.50, 0.50]}
+    k = pns.key_numbers(pns.load_sweep(_write(tmp_path / "a", "fitted", curve)))
+    assert k["rises_again"] == [-10.0]
+    assert k["dip"] == (0.0, pytest.approx(0.56))
+
+
+def test_a_wiggle_inside_the_seed_band_is_not_a_rise(tmp_path):
+    curve = {10: [0.72, 0.72], 0: [0.54, 0.58], -10: [0.55, 0.57], -20: [0.50, 0.50]}
+    assert pns.key_numbers(pns.load_sweep(_write(tmp_path / "a", "awgn", curve)))["rises_again"] == []
+
+
+def test_detection_cut_off_needs_every_lower_point(tmp_path):
+    # message effect: +19 at +10, +1 at 0, +6 at -10, +0.5 at -20 -> "gone" only from -20 dB
+    main = _write(tmp_path / "m", "awgn",
+                  {10: [0.72, 0.72], 0: [0.55, 0.55], -10: [0.60, 0.60], -20: [0.51, 0.51]})
+    ctrl = _write(tmp_path / "c", "awgn",
+                  {10: [0.53, 0.53], 0: [0.54, 0.54], -10: [0.54, 0.54], -20: [0.505, 0.505]}, **CTRL)
+    out = tmp_path / "out"
+    pns.main([str(main), "--control", str(ctrl), "--out", str(out)])
+    report = (out / "sweep_report.md").read_text(encoding="utf-8")
+    assert "2 points or less at -20 dB and every lower point" in report
+    assert "at 0 dB and every lower point" not in report
+
+
+def test_every_table_ends_with_a_blank_line(tmp_path):
+    a, f, ca, cf = _two_mains_two_controls(tmp_path)
+    out = tmp_path / "out"
+    pns.main([str(a), str(f), "--control", str(ca), str(cf), "--out", str(out)])
+    lines = (out / "sweep_report.md").read_text(encoding="utf-8").splitlines()
+    for before, after in zip(lines, lines[1:]):
+        # on GitHub a text line right after a table row is swallowed into the table
+        assert not (before.startswith("|") and after and not after.startswith("|")), (before, after)
+        # and every table heading starts its own paragraph
+        if after.startswith("**Shortcut control") or after.startswith("**White noise"):
+            assert before == "", (before, after)
+
+
+def test_the_two_noise_types_are_compared_with_numbers(tmp_path):
+    a = _write(tmp_path / "a", "awgn", SMOOTH)
+    f = _write(tmp_path / "f", "fitted",
+               {10: [0.70, 0.70], 0: [0.58, 0.58], -10: [0.52, 0.52], -20: [0.50, 0.50]}, **FIT)
+    out = tmp_path / "out"
+    pns.main([str(a), str(f), "--out", str(out)])
+    report = (out / "sweep_report.md").read_text(encoding="utf-8")
+    # strong signal (+10 dB): same; weak (0, -10, -20 dB): -5, -5, -1 points
+    assert "from +10 dB up the two give the same accuracy (within 0.0 points)" in report
+    assert "it is harder: on average 3.7 points lower from 0 dB down" in report
+    assert "Compare the lines: if" not in report

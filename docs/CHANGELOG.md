@@ -1,3 +1,23 @@
+# 2026-11-21 — Level 1 noise: PR-20 review fixes (Member 4)
+
+1. **Test that could not fail, replaced.** `test_fitted_noise_is_really_different_from_white_noise`
+   passed even if the sweep ignored the model. New test
+   `test_the_sweep_really_adds_the_models_noise` (one file and folder): a lopsided model
+   (Q at half of I) must give added noise with std(Q)/std(I) = 0.5; white noise gives 1.0.
+2. **Detection cut-off.** "2 points or less" now starts at the point from which every lower
+   point is 2 or less (fitted: -15 dB, not 0 dB).
+3. **Rise after the dip.** A lower SNR counts as a rise when its mean is above the highest seed
+   of the dip. Now reported for both curves (white: -5, -10 dB; fitted: -10 dB).
+4. **Report layout.** Blank line after every table; the two noise types are compared with the
+   measured numbers instead of a placeholder sentence.
+5. **Figure.** Halfway labels no longer overlap; short legend, with the seeds/control note on
+   one line under the figure.
+
+Tests: 337 pass (1 test replaced by 2, 5 new). Each fix was undone once on purpose to check
+a test fails.
+
+---
+
 # 2026-11-19 — Level 1 noise: fitted background in the sweep (Member 4, step 2)
 
 1. **`scripts/noise_sweep.py` 1.2: `--noise fitted`.** Uses PR #18's background

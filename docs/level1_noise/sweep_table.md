@@ -29,6 +29,7 @@
 | -25 |  | 5 | 49.9% (48.3%–51.3%) | 0.495 (0.463–0.531) |
 | -30 |  | 5 | 49.3% (48.2%–50.4%) | 0.514 (0.480–0.529) |
 | -35 |  | 5 | 49.2% (48.4%–49.8%) | 0.493 (0.458–0.525) |
+
 **Shortcut control, White noise (AWGN)** (same examples and labels, messages at power 1e-06; anything above 50% is not from the messages)
 
 | SNR (dB) | main | control, mean (min–max) | message effect (main − control) |
@@ -47,6 +48,7 @@
 | -35 | 51.1% | 50.8% (47.2%–53.4%) | +0.3 pts |
 
 Control average over the valid points: 53.4% (highest 54.8%). Verdict: **small residual shortcut**.
+
 **Shortcut control, Fitted background model** (same examples and labels, messages at power 1e-06; anything above 50% is not from the messages)
 
 | SNR (dB) | main | control, mean (min–max) | message effect (main − control) |
@@ -65,3 +67,4 @@ Control average over the valid points: 53.4% (highest 54.8%). Verdict: **small r
 | -35 | 49.2% | 49.4% (48.7%–50.1%) | -0.2 pts |
 
 Control average over the valid points: 52.4% (highest 55.4%). Verdict: **small residual shortcut**.
+

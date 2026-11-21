@@ -216,10 +216,43 @@ def test_fitted_sweep_uses_both_models_and_repeats(demo, fitted):
     assert set(used) == {n for pair in names.values() for n in pair}
 
 
-def test_fitted_noise_is_really_different_from_white_noise(demo, fitted):
-    catalog, folder = fitted
-    white, _ = ns.run_sweep(demo, [-20.0], 1, progress=False)
-    fit, _ = ns.run_sweep(demo, [-20.0], 1, progress=False, noise_type="fitted",
-                          noise_model_path=folder, catalog_path=catalog)
-    assert white[0] == fit[0]                                          # same clean row
-    assert white[1]["roc_auc"] != fit[1]["roc_auc"]                    # the model is used
+def _lopsided_models(demo, fitted_folder, out, q_gain=0.5):
+    """Models with an obvious fingerprint: Q at `q_gain` times I, flat spectrum, no wobble.
+    Written as one file, and as a folder with the same file names as the real fit."""
+    from swarmrf.noise_model import FittedNoise
+    fs = json.load(open(os.path.join(demo, "metadata.json")))["fs_hz"]
+    model = FittedNoise(np.ones(16), q_gain=q_gain, fs_hz=fs)
+    single = os.path.join(out, "lopsided.json")
+    model.save(single)
+    folder = os.path.join(out, "per_recording")
+    os.makedirs(folder)
+    for f in os.listdir(fitted_folder):
+        if f.endswith(".json"):
+            model.save(os.path.join(folder, f))
+    return single, folder
+
+
+@pytest.mark.parametrize("which", ["one file", "folder"])
+def test_the_sweep_really_adds_the_models_noise(demo, fitted, tmp_path, monkeypatch, which):
+    """Catch a sweep that ignores the model: with Q at half of I, the noise the sweep
+    adds must have std(Q)/std(I) = 0.5. White noise (what an ignored model gives) has 1.0."""
+    catalog, fitted_folder = fitted
+    single, folder = _lopsided_models(demo, fitted_folder, str(tmp_path))
+    ratios = []
+    real_add_noise = ns.add_noise
+
+    def spy(x, snr_db, rng, ref_power=1.0, model=None):
+        xn = real_add_noise(x, snr_db, rng, ref_power=ref_power, model=model)
+        n = (xn - x).astype(np.complex128)                     # exactly the added noise
+        ratios.append(n.imag.std() / n.real.std())
+        return xn
+
+    monkeypatch.setattr(ns, "add_noise", spy)
+    path, cat = (single, None) if which == "one file" else (folder, catalog)
+    ns.run_sweep(demo, [0.0], 1, progress=False, noise_type="fitted",
+                 noise_model_path=path, catalog_path=cat)
+    assert ratios and np.allclose(ratios, 0.5, atol=0.06)      # every example got the model
+    ratios.clear()
+    ns.run_sweep(demo, [0.0], 1, progress=False)               # white noise: the test can tell
+    assert np.allclose(ratios, 1.0, atol=0.06)
+    # demo examples are short, so each ratio scatters by a few percent; 0.5 vs 1.0 is far apart

@@ -1,6 +1,6 @@
 # Level 1 noise sweep: results
 
-Generated 2026-11-19T18:46:02+00:00 by `scripts/plot_noise_sweep.py` from `C:\temp_downloads\swarm_runs\dataset_clean\dataset_final\sweep_awgn`, `C:\temp_downloads\swarm_runs\dataset_clean\dataset_final\sweep_fitted`.
+Generated 2026-11-21T17:55:55+00:00 by `scripts/plot_noise_sweep.py` from `C:\temp_downloads\swarm_runs\dataset_clean\dataset_final\sweep_awgn`, `C:\temp_downloads\swarm_runs\dataset_clean\dataset_final\sweep_fitted`.
 
 ![Noise sweep](noise_sweep.png)
 
@@ -17,13 +17,14 @@ Generated 2026-11-19T18:46:02+00:00 by `scripts/plot_noise_sweep.py` from `C:\te
 - Clean baseline: balanced accuracy 70.8%, AUC 0.780.
 - Halfway point (balanced accuracy down to 60.4%): about **+1.3 dB**, +13.0 dB in-band (between the measured points +5 and +0 dB).
 - Chance point (a seed scores 50% or below): **-25 dB** (-13.3 dB in-band).
-- The curve is not monotonic: accuracy climbs back above the halfway level at -5, -10 dB.
+- The curve is not monotonic: after dropping to 57.9% at 0 dB, accuracy climbs back above that point's highest seed at -5, -10 dB.
 - Light noise scores above clean: 73.3% at +20 dB.
 
 **Fitted background model**
 - Clean baseline: balanced accuracy 70.8%, AUC 0.780.
 - Halfway point (balanced accuracy down to 60.4%): about **+2.3 dB** (between the measured points +5 and +0 dB).
 - Chance point (a seed scores 50% or below): **-20 dB**.
+- The curve is not monotonic: after dropping to 54.8% at 0 dB, accuracy climbs back above that point's highest seed at -10 dB.
 - Light noise scores above clean: 73.0% at +20 dB.
 
 ## Results table
@@ -59,6 +60,7 @@ Generated 2026-11-19T18:46:02+00:00 by `scripts/plot_noise_sweep.py` from `C:\te
 | -25 |  | 5 | 49.9% (48.3%–51.3%) | 0.495 (0.463–0.531) |
 | -30 |  | 5 | 49.3% (48.2%–50.4%) | 0.514 (0.480–0.529) |
 | -35 |  | 5 | 49.2% (48.4%–49.8%) | 0.493 (0.458–0.525) |
+
 **Shortcut control, White noise (AWGN)** (same examples and labels, messages at power 1e-06; anything above 50% is not from the messages)
 
 | SNR (dB) | main | control, mean (min–max) | message effect (main − control) |
@@ -77,6 +79,7 @@ Generated 2026-11-19T18:46:02+00:00 by `scripts/plot_noise_sweep.py` from `C:\te
 | -35 | 51.1% | 50.8% (47.2%–53.4%) | +0.3 pts |
 
 Control average over the valid points: 53.4% (highest 54.8%). Verdict: **small residual shortcut**.
+
 **Shortcut control, Fitted background model** (same examples and labels, messages at power 1e-06; anything above 50% is not from the messages)
 
 | SNR (dB) | main | control, mean (min–max) | message effect (main − control) |
@@ -96,21 +99,23 @@ Control average over the valid points: 53.4% (highest 54.8%). Verdict: **small r
 
 Control average over the valid points: 52.4% (highest 55.4%). Verdict: **small residual shortcut**.
 
+
 ## Interpretation (DRAFT: for the team to review and edit)
 
 **White noise (AWGN)**
 
 - **Small residual shortcut.** With the messages made invisible, the classifier still averages 53.4% over the noisy points (highest 54.8%), so about 3 points above chance come from something other than the messages, most likely the drone bursts: messages only go into quiet gaps, so the label tracks how much drone traffic an example has. It is below the 55% near-chance line, but consistent across seeds; the dataset fix is to give examples without a message the same gap structure as examples with one. The control's no-noise row (70.1%) is left out: with exact-zero gaps (Level 0) even a 1e-6 message is visible, so it is not a valid control. Adding the lightest noise hides those messages at once.
-- **Real message detection** is the gap between the two lines: +18.5 points at +20 dB, shrinking as noise grows; 2 points or less from -25 dB down, where the messages are effectively not detected.
+- **Real message detection** is the gap between the two lines: +18.5 points at +20 dB, shrinking as noise grows; 2 points or less at -25 dB and every lower point, where the messages are effectively not detected.
 - The rise after the first drop is **not** caused by the shortcut: the control is flat there. More noise cannot make messages easier to find, so it is a quirk of this baseline's five features. Not investigated further: the baseline is a fixed checking tool, not the product.
 
 **Fitted background model**
 
 - **Small residual shortcut.** With the messages made invisible, the classifier still averages 52.4% over the noisy points (highest 55.4%), so about 2 points above chance come from something other than the messages, most likely the drone bursts: messages only go into quiet gaps, so the label tracks how much drone traffic an example has. It is below the 55% near-chance line, but consistent across seeds; the dataset fix is to give examples without a message the same gap structure as examples with one. The control's no-noise row (70.1%) is left out: with exact-zero gaps (Level 0) even a 1e-6 message is visible, so it is not a valid control. Adding the lightest noise hides those messages at once.
-- **Real message detection** is the gap between the two lines: +18.2 points at +10 dB, shrinking as noise grows; 2 points or less from 0 dB down, where the messages are effectively not detected.
+- **Real message detection** is the gap between the two lines: +18.2 points at +10 dB, shrinking as noise grows; 2 points or less at -15 dB and every lower point, where the messages are effectively not detected.
+- The rise after the first drop is **not** caused by the shortcut: the control is flat there. More noise cannot make messages easier to find, so it is a quirk of this baseline's five features. Not investigated further: the baseline is a fixed checking tool, not the product.
 
 - The curve reflects **this baseline classifier**, not how detectable the messages are: its five features summarise the whole example (all frequencies, all 5 ms), while the message fills about 4 MHz for about 0.23 ms. A detector that looks at the message's own band, or matches the known preamble, would be expected to do much better.
-- Compare the lines: if the fitted background model gives a different curve from white noise, the noise's shape matters for detection, not only its power.
+- **Fitted background model vs White noise (AWGN):** from +5 dB up the two give the same accuracy (within 0.6 points). Below that, it is harder: on average 3.4 points lower from 0 dB down (largest gap -5.8 points at -5 dB). So the noise's shape, not only its power, changes detection when the signal is weak. Why is not tested here.
 
 ## Limits
 
