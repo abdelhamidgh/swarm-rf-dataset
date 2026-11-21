@@ -1,3 +1,22 @@
+# 2026-11-21 — Level 1 noise: review notes and no local paths (Member 1)
+
+1. **No local paths in shared files.** `noise_sweep.py` stores only the dataset's folder
+   name in `sweep_summary.json`, and `plot_noise_sweep.py` names the sweep folders without
+   their path in `sweep_report.md`. The committed report's line 3 is fixed by hand (it
+   still showed a folder from a teammate's computer). Because the dataset is now stored by
+   name only, `check_comparable` also compares the labels' fingerprint (`labels_sha1`).
+2. **Fitted-noise limits in the data card** (reviewer notes on PR #18), only when
+   `noise_type` is `fitted`: the model leaves out any receiver spike at 0 Hz, where the
+   messages sit; the wobble changes in 0.06 ms steps; the noise is Gaussian, while the real
+   quiet parts have flatter tails and other radios' packets (cut out before fitting).
+3. **`noise_model_path` comment** (config.py, default.yaml): a relative path counts from
+   the folder you run from, so fit and build from the same folder.
+
+Tests: 4 new (summary and report keep folder names only; different labels are refused;
+the data card lists the limits for fitted noise only). Each fix was undone once on purpose
+and a new test failed. 325 pass.
+
+---
 # 2026-11-20 — Traffic: average rate kept at the sourced rate (Member 3)
 
 Found by the SITL/MAVLink validation research: RFC 5148 jitter only shortens each

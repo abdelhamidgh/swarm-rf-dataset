@@ -1,6 +1,6 @@
 # Level 1 noise sweep: results
 
-Generated 2026-11-18T17:48:59+00:00 by `scripts/plot_noise_sweep.py` from `C:\temp_downloads\swarm_runs\dataset_clean\dataset_final\sweep_awgn`.
+Generated 2026-11-18T17:48:59+00:00 by `scripts/plot_noise_sweep.py` from `sweep_awgn`.
 
 ![Noise sweep](noise_sweep.png)
 

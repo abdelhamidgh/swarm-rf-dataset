@@ -208,7 +208,8 @@ def run_sweep(dataset, snr_list, n_seeds, noise_type="awgn", base_seed=None, pro
     info = {
         "script_version": SCRIPT_VERSION, "git_commit": git_commit(),
         "generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "dataset": os.path.abspath(dataset), "noise_type": noise_type,
+        # folder name only: no paths from anyone's computer in shared files
+        "dataset": os.path.basename(os.path.normpath(os.path.abspath(dataset))), "noise_type": noise_type,
         "snr_points_db": [float(s) for s in snr_list], "seeds_per_point": n_seeds,
         "base_seed": base_seed, "condition": "matched (train and test at the same SNR)",
         "snr_definition": SNR_DEFINITION, "inband_offset_db": off,

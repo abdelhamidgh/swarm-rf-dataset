@@ -143,3 +143,12 @@ def test_without_ref_power_a_control_gets_tiny_noise(demo_control):
     """The trap the --ref-power option exists for: noise scaled to 1e-6 messages."""
     _, info = ns.run_sweep(demo_control, [0.0], 1, progress=False)
     assert info["ref_power"] == 1e-6 and not info["is_control"]
+
+
+def test_the_summary_keeps_only_the_dataset_folder_name(demo, tmp_path):
+    """No path from anyone's computer may end up in a shared file."""
+    rows, info = ns.run_sweep(demo, [10.0], 1, progress=False)
+    _, json_path = ns.write_outputs(rows, info, str(tmp_path))
+    text = open(json_path, encoding="utf-8").read()
+    assert json.load(open(json_path, encoding="utf-8"))["run"]["dataset"] == os.path.basename(demo)
+    assert os.path.dirname(os.path.abspath(demo)) not in text
