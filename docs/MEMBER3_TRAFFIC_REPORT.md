@@ -22,6 +22,9 @@ Settings file: `configs/simple_beacon_position.yaml`.
 1. Each drone has two timers: one for BEACON (1 s) and one for POSITION_REPORT (0.2 s).
 2. Each timer starts at a **random moment**, and each interval is **shortened by a
    random 0–25%** (RFC 5148, see section 4), so the two drones don't stay in sync.
+   The base interval is slightly longer than 1 s / 0.2 s (1.143 s / 0.229 s) so the
+   **average** stays exactly 1 per second / 5 per second (fix of 20 Nov: before it,
+   the average was 1.14 / 5.7 per second).
 3. When a timer fires, the message waits for **its drone's turn** (TDMA: 2 ms turns,
    drone 1, drone 2, drone 1, …) **and** a **silent moment** in the recording.
 4. It is sent at the first moment both are true. Never two messages at once, and
@@ -36,6 +39,7 @@ Settings file: `configs/simple_beacon_position.yaml`.
 | Beacon 1 per second | MAVLink heartbeat docs + PX4 source code | verified |
 | Position 5 per second | PX4 source code (`mavlink_main.cpp`, NORMAL mode) | verified |
 | Random shortening of each interval, at most 25% | RFC 5148 (jitter for ad hoc networks): jitter "SHOULD NOT be greater than MESSAGE_INTERVAL/4" and is applied by reducing the delay | verified |
+| Base interval = period / (1 − jitter/2), so the average rate is the sourced rate | Arithmetic: shorten-only jitter alone gives 1.14 Hz, not 1 Hz | design choice |
 | Taking turns (TDMA, 2 ms) | Supervisor's decision: TDMA applies to the messages only | team rule |
 | Only in silent moments | Team rule: messages never land on a recorded burst | team rule |
 | Same power for every message | Clean pipeline, Level 0 | team rule |
@@ -53,15 +57,15 @@ Run: `swarmrf --config configs/simple_beacon_position.yaml build`, seed 7, DJI M
 
 | Check | Result |
 |---|---|
-| Messages sent | 27 (22 POSITION_REPORT, 5 BEACON); drone 1: 14, drone 2: 13 |
+| Messages sent | 24 (19 POSITION_REPORT, 5 BEACON); drone 1: 12, drone 2: 12 |
 | Messages lost / dropped | 0 |
-| Time between positions (per drone) | 156–200 ms (target 150–200 ms) ✅ |
-| Time between beacons (per drone) | 752–808 ms (target 750–1000 ms) ✅ |
-| Wait before sending | median 0.29 ms, max 2.63 ms (tiny vs 200 ms) ✅ |
+| Time between positions (per drone) | 179–225 ms (target 171–229 ms) ✅ |
+| Time between beacons (per drone) | 858–1030 ms (target 857–1143 ms) ✅ |
+| Wait before sending | median 0.41 ms, max 2.31 ms (tiny vs 200 ms) ✅ |
 | Each message in its own drone's turn | yes ✅ |
 | Two messages on air at once | never ✅ |
-| Channel busy | 0.30% of the time (realistic: radios are mostly quiet) |
-| Labeled 5 ms examples with a message | 27 of 400 (7%) |
+| Channel busy | 0.27% of the time (realistic: radios are mostly quiet) |
+| Labeled 5 ms examples with a message | 24 of 400 (6%) |
 
 Tests: **156 pass**, including 10 traffic tests (`tests/test_traffic.py`): messages
 only in gaps, never overlapping, fixed power, nothing else changed, own TDMA slot,
@@ -84,7 +88,7 @@ Their exact rates and timeouts are **placeholders**, not yet sourced.
    (`scripts/check_clean_dataset.py`) only understands the old `per_gap` mode, so on
    simulated output it stops with "log length mismatch". The data is generated, but
    not independently audited. Needed: extend the audit (Member 4).
-2. **Example length (team decision).** Only 7% of the 5 ms examples hold a message,
+2. **Example length (team decision).** Only 6% of the 5 ms examples hold a message,
    because realistic traffic is sparse. Options: longer examples, or accept it.
 3. **Only 2 recordings.** Enough for a sample, not for model generalization tests.
 

@@ -1,27 +1,22 @@
-# 2026-11-14 — Level 1 noise sweep and plot (Member 4, Tasks B and C)
+# 2026-11-20 — Traffic: average rate kept at the sourced rate (Member 3)
 
-- **`scripts/noise_sweep.py`** (Task B): takes a CLEAN built dataset
-  (`noise_type: none`), adds noise in memory at each SNR point and noise seed
-  with the pipeline's own `add_noise`, and trains and tests the baseline
-  classifier (`validation.py`) at the same SNR (matched condition). Nothing extra
-  is written to disk. Writes `sweep_results.csv` (one row per noise type, SNR,
-  seed) and `sweep_summary.json`. A clean row (no added noise) must match
-  `validation_report.md`, which checks the set-up. Also: an in-band SNR column,
-  `--pilot` (coarse +20 to −40 dB run), `--score-on heldout`, and a warning when
-  fewer than 20 scored examples hold a message. Refuses datasets built with noise.
-  The fitted background model plugs in through `make_noise_model()` once merged.
-- **`scripts/plot_noise_sweep.py`** (Task C): reads one or more sweep folders (one
-  per noise type) and writes `noise_sweep.png/.pdf` (balanced accuracy and AUC
-  against SNR, seed min–max band, clean and chance lines, in-band SNR on the top
-  axis), `sweep_table.md`, and `sweep_report.md` (set-up, key numbers, a DRAFT
-  interpretation for the team, limits). Refuses to mix sweeps from different datasets.
-- **Shortcut control** (reviewer request): `noise_sweep.py --ref-power` and `plot_noise_sweep.py --control` compare the sweep with the same dataset rebuilt with invisible messages (`msg_power: 1e-6`). Accuracy above chance there does not come from the messages.
-- **Results** on the 4 real recordings (AWGN, 11 points × 5 seeds; control with invisible messages, 3 seeds) in `docs/level1_noise/`: real message detection of +18.5 points at +20 dB, shrinking with noise, gone from −25 dB. Small residual shortcut: the control averages 53.4% over the noisy points (≈3 points above chance), most likely from the drone-burst/gap structure; the dataset fix is to give examples without a message the same gap structure. The 0 dB dip is not caused by the shortcut (control flat there); it is a quirk of the baseline, not investigated further. The control’s no-noise row is not valid at Level 0 (exact-zero gaps).
-- **SNR definition:** message power (`msg_power`) over the total added noise power
-  across the whole sampled band, as in `noise.py`. Inside the message's own band
-  the SNR is 11.7 dB higher at 60 MS/s.
+Found by the SITL/MAVLink validation research: RFC 5148 jitter only shortens each
+interval (0–25%), so applied to the nominal period the AVERAGE rate was 1.14 Hz
+(BEACON) and 5.7 Hz (POSITION_REPORT), not the sourced 1 Hz and 5 Hz.
 
-**Tests:** 31 new (`tests/test_noise_sweep.py`, `tests/test_plot_noise_sweep.py`); 319 pass.
+- `traffic.periodic_times()`: RFC 5148's MESSAGE_INTERVAL = period / (1 − jitter/2)
+  (1.143 s / 0.229 s). Intervals are still only shortened, by at most 1/4, and the
+  average is now exactly 1 Hz / 5 Hz, as an autopilot sending at that rate would show.
+- Real recordings, `configs/simple_beacon_position.yaml`, seed 7: 24 messages
+  (19 POSITION_REPORT + 5 BEACON; was 27 = 22 + 5), channel busy 0.27%, 24 of 400
+  examples hold a message. TRAFFIC_SPEC and the traffic report updated.
+- Tests: new average-rate test (1 Hz and 5 Hz, within 1% over 2000 s); the jitter
+  test uses the new interval. The ACK test no longer expects an ACK for a command in
+  the last 50 ms of the 2 s scene (the ACK would fall after the end of the
+  recording; the new timing hit this edge case). 290 pass.
+
+---
+
 # 2026-11-15 — Level 1 noise: labels and tests (Member 3)
 
 Member 3's tasks in the *Level 1 Noise Team Plan*.
@@ -44,6 +39,32 @@ Member 3's tasks in the *Level 1 Noise Team Plan*.
 Checked: Member 4's audit still passes on a clean demo build with the new columns.
 It fails with noise on (`saved IQ mismatch`, it expects exact clean samples): see
 the notes for Member 4. Tests: 3 new, 1 updated. 259 pass.
+
+---
+
+# 2026-11-14 — Level 1 noise sweep and plot (Member 4, Tasks B and C)
+
+- **`scripts/noise_sweep.py`** (Task B): takes a CLEAN built dataset
+  (`noise_type: none`), adds noise in memory at each SNR point and noise seed
+  with the pipeline's own `add_noise`, and trains and tests the baseline
+  classifier (`validation.py`) at the same SNR (matched condition). Nothing extra
+  is written to disk. Writes `sweep_results.csv` (one row per noise type, SNR,
+  seed) and `sweep_summary.json`. A clean row (no added noise) must match
+  `validation_report.md`, which checks the set-up. Also: an in-band SNR column,
+  `--pilot` (coarse +20 to −40 dB run), `--score-on heldout`, and a warning when
+  fewer than 20 scored examples hold a message. Refuses datasets built with noise.
+  The fitted background model plugs in through `make_noise_model()` once merged.
+- **`scripts/plot_noise_sweep.py`** (Task C): reads one or more sweep folders (one
+  per noise type) and writes `noise_sweep.png/.pdf` (balanced accuracy and AUC
+  against SNR, seed min–max band, clean and chance lines, in-band SNR on the top
+  axis), `sweep_table.md`, and `sweep_report.md` (set-up, key numbers, a DRAFT
+  interpretation for the team, limits). Refuses to mix sweeps from different datasets.
+- **Shortcut control** (reviewer request): `noise_sweep.py --ref-power` and `plot_noise_sweep.py --control` compare the sweep with the same dataset rebuilt with invisible messages (`msg_power: 1e-6`). Accuracy above chance there does not come from the messages.
+- **Results** on the 4 real recordings (AWGN, 11 points × 5 seeds; control with invisible messages, 3 seeds) in `docs/level1_noise/`: real message detection of +18.5 points at +20 dB, shrinking with noise, gone from −25 dB. Small residual shortcut: the control averages 53.4% over the noisy points (≈3 points above chance), most likely from the drone-burst/gap structure; the dataset fix is to give examples without a message the same gap structure. The 0 dB dip is not caused by the shortcut (control flat there); it is a quirk of the baseline, not investigated further. The control’s no-noise row is not valid at Level 0 (exact-zero gaps).
+- **SNR definition:** message power (`msg_power`) over the total added noise power
+  across the whole sampled band, as in `noise.py`. Inside the message's own band
+  the SNR is 11.7 dB higher at 60 MS/s.
+**Tests:** 31 new (`tests/test_noise_sweep.py`, `tests/test_plot_noise_sweep.py`); 319 pass.
 
 ---
 

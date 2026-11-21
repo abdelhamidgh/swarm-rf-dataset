@@ -40,7 +40,8 @@ class Config:
     position_hz: float = 5.0         # PX4 GLOBAL_POSITION_INT, 5 Hz, NORMAL mode (sourced)
     collision_warning_per_min: float = 4.0   # placeholder, "busy mission" scenario
     task_assign_per_min: float = 12.0        # placeholder, "busy mission" scenario
-    timer_jitter: float = 0.25       # RFC 5148: each interval shortened by 0..25% (max 1/4)
+    timer_jitter: float = 0.25       # RFC 5148: each interval shortened by 0..25% (max 1/4);
+                                     # the base interval is set so the AVERAGE rate stays at the sourced rate
     ack_required: tuple = ("TASK_ASSIGN", "COLLISION_WARNING")
     ack_delay_ms: tuple = (1.0, 5.0) # receiver's processing time before its ACK (placeholder)
     ack_timeout_ms: float = 250.0    # no ACK by then -> resend (placeholder)
