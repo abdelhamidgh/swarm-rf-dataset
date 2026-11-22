@@ -154,9 +154,11 @@ def write_data_card(outdir, labels_df, insertions_df, fs, cfg):
         "  frequency bin), and the inserted messages sit exactly at 0 Hz, so the one\n"
         "  receiver artefact that overlaps the messages is not in the noise.\n"
         "- Fitted noise changes its power (wobble) in 0.06 ms steps, not smoothly.\n"
-        "- Fitted noise is Gaussian; the real quiet parts have flatter tails (negative\n"
-        "  excess kurtosis) and other radios' short packets, which were cut out before\n"
-        "  fitting (see fit_report.md).\n")
+        "- Fitted noise is smooth Gaussian. The real quiet parts are coarsely quantised:\n"
+        "  they span only about 13 converter (ADC) steps (13 distinct I values in 2M\n"
+        "  quiet samples of MA1_0010_00), which gives their flatter tails (negative\n"
+        "  excess kurtosis). They also hold other radios' short packets, which were cut\n"
+        "  out before fitting (see fit_report.md).\n")
     card = f"""# DATA CARD - Synthetic Drone-Swarm RF Dataset
 
 ## This is a SIMULATED swarm, not a real capture.

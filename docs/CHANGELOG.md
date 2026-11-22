@@ -8,7 +8,9 @@
 2. **Fitted-noise limits in the data card** (reviewer notes on PR #18), only when
    `noise_type` is `fitted`: the model leaves out any receiver spike at 0 Hz, where the
    messages sit; the wobble changes in 0.06 ms steps; the noise is Gaussian, while the real
-   quiet parts have flatter tails and other radios' packets (cut out before fitting).
+   quiet parts are coarsely quantised (only about 13 ADC steps: 13 distinct I values in 2M
+   quiet samples, reviewer note 2), which explains their flatter tails, and hold other
+   radios' packets (cut out before fitting).
 3. **`noise_model_path` comment** (config.py, default.yaml): a relative path counts from
    the folder you run from, so fit and build from the same folder.
 

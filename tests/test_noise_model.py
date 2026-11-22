@@ -403,4 +403,5 @@ def test_data_card_lists_the_fitted_noise_limits_only_for_fitted(tmp_path):
         write_data_card(str(out), lab, pd.DataFrame(), 60e6, cfg)
         cards[kind] = (out / "DATA_CARD.md").read_text(encoding="utf-8")
     assert "spike at 0 Hz" in cards["fitted"] and "0.06 ms steps" in cards["fitted"]
+    assert "coarsely quantised" in cards["fitted"] and "coarsely quantised" not in cards["awgn"]
     assert "spike at 0 Hz" not in cards["awgn"] and "0.06 ms steps" not in cards["awgn"]
