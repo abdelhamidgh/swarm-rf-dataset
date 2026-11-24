@@ -87,11 +87,18 @@ def load_sweep(path):
             "points": pts}
 
 
+def _name(path):
+    """Folder name only, so no path from anyone's computer ends up in the report."""
+    return os.path.basename(os.path.normpath(os.path.abspath(path)))
+
+
 def check_comparable(sweeps):
     """Lines on one figure must come from the same clean dataset and SNR definition."""
     ref = sweeps[0]
     for s in sweeps[1:]:
-        for key in ("dataset", "snr_definition", "scored_split", "n_examples_used", "fs_hz", "ref_power"):
+        # the dataset is stored by folder name only, so also compare the labels' fingerprint
+        for key in ("dataset", "labels_sha1", "snr_definition", "scored_split", "n_examples_used",
+                    "fs_hz", "ref_power"):
             if _run(s, key) != _run(ref, key):
                 raise SystemExit(f"cannot compare {ref['folder']} and {s['folder']}: '{key}' differs "
                                  f"({_run(ref, key)!r} vs {_run(s, key)!r})")
@@ -317,7 +324,7 @@ def report_md(sweeps, keys, table, control=None, cnum=None):
     cfg = r.get("dataset_config", {})
     L = ["# Level 1 noise sweep: results", "",
          f"Generated {datetime.now(timezone.utc).isoformat(timespec='seconds')} by "
-         f"`scripts/plot_noise_sweep.py` from {', '.join('`' + s['folder'] + '`' for s in sweeps)}.", "",
+         f"`scripts/plot_noise_sweep.py` from {', '.join('`' + _name(s['folder']) + '`' for s in sweeps)}.", "",
          "![Noise sweep](noise_sweep.png)", "",
          "## Set-up", "",
          f"- Clean dataset: {r.get('n_recordings')} recordings, {r.get('n_source_pairs')} pairs, "

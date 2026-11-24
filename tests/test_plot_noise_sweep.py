@@ -201,3 +201,21 @@ def test_a_flat_control_means_the_dip_is_not_the_shortcut(tmp_path):
                                    {10: [0.5, 0.5], 0: [0.50, 0.50], -5: [0.56, 0.56],
                                     -10: [0.5, 0.5], -20: [0.5, 0.5]}, **CTRL))
     assert pns.dip_explained_by_shortcut(keys, pns.control_numbers(main, moving)) is True
+
+
+def test_the_report_names_folders_without_their_path(tmp_path):
+    """No path from anyone's computer may end up in the shared report."""
+    a = _write(tmp_path / "runs" / "sweep_awgn", "awgn", SMOOTH)
+    b = _write(tmp_path / "runs" / "sweep_fitted", "fitted", BUMPY)
+    pns.main([str(a), str(b), "--out", str(tmp_path / "out")])
+    report = (tmp_path / "out" / "sweep_report.md").read_text(encoding="utf-8")
+    assert "from `sweep_awgn`, `sweep_fitted`." in report
+    assert str(tmp_path) not in report
+
+
+def test_sweeps_with_different_labels_are_refused(tmp_path):
+    """The dataset is stored by folder name only, so the labels' fingerprint must also match."""
+    a = pns.load_sweep(_write(tmp_path / "a", "awgn", SMOOTH))
+    b = pns.load_sweep(_write(tmp_path / "b", "fitted", SMOOTH, labels_sha1="other-labels"))
+    with pytest.raises(SystemExit, match="labels_sha1"):
+        pns.check_comparable([a, b])
