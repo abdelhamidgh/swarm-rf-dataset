@@ -1,3 +1,20 @@
+# 2026-11-21 — Level 1 noise: PR-20 review fixes (Member 4)
+
+1. **Test that could not fail, replaced.** `test_fitted_noise_is_really_different_from_white_noise`
+   passed even if the sweep ignored the model. New test
+   `test_the_sweep_really_adds_the_models_noise` (one file and folder): a lopsided model
+   (Q at half of I) must give added noise with std(Q)/std(I) = 0.5; white noise gives 1.0.
+2. **Detection cut-off.** "2 points or less" now starts at the point from which every lower
+   point is 2 or less (fitted: -15 dB, not 0 dB).
+3. **Rise after the dip.** A lower SNR counts as a rise when its mean is above the highest seed
+   of the dip. Now reported for both curves (white: -5, -10 dB; fitted: -10 dB).
+4. **Report layout.** Blank line after every table; the two noise types are compared with the
+   measured numbers instead of a placeholder sentence.
+5. **Figure.** Halfway labels no longer overlap; short legend, with the seeds/control note on
+   one line under the figure.
+
+Tests: 337 pass (1 test replaced by 2, 5 new). Each fix was undone once on purpose to check
+a test fails.
 # 2026-11-21 — Level 1 noise: review notes and no local paths (Member 1)
 
 1. **No local paths in shared files.** `noise_sweep.py` stores only the dataset's folder
@@ -35,6 +52,33 @@ interval (0–25%), so applied to the nominal period the AVERAGE rate was 1.14 H
   test uses the new interval. The ACK test no longer expects an ACK for a command in
   the last 50 ms of the 2 s scene (the ACK would fall after the end of the
   recording; the new timing hit this edge case). 290 pass.
+
+---
+
+# 2026-11-19 — Level 1 noise: fitted background in the sweep (Member 4, step 2)
+
+1. **`scripts/noise_sweep.py` 1.2: `--noise fitted`.** Uses PR #18's background
+   models. With a folder of models (`--noise-model-path noise_model --catalog
+   corpus_catalog.csv`) each example uses its own pair's two recordings' models and
+   draws one of the two per example, exactly as the pipeline does
+   (`pair_noise_models`). One `.json` file (e.g. `pooled.json`) is used for every
+   example. `sweep_summary.json` records `noise_model_path` and
+   `noise_models_used` (how many examples used each model). Refused with a clear
+   message: no model path, a folder without `--catalog`, a catalog that does not
+   hold the dataset's recordings.
+2. **In-band SNR only for white noise.** The +11.7 dB conversion assumes a flat
+   noise spectrum. The fitted background is not flat, so `snr_inband_db` is left
+   empty for fitted sweeps, and the figure's top axis says "(white noise only)".
+3. **`scripts/plot_noise_sweep.py`: one shortcut control per noise type.**
+   `--control` takes several folders and matches each to the main sweep with the
+   same noise type (order does not matter; a control without its main sweep, or
+   two controls for one type, are refused). Each control gets its own dashed line,
+   table and verdict. The Limits line about the noise now describes the fitted
+   model when it was swept.
+4. **The control dataset is not rebuilt:** the same `dataset_control` is swept
+   again with `--noise fitted --ref-power 1.0`.
+Tests: 12 new (6 sweep, 6 plot), 3 updated. 331 pass. Each new rule was broken on
+purpose once to check a test fails.
 
 ---
 
@@ -85,6 +129,7 @@ the notes for Member 4. Tests: 3 new, 1 updated. 259 pass.
 - **SNR definition:** message power (`msg_power`) over the total added noise power
   across the whole sampled band, as in `noise.py`. Inside the message's own band
   the SNR is 11.7 dB higher at 60 MS/s.
+
 **Tests:** 31 new (`tests/test_noise_sweep.py`, `tests/test_plot_noise_sweep.py`); 319 pass.
 
 ---

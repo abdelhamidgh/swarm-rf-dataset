@@ -102,10 +102,10 @@ def test_heldout_scores_val_and_test_together(demo):
     assert rows[0]["n_test"] == int(labels["split"].isin(["val", "test"]).sum())
 
 
-def test_only_awgn_until_the_fitted_model_exists():
-    assert ns.make_noise_model("awgn") is None
-    with pytest.raises(SystemExit, match="not available yet"):
-        ns.make_noise_model("fitted")
+def test_unknown_noise_type_is_refused(demo):
+    labels = pd.read_csv(os.path.join(demo, "labels.csv"))
+    with pytest.raises(SystemExit, match="unknown noise type"):
+        ns.make_noise_models("pink", labels, 2e6)
 
 
 # ---- shortcut control (reviewer request on PR B+C) ----------------------------
@@ -143,6 +143,119 @@ def test_without_ref_power_a_control_gets_tiny_noise(demo_control):
     """The trap the --ref-power option exists for: noise scaled to 1e-6 messages."""
     _, info = ns.run_sweep(demo_control, [0.0], 1, progress=False)
     assert info["ref_power"] == 1e-6 and not info["is_control"]
+
+
+
+# ---- fitted noise (PR #18 models) ----------------------------------------------
+
+@pytest.fixture(scope="module")
+def fitted(demo, tmp_path_factory):
+    """Per-recording models fitted on the demo corpus the demo dataset was built from."""
+    import fit_noise_model
+    catalog = os.path.join(ROOT, "demo_corpus", "corpus_catalog.csv")
+    out = tmp_path_factory.mktemp("models") / "noise_model"
+    fit_noise_model.main(["--catalog", catalog, "--out", str(out), "--nfft", "128"])
+    return catalog, str(out)
+
+
+def _labels(demo):
+    return pd.read_csv(os.path.join(demo, "labels.csv"))
+
+
+def test_fitted_needs_a_model_path_and_a_catalog_for_a_folder(demo, fitted):
+    catalog, folder = fitted
+    with pytest.raises(SystemExit, match="noise-model-path"):
+        ns.make_noise_models("fitted", _labels(demo), 2e6)
+    with pytest.raises(SystemExit, match="--catalog"):
+        ns.make_noise_models("fitted", _labels(demo), 2e6, folder)
+
+
+def test_each_example_uses_only_its_own_pairs_models(demo, fitted):
+    """Same rule as the pipeline: a pair's examples use its two recordings' models."""
+    from swarmrf.assembly import recording_ids
+    from swarmrf.noise_model import recording_model_names
+    catalog, folder = fitted
+    labels = _labels(demo)
+    models, names = ns.make_noise_models("fitted", labels, 2e6, folder, catalog)
+    cat = pd.read_csv(catalog)
+    name_of = dict(zip(recording_ids(cat), recording_model_names(cat)))
+    for ex_id, ra, rb in zip(labels["id"], labels["rec_a"], labels["rec_b"]):
+        assert names[ex_id] == [name_of[ra], name_of[rb]]
+        assert len(models[ex_id]) == 2 and all(m is not None for m in models[ex_id])
+
+
+def test_one_model_file_is_used_for_every_example(demo, fitted):
+    _, folder = fitted
+    models, names = ns.make_noise_models("fitted", _labels(demo), 2e6,
+                                         os.path.join(folder, "pooled.json"))
+    assert {tuple(v) for v in names.values()} == {("pooled",)}
+    assert all(len(m) == 1 for m in models.values())
+
+
+def test_a_catalog_without_the_datasets_recordings_is_refused(demo, fitted, tmp_path):
+    catalog, folder = fitted
+    cat = pd.read_csv(catalog).iloc[:1]
+    other = tmp_path / "other.csv"
+    cat.to_csv(other, index=False)
+    with pytest.raises(SystemExit, match="not in other.csv"):
+        ns.make_noise_models("fitted", _labels(demo), 2e6, folder, str(other))
+
+
+def test_fitted_sweep_uses_both_models_and_repeats(demo, fitted):
+    catalog, folder = fitted
+    kw = dict(noise_type="fitted", progress=False, noise_model_path=folder, catalog_path=catalog)
+    a, info = ns.run_sweep(demo, [0.0, -20.0], 2, **kw)
+    b, _ = ns.run_sweep(demo, [0.0, -20.0], 2, **kw)
+    assert a == b                                                     # reproducible
+    assert info["noise_type"] == "fitted" and info["noise_model_path"] == "noise_model"
+    assert info["inband_offset_db"] is None and a[1]["snr_inband_db"] is None   # not flat noise
+    used = info["noise_models_used"]
+    assert sum(used.values()) == info["n_examples_used"]
+    # each example draws one of its pair's TWO models, so every recording's model is used
+    _, names = ns.make_noise_models("fitted", _labels(demo), 2e6, folder, catalog)
+    assert set(used) == {n for pair in names.values() for n in pair}
+
+
+def _lopsided_models(demo, fitted_folder, out, q_gain=0.5):
+    """Models with an obvious fingerprint: Q at `q_gain` times I, flat spectrum, no wobble.
+    Written as one file, and as a folder with the same file names as the real fit."""
+    from swarmrf.noise_model import FittedNoise
+    fs = json.load(open(os.path.join(demo, "metadata.json")))["fs_hz"]
+    model = FittedNoise(np.ones(16), q_gain=q_gain, fs_hz=fs)
+    single = os.path.join(out, "lopsided.json")
+    model.save(single)
+    folder = os.path.join(out, "per_recording")
+    os.makedirs(folder)
+    for f in os.listdir(fitted_folder):
+        if f.endswith(".json"):
+            model.save(os.path.join(folder, f))
+    return single, folder
+
+
+@pytest.mark.parametrize("which", ["one file", "folder"])
+def test_the_sweep_really_adds_the_models_noise(demo, fitted, tmp_path, monkeypatch, which):
+    """Catch a sweep that ignores the model: with Q at half of I, the noise the sweep
+    adds must have std(Q)/std(I) = 0.5. White noise (what an ignored model gives) has 1.0."""
+    catalog, fitted_folder = fitted
+    single, folder = _lopsided_models(demo, fitted_folder, str(tmp_path))
+    ratios = []
+    real_add_noise = ns.add_noise
+
+    def spy(x, snr_db, rng, ref_power=1.0, model=None):
+        xn = real_add_noise(x, snr_db, rng, ref_power=ref_power, model=model)
+        n = (xn - x).astype(np.complex128)                     # exactly the added noise
+        ratios.append(n.imag.std() / n.real.std())
+        return xn
+
+    monkeypatch.setattr(ns, "add_noise", spy)
+    path, cat = (single, None) if which == "one file" else (folder, catalog)
+    ns.run_sweep(demo, [0.0], 1, progress=False, noise_type="fitted",
+                 noise_model_path=path, catalog_path=cat)
+    assert ratios and np.allclose(ratios, 0.5, atol=0.06)      # every example got the model
+    ratios.clear()
+    ns.run_sweep(demo, [0.0], 1, progress=False)               # white noise: the test can tell
+    assert np.allclose(ratios, 1.0, atol=0.06)
+    # demo examples are short, so each ratio scatters by a few percent; 0.5 vs 1.0 is far apart
 
 
 def test_the_summary_keeps_only_the_dataset_folder_name(demo, tmp_path):
