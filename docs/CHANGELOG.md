@@ -1,3 +1,9 @@
+# 2026-11-24 — Level 1 noise: Task A write-up (Member 4)
+
+- `docs/level1_noise/noise_model_validation.md`: Task A (is the fitted noise like the real noise?) is covered by the held-out check in `scripts/fit_noise_model.py` (PR #18). No new code. The page explains the check and its limits, the results (3 of 4 per-recording models match; MA1_0010_01 misses on wobble only; the pooled model fails on all four, so per-recording models are used), the stricter packet cut that was tested and not adopted, the known gaps, and what the check cannot show.
+
+---
+
 # 2026-11-21 — Level 1 noise: PR-20 review fixes (Member 4)
 
 1. **Test that could not fail, replaced.** `test_fitted_noise_is_really_different_from_white_noise`
