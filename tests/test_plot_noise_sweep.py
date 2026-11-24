@@ -260,7 +260,8 @@ def test_limits_describe_the_fitted_model_when_it_was_swept(tmp_path):
     out = tmp_path / "out"
     pns.main([str(a), str(f), "--out", str(out)])
     report = (out / "sweep_report.md").read_text(encoding="utf-8")
-    assert "copies the background of **our lab recordings**" in report
+    assert "copies the background of **the DroneDetect recordings**" in report
+    assert "cut out of those recordings before fitting" in report
     assert "rec1, rec2" in report and "its sweep is the next step" not in report
     out2 = tmp_path / "out2"
     pns.main([str(a), "--out", str(out2)])
@@ -329,3 +330,29 @@ def test_the_two_noise_types_are_compared_with_numbers(tmp_path):
     assert "from +10 dB up the two give the same accuracy (within 0.0 points)" in report
     assert "it is harder: on average 3.7 points lower from 0 dB down" in report
     assert "Compare the lines: if" not in report
+
+
+def test_the_report_names_folders_without_their_path(tmp_path):
+    """No path from anyone's computer may end up in the shared report."""
+    a = _write(tmp_path / "runs" / "sweep_awgn", "awgn", SMOOTH)
+    b = _write(tmp_path / "runs" / "sweep_fitted", "fitted", BUMPY)
+    pns.main([str(a), str(b), "--out", str(tmp_path / "out")])
+    report = (tmp_path / "out" / "sweep_report.md").read_text(encoding="utf-8")
+    assert "from `sweep_awgn`, `sweep_fitted`." in report
+    assert str(tmp_path) not in report
+
+
+def test_sweeps_with_different_labels_are_refused(tmp_path):
+    """The dataset is stored by folder name only, so the labels' fingerprint must also match."""
+    a = pns.load_sweep(_write(tmp_path / "a", "awgn", SMOOTH))
+    b = pns.load_sweep(_write(tmp_path / "b", "fitted", SMOOTH, labels_sha1="other-labels"))
+    with pytest.raises(SystemExit, match="labels_sha1"):
+        pns.check_comparable([a, b])
+
+
+def test_an_old_summary_without_labels_sha1_can_still_be_compared(tmp_path):
+    """Summaries from script 1.0 have no labels_sha1 and store the full dataset path:
+    compare what both have; the clean-row check still catches a different dataset."""
+    a = pns.load_sweep(_write(tmp_path / "a", "awgn", SMOOTH, labels_sha1=None, dataset="/runs/clean"))
+    b = pns.load_sweep(_write(tmp_path / "b", "fitted", SMOOTH, dataset="clean"))
+    pns.check_comparable([a, b])                                      # no error

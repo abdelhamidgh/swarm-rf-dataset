@@ -57,7 +57,9 @@ class Config:
                                      # "fitted" = noise copied from our recordings' quiet parts
     noise_snr_db: float = 10.0       # message power (msg_power) over the added noise power, in dB
     noise_model_path: str = ""       # "fitted" only: the folder made by scripts/fit_noise_model.py (each pair
-                                     # uses its two recordings' models) or one model file (e.g. pooled.json)
+                                     # uses its two recordings' models) or one model file (e.g. pooled.json).
+                                     # A relative path counts from the folder you RUN from: fit and build
+                                     # from the same folder (e.g. src), or give the full path.
 
     # --- assembly + labeling (Stage 5) ---
     example_ms: float = 5.0          # length of each labeled example (swarm patterns need

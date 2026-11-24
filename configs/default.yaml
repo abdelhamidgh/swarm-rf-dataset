@@ -43,6 +43,7 @@ max_queue_delay_ms: 1000.0
 noise_type: none       # none = Level 0 (no added noise) | awgn = white Gaussian noise | fitted = noise copied from our recordings
 noise_snr_db: 10.0     # message power (msg_power) over the added noise power, in dB
 noise_model_path: ""   # fitted only: folder made by scripts/fit_noise_model.py (per-recording models) or one .json file
+                       # a relative path counts from the folder you run from: fit and build from the same folder (e.g. src)
 
 # assembly + labeling (Stage 5)
 example_ms: 5.0

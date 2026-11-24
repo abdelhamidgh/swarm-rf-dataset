@@ -94,14 +94,26 @@ def load_sweep(path):
             "points": pts}
 
 
+def _name(path):
+    """Folder name only, so no path from anyone's computer ends up in the report."""
+    return os.path.basename(os.path.normpath(os.path.abspath(path)))
+
+
 def check_comparable(sweeps):
     """Lines on one figure must come from the same clean dataset and SNR definition."""
     ref = sweeps[0]
     for s in sweeps[1:]:
-        for key in ("dataset", "snr_definition", "scored_split", "n_examples_used", "fs_hz", "ref_power"):
-            if _run(s, key) != _run(ref, key):
-                raise SystemExit(f"cannot compare {ref['folder']} and {s['folder']}: '{key}' differs "
-                                 f"({_run(ref, key)!r} vs {_run(s, key)!r})")
+        # the dataset is stored by folder name only, so also compare the labels' fingerprint
+        for key in ("dataset", "labels_sha1", "snr_definition", "scored_split", "n_examples_used",
+                    "fs_hz", "ref_power"):
+            a, b = _run(ref, key), _run(s, key)
+            if key == "dataset" and a and b:
+                a, b = _name(a), _name(b)       # older summaries stored the full path
+            if a is None or b is None:
+                continue                        # older summaries lack this key; the clean-row check below still applies
+            if a != b:
+                raise SystemExit(f"cannot compare {_name(ref['folder'])} and {_name(s['folder'])}: "
+                                 f"'{key}' differs ({a!r} vs {b!r})")
         if abs(s["clean_bal"] - ref["clean_bal"]) > 1e-9:
             raise SystemExit("the clean rows differ: the sweeps were not run on the same dataset")
     types = [s["noise_type"] for s in sweeps]
@@ -452,13 +464,12 @@ def noise_limit(sweeps):
     used = {}
     for s in sweeps:
         used.update(s["run"].get("noise_models_used") or {})
-    return ("- The fitted background model copies the background of **our lab recordings** (its "
+    return ("- The fitted background model copies the background of **the DroneDetect recordings** (its "
             "spectrum shape, I/Q imbalance and power wobble"
             + (f"; models used: {', '.join(sorted(used))}" if used else "")
-            + "). It is realistic for those recordings, not for every outdoor environment: other "
-            "interference (other Wi-Fi networks, other drones, cellular) is not in it. "
-            + ("White noise is kept as the textbook reference. " if "awgn" in types else "")
-            + "The SNR points are proposals, not verified.")
+            + "). Other radios' short packets were cut out of those recordings before fitting "
+            "(see `noise_model/fit_report.md`). It is realistic for those recordings, not for every "
+            "outdoor environment: other ")
 
 
 def report_md(sweeps, keys, table, controls=None, cnums=None):
@@ -469,7 +480,7 @@ def report_md(sweeps, keys, table, controls=None, cnums=None):
     cfg = r.get("dataset_config", {})
     L = ["# Level 1 noise sweep: results", "",
          f"Generated {datetime.now(timezone.utc).isoformat(timespec='seconds')} by "
-         f"`scripts/plot_noise_sweep.py` from {', '.join('`' + s['folder'] + '`' for s in sweeps)}.", "",
+         f"`scripts/plot_noise_sweep.py` from {', '.join('`' + _name(s['folder']) + '`' for s in sweeps)}.", "",
          "![Noise sweep](noise_sweep.png)", "",
          "## Set-up", "",
          f"- Clean dataset: {r.get('n_recordings')} recordings, {r.get('n_source_pairs')} pairs, "

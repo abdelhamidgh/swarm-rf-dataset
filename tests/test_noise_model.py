@@ -386,3 +386,22 @@ def test_the_fit_script_and_the_pipeline_agree_on_file_names(demo):
     assert len(set(names)) == len(names)                                  # repeats get #2
     for n in names:
         assert (d / "model" / model_file_name(n)).is_file()
+
+
+def test_data_card_lists_the_fitted_noise_limits_only_for_fitted(tmp_path):
+    """Reviewer notes 1 and 4: the 0 Hz spike and the 0.06 ms steps are in the known limits."""
+    from swarmrf.validation import write_data_card
+    lab = pd.DataFrame({"interdrone_present": [True], "source_pair": ["p"],
+                        "rec_a": ["a"], "rec_b": ["b"]})
+    model = tmp_path / "pooled.json"
+    model.write_text("{}")
+    cards = {}
+    for kind, cfg in (("fitted", Config(noise_type="fitted", noise_model_path=str(model))),
+                      ("awgn", Config(noise_type="awgn"))):
+        out = tmp_path / kind
+        out.mkdir()
+        write_data_card(str(out), lab, pd.DataFrame(), 60e6, cfg)
+        cards[kind] = (out / "DATA_CARD.md").read_text(encoding="utf-8")
+    assert "spike at 0 Hz" in cards["fitted"] and "0.06 ms steps" in cards["fitted"]
+    assert "coarsely quantised" in cards["fitted"] and "coarsely quantised" not in cards["awgn"]
+    assert "spike at 0 Hz" not in cards["awgn"] and "0.06 ms steps" not in cards["awgn"]

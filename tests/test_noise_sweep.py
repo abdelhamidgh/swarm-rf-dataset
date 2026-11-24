@@ -256,3 +256,12 @@ def test_the_sweep_really_adds_the_models_noise(demo, fitted, tmp_path, monkeypa
     ns.run_sweep(demo, [0.0], 1, progress=False)               # white noise: the test can tell
     assert np.allclose(ratios, 1.0, atol=0.06)
     # demo examples are short, so each ratio scatters by a few percent; 0.5 vs 1.0 is far apart
+
+
+def test_the_summary_keeps_only_the_dataset_folder_name(demo, tmp_path):
+    """No path from anyone's computer may end up in a shared file."""
+    rows, info = ns.run_sweep(demo, [10.0], 1, progress=False)
+    _, json_path = ns.write_outputs(rows, info, str(tmp_path))
+    text = open(json_path, encoding="utf-8").read()
+    assert json.load(open(json_path, encoding="utf-8"))["run"]["dataset"] == os.path.basename(demo)
+    assert os.path.dirname(os.path.abspath(demo)) not in text

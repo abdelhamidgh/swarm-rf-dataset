@@ -1,6 +1,6 @@
 # Level 1 noise sweep: results
 
-Generated 2026-11-21T17:55:55+00:00 by `scripts/plot_noise_sweep.py` from `C:\temp_downloads\swarm_runs\dataset_clean\dataset_final\sweep_awgn`, `C:\temp_downloads\swarm_runs\dataset_clean\dataset_final\sweep_fitted`.
+Generated 2026-11-24T15:08:01+00:00 by `scripts/plot_noise_sweep.py` from `sweep_awgn`, `sweep_fitted`.
 
 ![Noise sweep](noise_sweep.png)
 
@@ -123,6 +123,6 @@ Control average over the valid points: 52.4% (highest 55.4%). Verdict: **small r
 - Weak detector: the baseline is a logistic regression on five summary features. The curve describes it, not the limit of detectability.
 - Double noise inside bursts: the real drone-to-controller bursts already carry their own recorded noise, so very high SNR is not truly clean.
 - The message power is a fixed placeholder (1.0) until the distance level.
-- The fitted background model copies the background of **our lab recordings** (its spectrum shape, I/Q imbalance and power wobble; models used: MA1_0010_00, MA1_0010_01, MAV_0010_00, MAV_0010_01). It is realistic for those recordings, not for every outdoor environment: other interference (other Wi-Fi networks, other drones, cellular) is not in it. White noise is kept as the textbook reference. The SNR points are proposals, not verified.
+- The fitted background model copies the background of **the DroneDetect recordings** (its spectrum shape, I/Q imbalance and power wobble; models used: MA1_0010_00, MA1_0010_01, MAV_0010_00, MAV_0010_01). Other radios' short packets were cut out of those recordings before fitting (see `noise_model/fit_report.md`). It is realistic for those recordings, not for every outdoor environment: other 
 - The control removes the messages' power but keeps everything else; it detects shortcuts that do not need the messages, not every possible artefact.
 - Level 0 (no added noise) is not realistic: in exact-zero gaps any energy at all is visible, so the clean numbers overstate how easy detection is.
