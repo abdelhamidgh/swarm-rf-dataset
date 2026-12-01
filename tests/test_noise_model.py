@@ -405,3 +405,98 @@ def test_data_card_lists_the_fitted_noise_limits_only_for_fitted(tmp_path):
     assert "spike at 0 Hz" in cards["fitted"] and "0.06 ms steps" in cards["fitted"]
     assert "coarsely quantised" in cards["fitted"] and "coarsely quantised" not in cards["awgn"]
     assert "spike at 0 Hz" not in cards["awgn"] and "0.06 ms steps" not in cards["awgn"]
+
+
+# --- version 2: the 0 Hz offset and hump, and the converter steps ---------------
+def _v2_model():
+    f = np.fft.fftshift(np.fft.fftfreq(256))
+    psd = np.where(np.abs(f) < 0.3, 1.0, 0.1)
+    prof = np.zeros(65)
+    prof[32], prof[31], prof[33] = 12.0, 9.0, 9.0
+    return FittedNoise(psd, 1.13, 0.02, 0.05, 0.06, FS, dc_offset=(0.08, -0.05), dc_jitter=0.03,
+                       dc_profile=prof, dc_bin_hz=FS / 4096, q_step=0.5, q_offset=(0.3, 0.7))
+
+
+@pytest.fixture(scope="module")
+def v2_pieces():
+    rng = np.random.default_rng(11)
+    return [_v2_model().generate_finished(int(rng.integers(150_000, 300_000)), 0.01, rng)
+            for _ in range(30)]
+
+
+def test_version_1_model_files_still_load_without_the_new_parts():
+    d = _known_model().to_dict()
+    for k in ("dc_offset", "dc_jitter", "dc_profile", "dc_bin_hz", "q_step", "q_offset"):
+        d.pop(k)
+    d["model_version"] = 1
+    m = FittedNoise.from_dict(d)
+    assert m.dc_offset == 0 and m.dc_profile is None and m.q_step == 0
+    x = m.generate(1000, 1.0, np.random.default_rng(0))
+    assert np.array_equal(m.finish(x, 1.0), x)                  # no rounding for an old model
+
+
+def test_new_parts_survive_save_and_load(tmp_path):
+    m = _v2_model()
+    p = tmp_path / "m.json"
+    m.save(p)
+    back = FittedNoise.load(p)
+    assert back.dc_offset == pytest.approx(m.dc_offset)
+    assert back.q_step == pytest.approx(0.5) and back.q_offset == pytest.approx((0.3, 0.7))
+    assert np.allclose(back.dc_profile, m.dc_profile)
+
+
+def test_finish_puts_every_value_on_the_converter_grid():
+    m = _v2_model()
+    power = 0.04
+    y = m.finish(np.random.default_rng(3).standard_normal(5000) * (1 + 1j), power)
+    step = 0.5 * np.sqrt(power)
+    for v, off in ((y.real, 0.3), (y.imag, 0.7)):
+        r = v / step - off
+        assert np.allclose(r, np.round(r), atol=1e-3)
+
+
+def test_add_noise_rounds_signal_plus_noise_and_keeps_the_snr():
+    m = _v2_model()
+    sig = np.zeros(2_000_000, np.complex64)
+    sig[:1000] = 3.0                                            # a strong signal is rounded too
+    y = add_noise(sig, 10.0, np.random.default_rng(4), ref_power=1.0, model=m)
+    step = 0.5 * np.sqrt(0.1)
+    r = y.real / step - 0.3
+    assert np.allclose(r, np.round(r), atol=1e-3)
+    measured = 10 * np.log10(1.0 / np.mean(np.abs(y[1000:]) ** 2))
+    assert abs(measured - 10.0) < 0.1                           # the rounding noise is part of the power
+
+
+def test_fit_finds_the_offset_hump_and_steps(v2_pieces):
+    m = fit_noise(v2_pieces, FS)
+    assert m.dc_offset.real == pytest.approx(0.08, abs=0.01)
+    assert m.dc_offset.imag == pytest.approx(-0.05, abs=0.01)
+    assert m.dc_jitter == pytest.approx(0.03, abs=0.015)
+    assert m.dc_profile[len(m.dc_profile) // 2] > 6.0           # the hump is found
+    assert abs(m.dc_profile[0]) < 1.0                           # and is narrow
+    assert m.q_step == pytest.approx(0.5, rel=0.05)
+    assert m.q_offset == pytest.approx((0.3, 0.7), abs=0.02)
+
+
+def test_the_new_parts_can_be_switched_off(v2_pieces):
+    m = fit_noise(v2_pieces, FS, dc=False, steps=False)
+    assert m.dc_offset == 0 and m.dc_profile is None and m.q_step == 0
+
+
+def test_plain_gaussian_noise_gets_no_grid_and_no_offset(pieces):
+    m = fit_noise(pieces, FS)
+    assert m.q_step == 0
+    assert abs(m.dc_offset) < 0.01
+
+
+def test_data_card_describes_a_version_2_model(tmp_path):
+    from swarmrf.validation import write_data_card
+    lab = pd.DataFrame({"interdrone_present": [True], "source_pair": ["p"],
+                        "rec_a": ["a"], "rec_b": ["b"]})
+    model = tmp_path / "pooled.json"
+    _v2_model().save(model)
+    write_data_card(str(tmp_path), lab, pd.DataFrame(), 60e6,
+                    Config(noise_type="fitted", noise_model_path=str(model)))
+    card = (tmp_path / "DATA_CARD.md").read_text(encoding="utf-8")
+    assert "0 Hz offset" in card and "converter (ADC) step" in card
+    assert "leaves out any receiver spike at 0 Hz" not in card

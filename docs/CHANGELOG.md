@@ -1,3 +1,29 @@
+# 2026-12-01 — Level 1 noise: model version 2, 0 Hz parts and converter steps (Member 1)
+
+1. **Why.** A real-vs-fitted check (`scripts/validate_noise.py`, on quiet time the models never
+   saw) found that a classifier tells version-1 fitted noise from real noise mainly by the
+   0 Hz spike and the converter (ADC) steps, and that detection in fitted noise was about
+   3 dB easier than in real noise. `scripts/diagnose_noise.py` measured both parts.
+2. **0 Hz.** The fit now measures a constant offset (plus its spread between stretches) and
+   the narrow hump around 0 Hz at 14.6 kHz resolution (+-470 kHz kept); `generate()` adds
+   both. The inserted messages sit at 0 Hz, so this is the part that overlaps them.
+3. **Converter steps.** The fit finds the regular value grid (step as a share of the noise
+   rms, and its position for I and Q). `finish()` rounds the WHOLE noisy example onto it,
+   as a receiver rounds signal plus noise; `add_noise()` calls it, so the pipeline and the
+   sweep use it with no other change. The measured spectrum already holds the rounding
+   noise (step^2/12 in I and in Q), so it is taken out of the fitted spectrum and the
+   rounding adds it back once.
+4. **Compatible.** Model files are version 2; version-1 files still load and behave as before
+   (no offset, hump or rounding). `--no-dc` and `--no-steps` in the fit script give
+   version-1 style models. The fit report lists the offset, hump peak and step per recording.
+5. **Data card.** The fitted-noise limits now depend on the model version used; version 2
+   no longer claims the 0 Hz spike and steps are missing. The earlier sentence that the
+   coarse steps explain the flatter tails (negative kurtosis) is dropped: rounding Gaussian
+   noise onto ~15 values keeps its kurtosis near 0, so the cause is still open.
+6. **Not included.** Other radios' short packets are still cut out before fitting.
+
+Tests: 8 new (model parts, save/load, version-1 files, rounding grid, SNR with rounding,
+fit recovers known values, switches, data card). All earlier tests still pass.
 # 2026-11-21 — Level 1 noise: PR-20 review fixes (Member 4)
 
 1. **Test that could not fail, replaced.** `test_fitted_noise_is_really_different_from_white_noise`
@@ -329,4 +355,4 @@ mid-gap power, so `snr_db` is meaningful.
 
 ## Still open (needs team decision)
 From `PROTOCOL_SPEC.md` "Open Decisions": preamble length, whether to spread message
-durations for graded difficulty, and CRC-8 sufficiency.
+durations for graded difficulty, and CRC-8 sufficiency.

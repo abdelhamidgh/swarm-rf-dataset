@@ -128,6 +128,22 @@ def validate(labels_df, iq_dir, fs, outdir, cfg):
     return path, (headline["balanced_accuracy"] if headline else None)
 
 
+def _fitted_models_have_dc_and_steps(path):
+    """True when the fitted model(s) at `path` (one file or a folder) include the 0 Hz parts
+    or the converter steps (model version 2). Files that do not load count as version 1."""
+    from .noise_model import FittedNoise
+    files = ([os.path.join(path, f) for f in sorted(os.listdir(path)) if f.endswith(".json")]
+             if os.path.isdir(path) else [path])
+    for f in files:
+        try:
+            m = FittedNoise.load(f)
+        except Exception:
+            continue
+        if m.q_step > 0 or m.dc_profile is not None or m.dc_offset != 0:
+            return True
+    return False
+
+
 def write_data_card(outdir, labels_df, insertions_df, fs, cfg):
     n = len(labels_df)
     n_pres = int(labels_df["interdrone_present"].sum())
@@ -149,16 +165,29 @@ def write_data_card(outdir, labels_df, insertions_df, fs, cfg):
         noise_line = (f"NOISE (Level 1): {what} added to every sample at "
                       f"{cfg.noise_snr_db} dB against the message power ({cfg.msg_power}); "
                       f"no other radio impairments")
-    fitted_limits = ("" if cfg.noise_type != "fitted" else
-        "- Fitted noise leaves out any receiver spike at 0 Hz (the model smooths that\n"
-        "  frequency bin), and the inserted messages sit exactly at 0 Hz, so the one\n"
-        "  receiver artefact that overlaps the messages is not in the noise.\n"
-        "- Fitted noise changes its power (wobble) in 0.06 ms steps, not smoothly.\n"
-        "- Fitted noise is smooth Gaussian. The real quiet parts are coarsely quantised:\n"
-        "  they span only about 13 converter (ADC) steps (13 distinct I values in 2M\n"
-        "  quiet samples of MA1_0010_00), which gives their flatter tails (negative\n"
-        "  excess kurtosis). They also hold other radios' short packets, which were cut\n"
-        "  out before fitting (see fit_report.md).\n")
+    if cfg.noise_type != "fitted":
+        fitted_limits = ""
+    elif _fitted_models_have_dc_and_steps(cfg.noise_model_path):
+        fitted_limits = (
+            "- Fitted noise (model version 2) copies the receiver's 0 Hz offset and the narrow\n"
+            "  hump around 0 Hz, where the inserted messages sit, and rounds every noisy\n"
+            "  example onto the recording's converter (ADC) step, as measured on the quiet\n"
+            "  parts (see fit_report.md).\n"
+            "- Fitted noise changes its power (wobble) in 0.06 ms steps, not smoothly.\n"
+            "- Fitted noise is Gaussian before rounding. Some recordings' quiet parts have\n"
+            "  flatter tails than that (negative excess kurtosis), which the model does not\n"
+            "  copy. They also hold other radios' short packets, which were cut out before\n"
+            "  fitting and are not in the noise.\n")
+    else:
+        fitted_limits = (
+            "- Fitted noise leaves out any receiver spike at 0 Hz (the model smooths that\n"
+            "  frequency bin), and the inserted messages sit exactly at 0 Hz, so the one\n"
+            "  receiver artefact that overlaps the messages is not in the noise.\n"
+            "- Fitted noise changes its power (wobble) in 0.06 ms steps, not smoothly.\n"
+            "- Fitted noise is smooth Gaussian. The real quiet parts are coarsely quantised:\n"
+            "  in several recordings they span only about 13 converter (ADC) steps (13\n"
+            "  distinct I values in 2M quiet samples of MA1_0010_00). They also hold other\n"
+            "  radios' short packets, which were cut out before fitting (see fit_report.md).\n")
     card = f"""# DATA CARD - Synthetic Drone-Swarm RF Dataset
 
 ## This is a SIMULATED swarm, not a real capture.

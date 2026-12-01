@@ -94,6 +94,10 @@ def main(argv=None):
                     help="do NOT cut out short transmissions of other radios before fitting")
     ap.add_argument("--event-db", type=float, default=1.0,
                     help="a 0.06 ms window this many dB above its stretch's median counts as an event")
+    ap.add_argument("--no-dc", action="store_true",
+                    help="do NOT fit the 0 Hz offset and hump (version-1 behaviour)")
+    ap.add_argument("--no-steps", action="store_true",
+                    help="do NOT fit the converter (ADC) steps (version-1 behaviour)")
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args(argv)
 
@@ -114,7 +118,8 @@ def main(argv=None):
         fit_half, held_half = split_half(pieces)
         if not fit_half or not held_half:
             print(f"  {name}: not enough quiet stretches, skipped"); continue
-        model = fit_noise(fit_half, fs, nfft=a.nfft, remove_lines=a.remove_lines, seed=a.seed)
+        model = fit_noise(fit_half, fs, nfft=a.nfft, remove_lines=a.remove_lines, seed=a.seed,
+                          dc=not a.no_dc, steps=not a.no_steps)
         model.info["recording"] = name
         model.save(os.path.join(a.out, model_file_name(name)))
         real = measure_noise(held_half, fs, nfft=a.nfft)
@@ -127,6 +132,10 @@ def main(argv=None):
                      "quiet_ms_heldout": round(real["n_samples"] / fs * 1e3, 1),
                      "q_gain": round(model.q_gain, 4), "iq_phase_deg": round(np.degrees(model.iq_phase), 2),
                      "wobble_sigma": round(model.wobble_sigma, 4),
+                     "dc_offset_db": round(model.info["dc_offset_db"], 1),
+                     "dc_peak_db": (None if model.info["dc_peak_db"] is None
+                                    else round(model.info["dc_peak_db"], 1)),
+                     "q_step": round(model.q_step, 3),
                      "wobble_sigma_range": _range(model), **{k: round(v, 4) if isinstance(v, float) else v
                                                                       for k, v in c.items()}})
         # pool shapes, not levels: each recording's noise level differs (up to 5 dB in our
@@ -144,7 +153,8 @@ def main(argv=None):
     if not fit_all:
         raise SystemExit("no recording had usable quiet stretches")
     fs = fs_all.pop()
-    pooled = fit_noise(fit_all, fs, nfft=a.nfft, remove_lines=a.remove_lines, seed=a.seed)
+    pooled = fit_noise(fit_all, fs, nfft=a.nfft, remove_lines=a.remove_lines, seed=a.seed,
+                       dc=not a.no_dc, steps=False)      # scaled pieces from different grids: no steps
     pooled.info["recording"] = "pooled: " + ", ".join(held)
     pooled.save(os.path.join(a.out, "pooled.json"))
     for name, (real, like) in held.items():
@@ -162,10 +172,14 @@ def main(argv=None):
             "piece_cv_p90_generated", "kurtosis_real", "kurtosis_generated"]
     lines = ["# Level 1 noise model: fit report", "",
              f"Recordings: {len(held)}; sample rate {fs:,.0f} Hz; spectrum bins {a.nfft}; "
-             f"in-air lines {'removed' if a.remove_lines else 'kept'} (DC always removed); short "
+             f"in-air lines {'removed' if a.remove_lines else 'kept'}; 0 Hz offset and hump "
+             f"{'NOT fitted' if a.no_dc else 'fitted (offset and jitter in dB of the noise power, hump peak at 14.6 kHz bins)'}; "
+             f"converter steps {'NOT fitted' if a.no_steps else 'fitted (step as a share of the noise rms; 0 = no regular grid)'}; short "
              f"transmissions of other radios {'KEPT' if a.keep_events else 'cut out before fitting (a 0.06 ms window more than ' + str(a.event_db) + ' dB above its stretch median, plus one window each side)'}.", "",
-             "| recording | short transmissions found | quiet time cut out (%) |", "|---|---|---|",
-             *[f"| {r['recording']} | {r['events_found']} | {r['quiet_time_cut_pct']} |"
+             "| recording | short transmissions found | quiet time cut out (%) | 0 Hz offset (dB) | "
+             "0 Hz hump peak (dB) | converter step (x rms) |", "|---|---|---|---|---|---|",
+             *[f"| {r['recording']} | {r['events_found']} | {r['quiet_time_cut_pct']} | {r['dc_offset_db']} | "
+               f"{r['dc_peak_db']} | {r['q_step']} |"
                for r in rows if r["model"] == "own"], "",
              "Each model is fitted on half of a recording's quiet stretches and checked on the other half. "
              f"Match = spectrum within {LIMITS['psd_mean_abs_diff_db']} dB on average, Q/I ratio and I/Q "

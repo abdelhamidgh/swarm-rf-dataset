@@ -46,7 +46,9 @@ def add_noise(iq, snr_db, rng, ref_power=1.0, model=None):
     ref_power  the reference (message) power, normally `cfg.msg_power`.
     model      None for white noise. Otherwise an object with
                `generate(n, power, rng)` that returns `n` complex noise samples
-               of total power `power` (for example noise_model.FittedNoise).
+               of total power `power` (for example noise_model.FittedNoise). If it
+               also has `finish(iq, power)`, the noisy example is passed through it
+               (FittedNoise rounds it onto the receiver's converter grid).
     """
     iq = np.asarray(iq)
     power = noise_power(snr_db, ref_power)
@@ -56,4 +58,6 @@ def add_noise(iq, snr_db, rng, ref_power=1.0, model=None):
         noise = np.asarray(model.generate(len(iq), power, rng))
         if noise.shape != iq.shape:
             raise ValueError(f"noise model returned shape {noise.shape}, expected {iq.shape}")
+        if hasattr(model, "finish"):           # e.g. round onto the receiver's converter grid
+            return np.asarray(model.finish(iq + noise, power)).astype(np.complex64)
     return (iq + noise).astype(np.complex64)
