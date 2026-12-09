@@ -1,3 +1,40 @@
+# 2026-12-09 — Review fixes for PR #26 (Member 1)
+
+1. **`FittedNoise.finish()` at zero noise power.** With converter steps on and power 0 the
+   step was 0 and the rounding divided by it, giving NaN everywhere. It now returns the
+   example unchanged when there is no noise (the grid is tied to the noise level).
+2. **Data card.** It claimed both version-2 parts (0 Hz offset and hump, converter steps)
+   whenever either was in use. It now names only the parts the models really have, and says
+   which part is missing when a model was fitted with `--no-dc` or `--no-steps`.
+
+Tests: 5 new (zero-power rounding; the data card for each of the four on/off cases).
+
+# 2026-12-01 — Level 1 noise: model version 2, 0 Hz parts and converter steps (Member 1)
+
+1. **Why.** A real-vs-fitted check (`scripts/validate_noise.py`, on quiet time the models never
+   saw) found that a classifier tells version-1 fitted noise from real noise mainly by the
+   0 Hz spike and the converter (ADC) steps, and that detection in fitted noise was about
+   3 dB easier than in real noise. `scripts/diagnose_noise.py` measured both parts.
+2. **0 Hz.** The fit now measures a constant offset (plus its spread between stretches) and
+   the narrow hump around 0 Hz at 14.6 kHz resolution (+-470 kHz kept); `generate()` adds
+   both. The inserted messages sit at 0 Hz, so this is the part that overlaps them.
+3. **Converter steps.** The fit finds the regular value grid (step as a share of the noise
+   rms, and its position for I and Q). `finish()` rounds the WHOLE noisy example onto it,
+   as a receiver rounds signal plus noise; `add_noise()` calls it, so the pipeline and the
+   sweep use it with no other change. The measured spectrum already holds the rounding
+   noise (step^2/12 in I and in Q), so it is taken out of the fitted spectrum and the
+   rounding adds it back once.
+4. **Compatible.** Model files are version 2; version-1 files still load and behave as before
+   (no offset, hump or rounding). `--no-dc` and `--no-steps` in the fit script give
+   version-1 style models. The fit report lists the offset, hump peak and step per recording.
+5. **Data card.** The fitted-noise limits now depend on the model version used; version 2
+   no longer claims the 0 Hz spike and steps are missing. The earlier sentence that the
+   coarse steps explain the flatter tails (negative kurtosis) is dropped: rounding Gaussian
+   noise onto ~15 values keeps its kurtosis near 0, so the cause is still open.
+6. **Not included.** Other radios' short packets are still cut out before fitting.
+
+Tests: 8 new (model parts, save/load, version-1 files, rounding grid, SNR with rounding,
+fit recovers known values, switches, data card). All earlier tests still pass.
 # 2026-11-24 — Level 1 noise: Task A write-up (Member 4)
 
 - `docs/level1_noise/noise_model_validation.md`: Task A (is the fitted noise like the real noise?) is covered by the held-out check in `scripts/fit_noise_model.py` (PR #18). No new code. The page explains the check and its limits, the results (3 of 4 per-recording models match; MA1_0010_01 misses on wobble only; the pooled model fails on all four, so per-recording models are used), the stricter packet cut that was tested and not adopted, the known gaps, and what the check cannot show.

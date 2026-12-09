@@ -10,6 +10,13 @@ copies three measured properties of the quiet parts of our real recordings:
                          (some stretches are calm, some jumpy), so the model keeps the
                          measured spread and draws a new wobble strength for every call
                          (in the pipeline: for every example).
+  4. 0 Hz             - the receiver's own signal at the centre frequency: a constant
+                         offset (plus a small random part per example) and a narrow,
+                         wandering hump around 0 Hz, measured at 14.6 kHz resolution.
+  5. converter steps  - the receiver's ADC uses a fixed step; in several recordings it is
+                         only about half the noise level, so the noise has 12-15 values.
+                         finish() rounds the WHOLE noisy example onto that grid (as the
+                         real receiver does to signal plus noise); add_noise() calls it.
 
 Fitting uses only quiet stretches of the ORIGINAL conditioned recordings (the
 mask is off), never the zeroed Level 0 stream. The model stores only shapes and
@@ -23,15 +30,20 @@ activity mask misses them). They are not receiver noise. remove_events() cuts th
 out before fitting; they belong to the interference level (Level 5), not here.
 
 What it does NOT copy: rare spikes (the shape is Gaussian times a slow envelope),
-and anything that only shows up during a drone burst (we cannot measure noise
-under a burst). See the module tests and docs for the held-out check.
+other radios' packets (cut out before fitting), and anything that only shows up
+during a drone burst (we cannot measure noise under a burst). See the module tests
+and docs for the held-out check. Version-1 model files (without 4 and 5) still load
+and behave as before.
 """
 import json
 
 import numpy as np
 from scipy import signal
 
-MODEL_VERSION = 1
+MODEL_VERSION = 2
+SUPPORTED_VERSIONS = (1, 2)
+DC_NFFT = 4096          # resolution for the 0 Hz hump (14.6 kHz bins at 60 MS/s)
+DC_HALF_BINS = 32       # the hump is stored for +-32 of those bins (+-470 kHz)
 MIN_WINDOWS = 8          # a stretch needs this many wobble windows to get its own wobble value
 
 
@@ -119,10 +131,18 @@ class FittedNoise:
     wobble_sigmas optional list: one wobble strength per measured quiet stretch. When
                   given, every generate() call draws one of them, so some examples get
                   calm noise and some jumpy noise, as in the recordings
+    dc_offset     [re, im] constant offset at 0 Hz, in units of the noise rms
+    dc_jitter     rms of an extra random offset drawn per generate() call (noise rms units)
+    dc_profile    optional list of dB values: extra power around 0 Hz, one per bin of
+                  dc_bin_hz, centred on 0 Hz (odd length); 0 dB = no change
+    dc_bin_hz     bin width of dc_profile
+    q_step        converter step in units of the noise rms (0 = no rounding)
+    q_offset      [i, q] position of the grid inside one step (0..1)
     """
 
     def __init__(self, psd, q_gain=1.0, iq_phase=0.0, wobble_sigma=0.0, wobble_ms=0.06,
-                 fs_hz=None, info=None, wobble_sigmas=None):
+                 fs_hz=None, info=None, wobble_sigmas=None, dc_offset=(0.0, 0.0), dc_jitter=0.0,
+                 dc_profile=None, dc_bin_hz=None, q_step=0.0, q_offset=(0.0, 0.0)):
         psd = np.asarray(psd, dtype=float)
         if psd.ndim != 1 or len(psd) < 2 or np.any(psd < 0) or psd.sum() <= 0:
             raise ValueError("psd must be a 1-D array of >= 2 non-negative values")
@@ -139,6 +159,20 @@ class FittedNoise:
             raise ValueError("wobble_sigmas must be a non-empty list of values >= 0")
         if self.q_gain <= 0 or abs(self.iq_phase) >= np.pi / 2 or self.wobble_sigma < 0:
             raise ValueError("q_gain must be > 0, |iq_phase| < pi/2, wobble_sigma >= 0")
+        self.dc_offset = complex(float(dc_offset[0]), float(dc_offset[1]))
+        self.dc_jitter = float(dc_jitter)
+        self.dc_profile = None if dc_profile is None else np.asarray(dc_profile, dtype=float)
+        self.dc_bin_hz = None if dc_bin_hz is None else float(dc_bin_hz)
+        self.q_step = float(q_step)
+        self.q_offset = (float(q_offset[0]) % 1.0, float(q_offset[1]) % 1.0)
+        if self.dc_jitter < 0 or self.q_step < 0:
+            raise ValueError("dc_jitter and q_step must be >= 0")
+        if abs(self.dc_offset) ** 2 + self.dc_jitter ** 2 >= 0.5:
+            raise ValueError("the 0 Hz offset cannot carry half of the noise power or more")
+        if self.dc_profile is not None:
+            if self.dc_profile.ndim != 1 or len(self.dc_profile) % 2 != 1 or not self.dc_bin_hz \
+                    or self.dc_bin_hz <= 0:
+                raise ValueError("dc_profile must be an odd-length list with dc_bin_hz > 0")
 
     # -- generation ----------------------------------------------------------
     def _shape(self, n):
@@ -161,20 +195,61 @@ class FittedNoise:
         p = np.exp(sigma * steps - sigma ** 2 / 2)
         return np.repeat(np.sqrt(p), win)[:n]
 
+    def _dc_gain(self, n, fs):
+        """Amplitude gain per n-point FFT bin for the hump around 0 Hz (1 elsewhere)."""
+        if self.dc_profile is None:
+            return None
+        k = len(self.dc_profile) // 2
+        centres = (np.arange(len(self.dc_profile)) - k) * self.dc_bin_hz
+        f = np.fft.fftfreq(n, d=1.0 / fs)
+        g_db = np.interp(f, centres, self.dc_profile, left=0.0, right=0.0)
+        return np.sqrt(10 ** (g_db / 10))
+
     def generate(self, n, power, rng, fs=None):
-        """`n` complex64 samples with mean power `power` (in expectation)."""
+        """`n` complex64 samples with mean power `power` (in expectation) once finish() has
+        rounded them onto the converter grid; before rounding the power is lower by the
+        rounding noise (q_step^2/6 of it: step^2/12 in I and in Q), which finish() adds back."""
         fs = fs or self.fs_hz
         if fs is None:
             raise ValueError("the model has no sample rate; pass fs")
         w = (rng.standard_normal(n) + 1j * rng.standard_normal(n)) / np.sqrt(2)
-        x = np.fft.ifft(np.fft.fft(w) * self._shape(n))        # coloured, power ~1
+        h = self._shape(n)
+        g = self._dc_gain(n, fs)
+        if g is not None:
+            h = h * g
+            h = h / np.sqrt(np.mean(h ** 2))                      # keep power ~1
+        x = np.fft.ifft(np.fft.fft(w) * h)                       # coloured, power ~1
         env = self._envelope(n, fs, rng)
         if env is not None:
             x = x * env
         i, q = x.real, x.imag                                   # each power ~1/2
         q2 = self.q_gain * (q * np.cos(self.iq_phase) + i * np.sin(self.iq_phase))
-        scale = np.sqrt(power / ((1 + self.q_gain ** 2) / 2))
-        return (scale * (i + 1j * q2)).astype(np.complex64)
+        off_share = abs(self.dc_offset) ** 2 + self.dc_jitter ** 2   # power share of the 0 Hz offset
+        q_share = self.q_step ** 2 / 6          # finish() adds this back: step^2/12 in I and again in Q
+        scale = np.sqrt(power * max(0.05, 1 - off_share - q_share) / ((1 + self.q_gain ** 2) / 2))
+        out = scale * (i + 1j * q2)
+        if off_share > 0:
+            jit = self.dc_jitter * (rng.standard_normal() + 1j * rng.standard_normal()) / np.sqrt(2)
+            out = out + (self.dc_offset + jit) * np.sqrt(power)
+        return out.astype(np.complex64)
+
+    def finish(self, iq, power):
+        """Round a noisy example (signal + this noise at `power`) onto the converter grid,
+        whose step is q_step times the noise rms. Returns it unchanged when q_step is 0 or
+        when there is no noise (power 0): the grid is tied to the noise level, so without
+        noise there is no grid to round onto."""
+        iq = np.asarray(iq)
+        step = self.q_step * np.sqrt(power) if power > 0 else 0.0
+        if not np.isfinite(step) or step <= 0:
+            return iq.astype(np.complex64)
+        oi, oq = self.q_offset
+        re = (np.round(iq.real / step - oi) + oi) * step
+        im = (np.round(iq.imag / step - oq) + oq) * step
+        return (re + 1j * im).astype(np.complex64)
+
+    def generate_finished(self, n, power, rng, fs=None):
+        """Noise on its own, already rounded onto the converter grid (for checks)."""
+        return self.finish(self.generate(n, power, rng, fs=fs), power)
 
     # -- saving --------------------------------------------------------------
     def to_dict(self):
@@ -184,14 +259,23 @@ class FittedNoise:
                 "wobble_sigma": self.wobble_sigma, "wobble_ms": self.wobble_ms,
                 "wobble_sigmas": (None if self.wobble_sigmas is None
                                   else [round(v, 5) for v in self.wobble_sigmas]),
-                "fs_hz": self.fs_hz, "info": self.info}
+                "fs_hz": self.fs_hz,
+                "dc_offset": [round(self.dc_offset.real, 6), round(self.dc_offset.imag, 6)],
+                "dc_jitter": round(self.dc_jitter, 6),
+                "dc_profile": (None if self.dc_profile is None
+                               else [round(float(v), 3) for v in self.dc_profile]),
+                "dc_bin_hz": self.dc_bin_hz,
+                "q_step": round(self.q_step, 6), "q_offset": [round(v, 4) for v in self.q_offset],
+                "info": self.info}
 
     @classmethod
     def from_dict(cls, d):
-        if d.get("model_version") != MODEL_VERSION:
+        if d.get("model_version") not in SUPPORTED_VERSIONS:
             raise ValueError(f"unsupported noise model version {d.get('model_version')!r}")
         return cls(d["psd"], d["q_gain"], d["iq_phase"], d["wobble_sigma"], d["wobble_ms"],
-                   d.get("fs_hz"), d.get("info"), d.get("wobble_sigmas"))
+                   d.get("fs_hz"), d.get("info"), d.get("wobble_sigmas"),
+                   d.get("dc_offset", (0.0, 0.0)), d.get("dc_jitter", 0.0), d.get("dc_profile"),
+                   d.get("dc_bin_hz"), d.get("q_step", 0.0), d.get("q_offset", (0.0, 0.0)))
 
     def save(self, path):
         with open(path, "w", encoding="utf-8") as f:
@@ -228,8 +312,77 @@ def _sigma_from_cv(cv, cv_plain):
     return float(np.sqrt(np.log1p(cv_env2)))
 
 
+def _fine_psd(segments, nfft):
+    """Welch spectrum at nfft bins (fftshift order), each piece's own average removed,
+    pieces weighted by length; None when no piece is long enough."""
+    acc, w = None, 0
+    for seg in segments:
+        if len(seg) < 2 * nfft:
+            continue
+        _, p = signal.welch(seg - seg.mean(), fs=1.0, nperseg=nfft, return_onesided=False,
+                            detrend=False)
+        acc = p * len(seg) if acc is None else acc + p * len(seg)
+        w += len(seg)
+    return None if acc is None else np.fft.fftshift(acc / w)
+
+
+def measure_dc(segments, fs, psd_coarse, nfft=DC_NFFT, half=DC_HALF_BINS):
+    """The 0 Hz part of quiet pieces: (offset, jitter, profile_db, bin_hz), with offset and
+    jitter in units of the noise rms. offset = length-weighted mean of the pieces' averages;
+    jitter = the extra spread of those averages beyond what the noise itself gives; profile =
+    the fine spectrum around 0 Hz over what the coarse model spectrum (DC bin smoothed) gives."""
+    segs = [np.asarray(s, dtype=np.complex128) for s in segments if len(s)]
+    lens = np.array([len(s) for s in segs], dtype=float)
+    means = np.array([s.mean() for s in segs])
+    p = float(np.sum([np.sum(np.abs(s) ** 2) for s in segs]) / lens.sum())
+    rms = np.sqrt(p)
+    offset = complex(np.sum(means * lens) / lens.sum()) / rms
+    fine = _fine_psd(segs, nfft)
+    profile, bin_hz, gain0 = None, fs / nfft, 1.0
+    if fine is not None:
+        c = nfft // 2
+        f_fine = (np.arange(nfft) - c) / nfft                     # cycles/sample
+        f_coarse = np.fft.fftshift(np.fft.fftfreq(len(psd_coarse)))
+        base = np.interp(f_fine, f_coarse, psd_coarse, period=1.0)
+        ratio = (fine / fine.mean()) / (base / base.mean())
+        ref = np.median(np.r_[ratio[c - 4 * half:c - half], ratio[c + half + 1:c + 4 * half + 1]])
+        profile = 10 * np.log10(np.maximum(ratio[c - half:c + half + 1] / ref, 1e-3))
+        gain0 = 10 ** (profile[half] / 10)
+    spread = float(np.sum(np.abs(means) ** 2 * lens) / lens.sum()) / p
+    from_noise = gain0 * float(np.mean(1.0 / lens))               # a piece's average of the noise itself
+    jitter = float(np.sqrt(max(0.0, spread - abs(offset) ** 2 - from_noise)))
+    if abs(offset) ** 2 + jitter ** 2 >= 0.4:                     # implausible: leave the offset out
+        offset, jitter = 0j, 0.0
+    return offset, jitter, profile, bin_hz
+
+
+def measure_steps(segments, min_share=0.95, max_levels=4096):
+    """The converter grid of quiet pieces: (step, offset_i, offset_q) with step in units of the
+    noise rms and offsets as a fraction of a step; step 0 when no regular grid is found."""
+    x = np.concatenate([np.asarray(s) for s in segments])
+    rms = float(np.sqrt(np.mean(np.abs(x.astype(np.complex128)) ** 2)))
+
+    def grid(v):
+        u = np.unique(v.astype(np.float64))
+        if len(u) < 3 or len(u) > max_levels:
+            return None
+        step = float(np.median(np.diff(u)))
+        if step <= 0:
+            return None
+        off = float(np.mod(np.angle(np.mean(np.exp(2j * np.pi * u / step))) / (2 * np.pi), 1.0))
+        r = (u / step - off)
+        if np.mean(np.abs(r - np.round(r)) < 0.05) < min_share:
+            return None
+        return step, off
+
+    gi, gq = grid(x.real), grid(x.imag)
+    if gi is None or gq is None or abs(gi[0] - gq[0]) > 0.02 * gi[0]:
+        return 0.0, 0.0, 0.0
+    return gi[0] / rms, gi[1], gq[1]
+
+
 def fit_noise(segments, fs, nfft=256, win_ms=0.06, remove_lines=False, seed=0,
-              varying_wobble=True):
+              varying_wobble=True, dc=True, steps=True):
     """Fit a FittedNoise to quiet pieces (list of complex arrays) sampled at `fs`.
 
     remove_lines: also smooth away narrow lines (other signals in the air). The DC
@@ -237,6 +390,8 @@ def fit_noise(segments, fs, nfft=256, win_ms=0.06, remove_lines=False, seed=0,
     because they are part of the real background; it is a team choice.
     varying_wobble: keep one wobble strength per quiet stretch (default) instead of one
     number for all; stretches shorter than MIN_WINDOWS wobble windows are not used for it.
+    dc: also fit the 0 Hz offset and hump (measure_dc). steps: also fit the converter grid
+    (measure_steps). Both default on; turn them off for a version-1 style model.
     """
     m = measure_noise(segments, fs, nfft=nfft, win_ms=win_ms)
     psd, line_bins = _remove_lines(m["psd"], keep_dc=False) if remove_lines else \
@@ -262,7 +417,22 @@ def fit_noise(segments, fs, nfft=256, win_ms=0.06, remove_lines=False, seed=0,
             "lines_removed": bool(remove_lines), "line_bins": [int(b) for b in line_bins],
             "nfft": nfft, "n_wobble_values": 0 if sigmas is None else len(sigmas)}
     typical = sigma if sigmas is None else float(np.median(sigmas))
-    return FittedNoise(psd, q_gain, iq_phase, typical, win_ms, fs, info, sigmas)
+    dc_off, dc_jit, dc_prof, dc_bin = (0j, 0.0, None, None)
+    if dc:
+        dc_off, dc_jit, dc_prof, dc_bin = measure_dc(segments, fs, psd)
+    q_step, qo_i, qo_q = measure_steps(segments) if steps else (0.0, 0.0, 0.0)
+    if q_step > 0:
+        # the measured spectrum already holds the converter's flat rounding noise; take it
+        # out, or finish() would add it a second time and lift the quiet parts of the band
+        floor = q_step ** 2 / 6                 # step^2/12 in I plus the same in Q
+        psd = np.maximum(psd - floor, 0.05 * floor)
+        psd = psd / psd.mean()
+    info.update({"dc_offset_db": float(10 * np.log10(abs(dc_off) ** 2 + 1e-30)),
+                 "dc_jitter_db": float(10 * np.log10(dc_jit ** 2 + 1e-30)),
+                 "dc_peak_db": None if dc_prof is None else float(dc_prof[len(dc_prof) // 2]),
+                 "q_step": q_step})
+    return FittedNoise(psd, q_gain, iq_phase, typical, win_ms, fs, info, sigmas,
+                       (dc_off.real, dc_off.imag), dc_jit, dc_prof, dc_bin, q_step, (qo_i, qo_q))
 
 
 def compare(real, generated):
@@ -287,8 +457,10 @@ def _q(stats, pct):
 
 def generate_like(model, segments, rng):
     """Generated pieces with the same lengths as `segments` (one generate() call each,
-    so each piece gets its own wobble strength, like one example in the pipeline)."""
-    return [model.generate(len(s), 1.0, rng) for s in segments]
+    so each piece gets its own wobble strength, like one example in the pipeline),
+    rounded onto the converter grid when the model has one, like the real pieces."""
+    fin = getattr(model, "generate_finished", None)
+    return [fin(len(s), 1.0, rng) if fin else model.generate(len(s), 1.0, rng) for s in segments]
 
 
 def remove_events(segments, fs, win_ms=0.06, threshold_db=1.0, pad_windows=1, min_windows=8):
