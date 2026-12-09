@@ -500,3 +500,50 @@ def test_data_card_describes_a_version_2_model(tmp_path):
     card = (tmp_path / "DATA_CARD.md").read_text(encoding="utf-8")
     assert "0 Hz offset" in card and "converter (ADC) step" in card
     assert "leaves out any receiver spike at 0 Hz" not in card
+
+
+# --- review fixes (PR #26) -------------------------------------------------------
+def test_finish_with_no_noise_returns_the_example_unchanged():
+    m = _v2_model()                                             # has a converter grid
+    x = (np.arange(8) * (0.3 + 0.1j)).astype(np.complex64)
+    y = m.finish(x, 0.0)
+    assert np.all(np.isfinite(y))
+    assert np.array_equal(y, x)
+    z = m.generate_finished(1000, 0.0, np.random.default_rng(0))
+    assert np.all(np.isfinite(z)) and np.all(z == 0)
+
+
+def _card_for(tmp_path, model):
+    from swarmrf.validation import write_data_card
+    lab = pd.DataFrame({"interdrone_present": [True], "source_pair": ["p"],
+                        "rec_a": ["a"], "rec_b": ["b"]})
+    path = tmp_path / "pooled.json"
+    model.save(path)
+    write_data_card(str(tmp_path), lab, pd.DataFrame(), 60e6,
+                    Config(noise_type="fitted", noise_model_path=str(path)))
+    return (tmp_path / "DATA_CARD.md").read_text(encoding="utf-8")
+
+
+def _with(model, **changes):
+    d = model.to_dict()
+    d.update(changes)
+    return FittedNoise.from_dict(d)
+
+
+@pytest.mark.parametrize("dc, steps", [(True, True), (True, False), (False, True), (False, False)])
+def test_data_card_names_only_the_parts_in_use(tmp_path, dc, steps):
+    changes = {}
+    if not dc:
+        changes.update(dc_offset=[0.0, 0.0], dc_jitter=0.0, dc_profile=None, dc_bin_hz=None)
+    if not steps:
+        changes.update(q_step=0.0)
+    card = _card_for(tmp_path, _with(_v2_model(), **changes))
+    copies_dc = "copies the receiver's 0 Hz offset" in card
+    rounds = "Every noisy example is rounded onto" in card
+    if dc or steps:
+        assert copies_dc == dc
+        assert rounds == steps
+        assert ("does NOT copy the receiver's 0 Hz part" in card) == (not dc)
+        assert ("NOT rounded onto converter (ADC) steps" in card) == (not steps)
+    else:                                                       # reads as a version-1 model
+        assert "leaves out any receiver spike at 0 Hz" in card and not rounds

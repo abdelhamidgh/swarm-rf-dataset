@@ -1,3 +1,14 @@
+# 2026-12-09 — Review fixes for PR #26 (Member 1)
+
+1. **`FittedNoise.finish()` at zero noise power.** With converter steps on and power 0 the
+   step was 0 and the rounding divided by it, giving NaN everywhere. It now returns the
+   example unchanged when there is no noise (the grid is tied to the noise level).
+2. **Data card.** It claimed both version-2 parts (0 Hz offset and hump, converter steps)
+   whenever either was in use. It now names only the parts the models really have, and says
+   which part is missing when a model was fitted with `--no-dc` or `--no-steps`.
+
+Tests: 5 new (zero-power rounding; the data card for each of the four on/off cases).
+
 # 2026-12-01 — Level 1 noise: model version 2, 0 Hz parts and converter steps (Member 1)
 
 1. **Why.** A real-vs-fitted check (`scripts/validate_noise.py`, on quiet time the models never

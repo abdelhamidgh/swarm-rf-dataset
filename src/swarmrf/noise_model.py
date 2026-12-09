@@ -235,11 +235,13 @@ class FittedNoise:
 
     def finish(self, iq, power):
         """Round a noisy example (signal + this noise at `power`) onto the converter grid,
-        whose step is q_step times the noise rms. Returns it unchanged when q_step is 0."""
+        whose step is q_step times the noise rms. Returns it unchanged when q_step is 0 or
+        when there is no noise (power 0): the grid is tied to the noise level, so without
+        noise there is no grid to round onto."""
         iq = np.asarray(iq)
-        if self.q_step <= 0:
+        step = self.q_step * np.sqrt(power) if power > 0 else 0.0
+        if not np.isfinite(step) or step <= 0:
             return iq.astype(np.complex64)
-        step = self.q_step * np.sqrt(power)
         oi, oq = self.q_offset
         re = (np.round(iq.real / step - oi) + oi) * step
         im = (np.round(iq.imag / step - oq) + oq) * step
