@@ -472,12 +472,13 @@ def remove_events(segments, fs, win_ms=0.06, threshold_db=1.0, pad_windows=1, mi
     windows are dropped. Only upward bumps are removed (packets add power).
 
     Returns (clean_pieces, stats) with stats: removed_fraction (share of the quiet
-    time cut out), n_events (separate marked runs) and n_clean_pieces.
+    time cut out), n_events (separate marked runs), n_clean_pieces and origin (for each
+    clean piece, the index of the segment it came from).
     """
     win = max(1, int(round(win_ms * 1e-3 * fs)))
     limit = 10 ** (threshold_db / 10)
-    clean, total, removed, events = [], 0, 0, 0
-    for seg in segments:
+    clean, origin, total, removed, events = [], [], 0, 0, 0
+    for i_seg, seg in enumerate(segments):
         seg = np.asarray(seg)
         nw = len(seg) // win
         total += nw * win
@@ -499,15 +500,84 @@ def remove_events(segments, fs, win_ms=0.06, threshold_db=1.0, pad_windows=1, mi
         for a, b in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)):
             if b - a >= min_windows:
                 clean.append(seg[a * win:b * win])
+                origin.append(i_seg)
             else:
                 removed += (b - a) * win
     stats = {"removed_fraction": removed / total if total else 0.0,
-             "n_events": events, "n_clean_pieces": len(clean)}
+             "n_events": events, "n_clean_pieces": len(clean), "origin": origin}
     return clean, stats
 
 
+def spectrum_blocks(psds, fs, above_db=3.0, min_mhz=2.0, nbins=64, edge_mhz=27.0, min_others=3):
+    """Bands where one recording's noise spectrum stands above the other recordings'.
+
+    The recordings share one receiver, so their noise spectra share its shape (the six DJI
+    drones agree within about 0.5 dB); a band signal belongs to one recording. A band that is
+    on in (nearly) all of a recording's quiet time cannot be found inside that recording
+    (remove_band_signals needs some clean time for its floor), but it stays in the fitted
+    spectrum, where it stands as a block above the median of the other recordings.
+    psds: {name: spectrum (any number of bins, fftshift order)}. Returns {name: band} for the
+    recordings with at least `min_mhz` of neighbouring bins more than `above_db` above the
+    others' median (the 0 Hz bins and the band edges beyond +-edge_mhz are left out), e.g.
+    {"MA1_0010_01": "+6.0 to +16.3"}. Needs at least `min_others` other recordings."""
+    names = list(psds)
+    if len(names) < min_others + 1:
+        return {}
+    f = np.fft.fftshift(np.fft.fftfreq(nbins, 1 / fs)) / 1e6
+    use = (np.abs(f) > 0.6) & (np.abs(f) <= edge_mhz)
+    db = {}
+    for k in names:
+        p = np.asarray(psds[k], dtype=np.float64)
+        if len(p) != nbins:
+            p = np.interp(np.linspace(0, 1, nbins, endpoint=False) + 0.5 / nbins,
+                          np.linspace(0, 1, len(p), endpoint=False) + 0.5 / len(p), p)
+        p = p / np.median(p[use])
+        db[k] = 10 * np.log10(np.maximum(p, 1e-30))
+    width = max(1, int(np.ceil(min_mhz / (fs / nbins / 1e6))))
+    out = {}
+    for k in names:
+        ref = np.median(np.array([db[j] for j in names if j != k]), axis=0)
+        hot = ((db[k] - ref) > above_db) & use
+        gap = np.flatnonzero(~use & (np.abs(f) <= edge_mhz))      # the 0 Hz bins, never judged
+        if len(gap) and gap[0] > 0 and gap[-1] + 1 < nbins and hot[gap[0] - 1] and hot[gap[-1] + 1]:
+            hot[gap] = True                                       # a block across the centre stays one block
+        edges = np.diff(np.concatenate(([0], hot.astype(np.int8), [0])))
+        runs = [(a, b) for a, b in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)) if b - a >= width]
+        if runs:
+            a, b = max(runs, key=lambda r: r[1] - r[0])
+            half = (f[1] - f[0]) / 2
+            out[k] = f"{f[a] - half:+.1f} to {f[b - 1] + half:+.1f}"
+    return out
+
+
+def _two_group_split(v, min_gap=1.5, min_share=0.02, spreads=4.0):
+    """The value that best splits v into a low and a high group (Otsu), or None when the two
+    groups are not clearly apart: their means less than `min_gap` apart or less than `spreads`
+    typical spreads apart (one bell-shaped group split in two gives about 2.7), or either
+    group under `min_share` of the values."""
+    v = np.sort(np.asarray(v, dtype=np.float64))
+    n = len(v)
+    if n < 20:
+        return None
+    c = np.cumsum(v)
+    k = np.arange(1, n)                                       # split after k values
+    m_lo, m_hi = c[:-1] / k, (c[-1] - c[:-1]) / (n - k)
+    score = k * (n - k) * (m_hi - m_lo) ** 2
+    lo_ok = (k >= max(2, min_share * n)) & (n - k >= max(2, min_share * n))
+    if not lo_ok.any():
+        return None
+    j = int(np.argmax(np.where(lo_ok, score, -1)))
+    split = (v[j] + v[j + 1]) / 2
+    low, high = v[:j + 1], v[j + 1:]
+    gap = float(high.mean() - low.mean())
+    sd = float(np.sqrt((np.var(low) + np.var(high)) / 2))
+    if gap < min_gap or gap < spreads * sd:
+        return None
+    return float(split)
+
+
 def remove_band_signals(segments, fs, win_ms=0.06, above_db=3.0, nbins=64, min_bins=2,
-                        floor_share=0.2, edge_mhz=27.0, pad_blocks=1, min_windows=8, nfft=256,
+                        floor_share=0.05, edge_mhz=27.0, pad_blocks=1, min_windows=8, nfft=256,
                         min_frames=8):
     """Cut out the moments when part of the spectrum is switched on: a signal in a band
     (for example a drone's 10 MHz video link that the burst detector does not mark as active).
@@ -522,11 +592,25 @@ def remove_band_signals(segments, fs, win_ms=0.06, above_db=3.0, nbins=64, min_b
     `pad_blocks` neighbours on each side; the clean runs left must be at least `min_windows`
     windows long.
 
+    The floor needs some truly clean time. It is found in two passes: first the `floor_share`
+    (5%) blocks with the least extra power, which finds a band even when it is on about 95% of
+    the quiet time; then the quietest 20% of the blocks NOT marked in the first pass (at least
+    as many as in the first pass), which removes the bias of picking so few blocks; the blocks
+    are then marked again. Once the band is known (the widest run of bins hot in many marked
+    blocks), the blocks' average excess over the whole band is split into an "off" and an "on"
+    group where the two are clearly apart (_two_group_split); averaged over the band, the
+    excess is far steadier than bin by bin, so a band near the threshold is still found.
+    When a band is on (nearly) ALL the time, nothing stands above the floor and nothing is
+    cut: spectrum_blocks(), comparing recordings, is the check for that case.
+
     Returns (clean_pieces, stats) with stats: removed_fraction, n_band_events (separate marked
-    runs), n_clean_pieces and band_mhz (the most often marked band, e.g. "-5.6 to +3.8", or "").
+    runs), n_clean_pieces, band_mhz (the most often marked band, e.g. "-5.6 to +3.8", or ""),
+    n_unchecked (pieces too short to judge, kept as they are) and origin (for each clean
+    piece, the index of the segment it came from).
     """
     segs = [np.asarray(sg) for sg in segments]
-    keep_all = {"removed_fraction": 0.0, "n_band_events": 0, "n_clean_pieces": len(segs), "band_mhz": ""}
+    keep_all = {"removed_fraction": 0.0, "n_band_events": 0, "n_clean_pieces": len(segs), "band_mhz": "",
+                "n_unchecked": len(segs), "origin": list(range(len(segs)))}
     win = max(1, int(round(win_ms * 1e-3 * fs)))
     nbins = min(nbins, nfft)
     per = nfft // nbins
@@ -555,20 +639,51 @@ def remove_band_signals(segments, fs, win_ms=0.06, above_db=3.0, nbins=64, min_b
     allr, alll = np.concatenate(rel), np.concatenate(level)
     low = alll <= np.quantile(alll, floor_share)                 # a band signal lifts part of the band: off blocks are lowest
     floor = allr[low].mean(axis=0)
-    total = sum(len(sg) for sg in segs)
-    counts = np.zeros(nbins)
-    clean, removed, events = [], 0, 0
-    used = set(owners)
-    for k, r in zip(owners, rel):
-        seg = segs[k]
-        hot = (10 * np.log10(r / floor) > above_db) & use
+
+    def marked(r, fl):
+        hot = (10 * np.log10(r / fl) > above_db) & use
         run = hot.copy()
         for j in range(1, min_bins):                              # min_bins neighbouring hot bins
             run[:, :-j] &= hot[:, j:]
-        bad = run.any(axis=1)
-        counts += hot[bad].sum(axis=0)
+        return hot, run.any(axis=1)
+
+    first = marked(allr, floor)[1]
+    n_first = int(low.sum())
+    if (~first).sum() >= n_first:                                 # second pass: the quietest unmarked blocks
+        free = np.flatnonzero(~first)
+        take = max(n_first, int(0.2 * len(free)))
+        floor = allr[free[np.argsort(alll[free])[:take]]].mean(axis=0)
+    total = sum(len(sg) for sg in segs)
+    hot_all, bad_all = marked(allr, floor)
+    counts = hot_all[bad_all].sum(axis=0)
+    # the band itself: the widest run of bins hot in many marked blocks
+    band_bins = np.zeros(nbins, bool)
+    if bad_all.mean() >= 0.01 and counts.max() > 0:
+        often = counts >= 0.3 * counts.max()
+        gap = np.flatnonzero(~use & (np.abs(f) <= edge_mhz))          # the 0 Hz bins, never judged
+        if len(gap) and gap[0] > 0 and gap[-1] + 1 < nbins and often[gap[0] - 1] and often[gap[-1] + 1]:
+            often[gap] = True                                     # a band across the centre stays one band
+        e = np.diff(np.concatenate(([0], often.astype(np.int8), [0])))
+        runs = [(a, b) for a, b in zip(np.flatnonzero(e == 1), np.flatnonzero(e == -1)) if b - a >= min_bins]
+        if runs:
+            a, b = max(runs, key=lambda r: r[1] - r[0])
+            band_bins[a:b] = True
+            band_bins &= use
+    if band_bins.any():
+        # judged over the whole band, a block's excess is far steadier than bin by bin, so a
+        # band near the threshold is still found where it is on: half the threshold there
+        excess = np.mean(10 * np.log10(allr[:, band_bins] / floor[band_bins]), axis=1)
+        cut_at = _two_group_split(excess, min_gap=above_db / 2)
+        if cut_at is not None:
+            bad_all = bad_all | (excess > cut_at)
+    starts = np.cumsum([0] + [len(r) for r in rel])
+    out = {k: [seg] for k, seg in enumerate(segs)}                # too short to judge: kept as is
+    removed, events = 0, 0
+    for i_seg, k in enumerate(owners):
+        seg = segs[k]
+        bad = bad_all[starts[i_seg]:starts[i_seg + 1]]
         if not bad.any():
-            clean.append(seg)
+            out[k] = [seg]
             continue
         edges = np.diff(np.concatenate(([0], bad.astype(np.int8), [0])))
         events += int((edges == 1).sum())
@@ -580,21 +695,26 @@ def remove_band_signals(segments, fs, win_ms=0.06, above_db=3.0, nbins=64, min_b
         tail = len(seg) - len(good) * win                         # the end that did not fill a block
         good = np.concatenate((good, np.full(int(np.ceil(tail / win)), bool(good[-1]))))
         edges = np.diff(np.concatenate(([0], good.astype(np.int8), [0])))
-        kept = 0
+        kept, parts = 0, []
         for a, b in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)):
             piece = seg[a * win:b * win]
             if b - a >= min_windows and len(piece):
-                clean.append(piece)
+                parts.append(piece)
                 kept += len(piece)
+        out[k] = parts
         removed += len(seg) - kept
-    clean += [segs[k] for k in range(len(segs)) if k not in used]  # too short to judge: kept
+    clean, origin = [], []
+    for k in range(len(segs)):                                    # original order, so later splits do not shift
+        clean += out[k]
+        origin += [k] * len(out[k])
     band = ""
-    if counts.max() > 0 and removed >= 0.01 * total:                 # name a band only when it really was on
-        idx = np.flatnonzero(counts >= 0.3 * counts.max())
+    if band_bins.any() and removed >= 0.01 * total:                  # name a band only when it really was on
+        idx = np.flatnonzero(band_bins)
         half = abs(f[1] - f[0]) / 2
         band = f"{f[idx[0]] - half:+.1f} to {f[idx[-1]] + half:+.1f}"
     return clean, {"removed_fraction": removed / total if total else 0.0, "n_band_events": events,
-                   "n_clean_pieces": len(clean), "band_mhz": band}
+                   "n_clean_pieces": len(clean), "band_mhz": band,
+                   "n_unchecked": len(segs) - len(set(owners)), "origin": origin}
 
 
 def recording_model_names(catalog):
@@ -617,6 +737,53 @@ def model_file_name(name):
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", name) + ".json"
 
 
-def split_half(segments):
-    """Alternate quiet pieces into a fit half and a held-out half (0, 2, 4... / 1, 3, 5...)."""
-    return segments[0::2], segments[1::2]
+def split_half(segments, origin=None):
+    """Alternate quiet pieces into a fit half and a held-out half (0, 2, 4... / 1, 3, 5...).
+
+    With `origin` (for each piece, the quiet stretch it was cut from), whole stretches are
+    shared out instead, so neighbouring slices of one stretch never land in both halves:
+    longest stretch first, each goes to the half with less noise so far (the cuts leave
+    stretches of very different lengths, and plain alternation can give one half twice
+    as much as the other). The pieces keep their original order within each half."""
+    if origin is None:
+        return segments[0::2], segments[1::2]
+    size = {}
+    for p, o in zip(segments, origin):
+        size[o] = size.get(o, 0) + len(p)
+    side, have = {}, [0, 0]
+    for o in sorted(size, key=lambda k: -size[k]):   # longest first, then fill the smaller half
+        h = 0 if have[0] <= have[1] else 1
+        side[o] = h
+        have[h] += size[o]
+    fit = [p for p, o in zip(segments, origin) if side[o] == 0]
+    held = [p for p, o in zip(segments, origin) if side[o] == 1]
+    return fit, held
+
+
+def clean_like_fit(segments, fs, model=None):
+    """Clean real quiet pieces the way `model` was fitted: band signals cut out first, then
+    other radios' packets, with the settings stored in the model file (band_cut, band_db,
+    event_cut, event_db). A model without them (fitted before 11 December 2026) counts as
+    fitted with both cuts at the defaults (3 dB, 1 dB).
+    Returns (clean_pieces, origin, band_stats, event_stats); origin = for each clean piece,
+    the index of the segment it came from, so pieces of one stretch can be kept together."""
+    info = getattr(model, "info", None) or {}
+    pieces, origin = list(segments), list(range(len(segments)))
+    bs = {"removed_fraction": 0.0, "n_band_events": 0, "band_mhz": ""}
+    ev = {"removed_fraction": 0.0, "n_events": 0}
+    if info.get("band_cut", True):
+        pieces, bs = remove_band_signals(pieces, fs, above_db=float(info.get("band_db", 3.0)))
+        origin = bs["origin"]
+    if info.get("event_cut", True):
+        pieces, ev = remove_events(pieces, fs, threshold_db=float(info.get("event_db", 1.0)))
+        origin = chain_origin(origin, ev["origin"])
+    return pieces, origin, bs, ev
+
+
+def chain_origin(*origins):
+    """Combine origin lists of cuts applied one after another: the last list indexes the
+    pieces of the one before it, and so on back to the first segments."""
+    out = list(origins[-1])
+    for prev in reversed(origins[:-1]):
+        out = [prev[i] for i in out]
+    return out

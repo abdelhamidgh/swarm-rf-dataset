@@ -37,7 +37,7 @@ sys.path.insert(0, os.getcwd())
 
 from swarmrf.io import load_conditioned, read_catalog                          # noqa: E402
 from swarmrf.noise_model import (FittedNoise, model_file_name, quiet_segments,  # noqa: E402
-                                 recording_model_names, remove_events, remove_band_signals)
+                                 recording_model_names, remove_events, remove_band_signals, clean_like_fit)
 
 LAGS = [1, 2, 5, 10, 20]
 
@@ -122,9 +122,11 @@ def main(argv=None):
         win = max(1, int(round(model.wobble_ms * 1e-3 * fs)))
         raw = unseen_quiet(iq, mask, fs, a.skip_ms)
         del iq, mask
-        no_band, _ = remove_band_signals(raw, fs)                # band signals first, as in the fit
-        clean, ev = remove_events(no_band, fs)                   # the fit's own cut (1 dB)
-        strict, ev2 = remove_events(no_band, fs, threshold_db=0.5)   # a stricter cut
+        clean, _, _, ev = clean_like_fit(raw, fs, model)         # cleaned as this model was fitted
+        info = model.info or {}
+        no_band = (remove_band_signals(raw, fs, above_db=float(info.get("band_db", 3.0)))[0]
+                   if info.get("band_cut", True) else raw)
+        strict, ev2 = remove_events(no_band, fs, threshold_db=0.5)   # a stricter packet cut
         chopped = measures(clean, win) is None          # the 1 dB rule left no long piece
         base = raw if chopped else clean
         gen = [model.generate_finished(len(p), float(np.mean(np.abs(p) ** 2)), rng, fs=fs) for p in base]
@@ -192,7 +194,7 @@ def main(argv=None):
 
     L = ["# Wobble diagnosis: real vs fitted noise", "",
          f"Unseen quiet time (after the first {a.skip_ms:g} ms of each recording), band signals and other "
-         "radios' packets cut out as in the fit (1 dB rule). 'Model' is the fitted model's noise with the same stretch lengths and "
+         "radios' packets cut out as in the fit (with the settings stored in the model file). 'Model' is the fitted model's noise with the same stretch lengths and "
          "power. 'Stricter cut' uses a 0.5 dB packet rule on the real noise; 'no cut' keeps everything "
          "(packets and slow drifts included).", "",
          "| Recording | Noise | Fast wobble (median / 90%) | Memory at 1, 5, 20 windows | >2 dB up / down | "

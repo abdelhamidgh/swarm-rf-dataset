@@ -39,8 +39,7 @@ from swarmrf.config import Config                                          # noq
 from swarmrf.io import load_conditioned, read_catalog                      # noqa: E402
 from swarmrf.noise import awgn                                             # noqa: E402
 from swarmrf.noise_model import (FittedNoise, measure_steps, model_file_name,  # noqa: E402
-                                 quiet_segments, recording_model_names, remove_events,
-                                 remove_band_signals)
+                                 quiet_segments, recording_model_names, clean_like_fit)
 from swarmrf.synthesis import generate_packet                              # noqa: E402
 from swarmrf.validation import _features as detector_features              # noqa: E402
 
@@ -89,15 +88,18 @@ def unseen_quiet(iq, mask, fs, skip_ms):
     return out
 
 
-def chunks(pieces, n, max_chunks, rng):
+def chunks(pieces, n, max_chunks, rng, groups=None):
     """Up to `max_chunks` pieces of exactly n samples, spread over all stretches.
-    Returns (chunks, stretch_index) - chunks from one stretch share an index."""
+    Returns (chunks, group) - chunks from one stretch share a group. `groups` gives each
+    piece's original quiet stretch when the pieces were cut out of stretches (band signals,
+    packets), so slices of one stretch never land in both training and test folds."""
     cand = [(k, a) for k, p in enumerate(pieces) for a in range(0, len(p) - n + 1, n)]
     if not cand:
         return [], []
     pick = rng.choice(len(cand), size=min(max_chunks, len(cand)), replace=False)
     pick.sort()
-    return [pieces[cand[i][0]][cand[i][1]:cand[i][1] + n] for i in pick], [cand[i][0] for i in pick]
+    g = (lambda k: groups[k]) if groups is not None else (lambda k: k)
+    return [pieces[cand[i][0]][cand[i][1]:cand[i][1] + n] for i in pick], [g(cand[i][0]) for i in pick]
 
 
 # ----------------------------------------------------------------------------- test A features
@@ -196,10 +198,6 @@ def main(argv=None):
     ap.add_argument("--chunk-ms", type=float, default=1.0, help="length of each noise piece")
     ap.add_argument("--chunks", type=int, default=300, help="noise pieces per recording")
     ap.add_argument("--snr", type=float, nargs="+", default=[20, 10, 5, 0, -5, -10, -15, -20])
-    ap.add_argument("--test-b-noise", choices=["clean", "as-recorded"], default="as-recorded",
-                    help="real noise for test B: as recorded (default, the reference used so far) or clean "
-                         "(band signals and packets cut out; experimental: on the 12 recordings it gave "
-                         "about 55%% detection at -10 dB, where there is nothing to detect)")
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args(argv)
 
@@ -224,10 +222,9 @@ def main(argv=None):
         n = int(round(a.chunk_ms * 1e-3 * fs))
         raw = unseen_quiet(iq, mask, fs, a.skip_ms)
         del iq, mask
-        no_band, bs = remove_band_signals(raw, fs)          # band signals first, as in the fit
-        clean, ev = remove_events(no_band, fs)
+        clean, origin, bs, ev = clean_like_fit(raw, fs, model)   # cleaned as this model was fitted
         raw_c, raw_g = chunks(raw, n, a.chunks, rng)
-        cln_c, cln_g = chunks(clean, n, a.chunks, rng)
+        cln_c, cln_g = chunks(clean, n, a.chunks, rng, groups=origin)
         if len(raw_c) < 20 or len(cln_c) < 20:
             print(f"  {name}: only {len(raw_c)} unseen 1 ms pieces, skipped")
             continue
@@ -263,7 +260,8 @@ def main(argv=None):
                                              ("old fitted vs real (signals cut out)", f_cln, f_old, g_cln),
                                              ("fitted vs real (as recorded)", f_raw, f_fit_raw, g_raw),
                                              ("white vs real (signals cut out)", f_cln, f_wht, g_cln)]:
-            row = {"recording": name, "comparison": compare}
+            row = {"recording": name, "comparison": compare, "n_pieces": len(real_f),
+                   "n_stretches": len(set(gr.tolist()))}
             for grp in GROUPS:
                 row[grp] = two_sample(real_f, other_f, gr, gr, [grp])
             row["all_but_levels"] = two_sample(real_f, other_f, gr, gr, [g for g in GROUPS if g != "levels"])
@@ -271,7 +269,7 @@ def main(argv=None):
             A_rows.append(row)
 
         # ---- test B: same messages in real, fitted and white noise of the same power
-        for c in (cln_c if a.test_b_noise == "clean" else raw_c):
+        for c in raw_c:                                 # test B: real noise as recorded
             pw = float(np.mean(np.abs(c) ** 2))
             noise = {"real": c.astype(np.complex64),
                      "fitted": model.generate(len(c), pw, rng, fs=fs),
@@ -395,8 +393,11 @@ def main(argv=None):
         name = GROUP_TEXT.get(g, {"all_but_levels": "all except converter steps", "all": "all features"}.get(g))
         f1, f0, f2, f3 = mfit[g].mean(), mold[g].mean(), mraw[g].mean(), mwht[g].mean()
         L.append(f"| {name} | {f1*100:.0f}% ({verdict_a(f1)}) | {f0*100:.0f}% | {f2*100:.0f}% | {f3*100:.0f}% |")
-    L += ["", "Per recording (fitted vs real, packets cut out; all except converter steps / all features):", ""]
-    L += [f"- {r.recording}: {r.all_but_levels*100:.0f}% / {r.all*100:.0f}%" for r in mfit.itertuples()]
+    L += ["", "Per recording (fitted vs real, signals cut out; all except converter steps / all features; "
+          "1 ms pieces from how many quiet stretches):", ""]
+    L += [f"- {r.recording}: {r.all_but_levels*100:.0f}% / {r.all*100:.0f}% ({r.n_pieces} pieces from "
+          f"{r.n_stretches} stretches{'; few pieces: weak evidence either way' if r.n_pieces < 50 or r.n_stretches < 10 else ''})"
+          for r in mfit.itertuples()]
     L += ["", "## Test B: does detection behave the same?", "",
           "The same messages at the same places in real, fitted and white noise of the same power; "
           "the dataset's baseline detector (five features, logistic regression), trained and tested on "
@@ -423,9 +424,12 @@ def main(argv=None):
           "- Test A uses a simple linear classifier on summary features; a stronger classifier may find more "
           "differences. A high score in one group shows WHAT differs; it does not by itself mean the noise is "
           "unusable.",
-          f"- Test B used the real noise {'with band signals and packets cut out (clean receiver noise)' if a.test_b_noise == 'clean' else 'as recorded (band signals and packets included)'}. "
-          "'Signals cut out' in test A means the same cleaning as in the fit: band signals (such as a video link "
-          "the burst detector misses) and other radios' packets removed.",
+          "- Test B uses the real noise as recorded (band signals and packets included). 'Signals cut out' in "
+          "test A means the same cleaning as the model's fit, with the settings stored in its file: band signals "
+          "(switched-on bands the burst detector misses) and other radios' packets removed. Test A's folds keep "
+          "whole quiet stretches together, also when the cuts split a stretch into several pieces.",
+          "- A recording with few pieces (under 50, or from under 10 stretches) gives weak evidence: 'cannot "
+          "tell apart' there may only mean there was too little data.",
           "- Test B uses 1 ms pieces of quiet noise, not full 5 ms examples with drone bursts, so its scores "
           "are not comparable to the dataset sweep; only the real-vs-fitted comparison matters here.",
           "- In test B, real noise plus a message is rounded onto that piece's own converter grid, and fitted "

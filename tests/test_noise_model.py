@@ -592,3 +592,94 @@ def test_whole_band_level_changes_and_plain_noise_are_kept():
         clean, st = remove_band_signals(pieces, FS)
         assert st["removed_fraction"] == 0.0 and st["band_mhz"] == ""
         assert len(clean) == len(pieces)
+
+
+# --- review of the band-signal cut: a band on (nearly) all the time --------------------
+def _band_on_share(rng, share, db, n=1_200_000):
+    """Coloured noise with a band `db` above the noise in its slice, on `share` of the time
+    (one off stretch at the start), cut into 1 ms pieces."""
+    x = _coloured(rng, n)
+    b = _band(rng, n, -1e6, 5e6, 1.0)
+    fq, px = signal.welch(x[:600_000], fs=FS, nperseg=256, return_onesided=False)
+    _, pb = signal.welch(b[:600_000], fs=FS, nperseg=256, return_onesided=False)
+    sl = np.abs(fq + 1e6) < 4e6
+    k = (10 ** (db / 10) - 1) * np.median(px[sl]) / np.median(pb[sl])
+    on = np.ones(n, bool)
+    on[:int(round((1 - share) * n))] = False
+    y = x + (np.sqrt(k) * b * on).astype(np.complex64)
+    return [y[i:i + 60_000] for i in range(0, n, 60_000)], float(np.mean(np.abs(x) ** 2))
+
+
+@pytest.mark.parametrize("share", [0.5, 0.9, 0.95])
+@pytest.mark.parametrize("db", [3, 10])
+def test_band_cut_holds_up_to_95_percent_on_time(share, db):
+    from swarmrf.noise_model import remove_band_signals
+    pieces, p_noise = _band_on_share(np.random.default_rng(41), share, db)
+    clean, st = remove_band_signals(pieces, FS)
+    assert st["removed_fraction"] == pytest.approx(share, abs=0.03)
+    assert np.mean(np.abs(np.concatenate(clean)) ** 2) == pytest.approx(p_noise, rel=0.05)
+
+
+def test_band_on_all_the_time_is_caught_by_comparing_recordings():
+    """Inside its own recording a band on 100% of the time cannot be found (nothing to compare
+    with); the fitted spectrum then stands above the other recordings' at the band."""
+    from swarmrf.noise_model import remove_band_signals, spectrum_blocks
+    rng = np.random.default_rng(42)
+    pieces, _ = _band_on_share(rng, 1.0, 10)
+    _, st = remove_band_signals(pieces, FS)
+    assert st["removed_fraction"] == 0.0                     # not found inside the recording
+    psds = {f"rec{i}": measure_noise([_coloured(rng, 300_000)], FS)["psd"] for i in range(4)}
+    assert spectrum_blocks(psds, FS) == {}                   # same receiver, no band: nothing flagged
+    psds["always_on"] = measure_noise(pieces, FS)["psd"]
+    found = spectrum_blocks(psds, FS)
+    assert list(found) == ["always_on"]
+    lo, hi = [float(v) for v in found["always_on"].split(" to ")]
+    assert -8 < lo < -4 and 2 < hi < 6
+
+
+def test_cuts_keep_order_and_report_where_each_piece_came_from():
+    from swarmrf.noise_model import remove_band_signals, chain_origin
+    rng = np.random.default_rng(43)
+    pieces, _ = _band_on_share(rng, 0.5, 10, n=600_000)
+    short = _coloured(rng, 100)                              # too short to judge
+    segs = pieces[:3] + [short] + pieces[3:]
+    clean, st = remove_band_signals(segs, FS)
+    assert st["n_unchecked"] == 1
+    assert st["origin"] == sorted(st["origin"])              # original order kept
+    assert any(np.array_equal(c, short) for c in clean)
+    ev_clean, ev = remove_events(clean, FS)
+    total = chain_origin(st["origin"], ev["origin"])
+    assert len(total) == len(ev_clean) and all(0 <= o < len(segs) for o in total)
+
+
+def test_split_half_by_stretch_never_splits_a_stretch():
+    pieces = [np.full(10, i, np.complex64) for i in range(6)]
+    origin = [0, 0, 1, 2, 2, 2]
+    fit, held = split_half(pieces, origin)
+    fit_o = {int(p[0].real) for p in fit}
+    held_o = {int(p[0].real) for p in held}
+    stretch = {0: 0, 1: 0, 2: 1, 3: 2, 4: 2, 5: 2}
+    assert not ({stretch[i] for i in fit_o} & {stretch[i] for i in held_o})
+    assert split_half(pieces) == (pieces[0::2], pieces[1::2])
+    # stretches of very different lengths: the halves still get about the same amount
+    sizes = [900, 100, 100, 100, 800, 100, 100, 700]
+    pieces = [np.zeros(n, np.complex64) for n in sizes]
+    fit, held = split_half(pieces, list(range(len(sizes))))
+    a, b = sum(map(len, fit)), sum(map(len, held))
+    assert abs(a - b) <= 0.2 * (a + b)
+
+
+def test_checks_clean_real_noise_with_the_models_own_settings():
+    from swarmrf.noise_model import clean_like_fit
+    rng = np.random.default_rng(44)
+    pieces, _ = _band_on_share(rng, 0.5, 4, n=600_000)
+    m = FittedNoise(np.ones(256), 1.0, 0.0, 0.0, 0.06, FS)
+    m.info = {"band_cut": True, "band_db": 3.0, "event_cut": False}
+    _, _, bs3, ev = clean_like_fit(pieces, FS, m)
+    assert bs3["removed_fraction"] > 0.4 and ev["removed_fraction"] == 0.0
+    m.info["band_db"] = 8.0                                  # a band 4 dB up does not count at 8 dB
+    _, _, bs8, _ = clean_like_fit(pieces, FS, m)
+    assert bs8["removed_fraction"] < 0.05
+    m.info["band_cut"] = False
+    clean, origin, _, _ = clean_like_fit(pieces, FS, m)
+    assert len(clean) == len(pieces) and origin == list(range(len(pieces)))

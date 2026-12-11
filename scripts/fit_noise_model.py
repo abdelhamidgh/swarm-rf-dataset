@@ -31,7 +31,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 from swarmrf.io import load_conditioned, read_catalog                       # noqa: E402
 from swarmrf.noise_model import (quiet_segments, fit_noise, measure_noise,  # noqa: E402
                                  compare, split_half, generate_like, remove_events, remove_band_signals,
-                                 recording_model_names, model_file_name)
+                                 spectrum_blocks, chain_origin,
+                                 recording_model_names, model_file_name, FittedNoise)
 
 # What counts as a match on the held-out half (a judgement, stated in the report)
 # The wobble differs from stretch to stretch, so it is compared as a spread: the
@@ -111,6 +112,10 @@ def main(argv=None):
                          "uses up to --max-ms of what is left")
     ap.add_argument("--band-db", type=float, default=3.0,
                     help="a band this many dB above the floor (relative to the rest of the band) counts")
+    ap.add_argument("--warn-band-cut", type=float, default=85.0,
+                    help="warn when band signals take more than this share (%%) of a recording's quiet time")
+    ap.add_argument("--min-clean-ms", type=float, default=10.0,
+                    help="skip a recording with less clean quiet time than this after the cuts")
     ap.add_argument("--event-db", type=float, default=1.0,
                     help="a 0.06 ms window this many dB above its stretch's median counts as an event")
     ap.add_argument("--no-dc", action="store_true",
@@ -130,21 +135,42 @@ def main(argv=None):
         fs = float(meta["fs_hz"]); fs_all.add(fs)
         pieces = pieces_of(iq, mask, fs, a.max_ms if a.keep_band_signals else max(a.raw_ms, a.max_ms))
         del iq, mask
+        origin = list(range(len(pieces)))           # which quiet stretch each piece comes from
         if a.keep_band_signals:
             bs = {"removed_fraction": 0.0, "n_band_events": 0, "band_mhz": ""}
         else:                                       # first: the band signals set the level the event rule uses
             pieces, bs = remove_band_signals(pieces, fs, above_db=a.band_db)
+            origin = bs["origin"]
             pieces = capped(pieces, fs, a.max_ms)
+            origin = origin[:len(pieces)]
         if a.keep_events:
             ev = {"removed_fraction": 0.0, "n_events": 0, "n_clean_pieces": len(pieces)}
         else:
             pieces, ev = remove_events(pieces, fs, threshold_db=a.event_db)
-        fit_half, held_half = split_half(pieces)
-        if not fit_half or not held_half:
-            print(f"  {name}: not enough quiet stretches, skipped"); continue
+            origin = chain_origin(origin, ev["origin"])
+        notes = []
+        if 100 * bs["removed_fraction"] > a.warn_band_cut:
+            notes.append(f"band on {100 * bs['removed_fraction']:.0f}% of the quiet time: little clean noise, "
+                         "and a band on (nearly) all the time could not be found inside this recording")
+            print(f"  WARNING {name}: {notes[-1]}")
+        clean_ms = sum(map(len, pieces)) / fs * 1e3
+        fit_half, held_half = split_half(pieces, origin)  # whole stretches alternate: no slice in both halves
+        if clean_ms < a.min_clean_ms or not fit_half or not held_half:
+            print(f"  {name}: only {clean_ms:.1f} ms of clean quiet time left after the cuts, skipped")
+            rows.append({"model": "own", "recording": name, "match": "skipped",
+                         "band_signal_cut_pct": round(100 * bs["removed_fraction"], 1),
+                         "band_signal_mhz": bs["band_mhz"], "quiet_ms_fit": round(clean_ms, 1),
+                         "check": f"skipped: {clean_ms:.1f} ms of clean quiet time"})
+            continue
         model = fit_noise(fit_half, fs, nfft=a.nfft, remove_lines=a.remove_lines, seed=a.seed,
                           dc=not a.no_dc, steps=not a.no_steps)
         model.info["recording"] = name
+        model.info["band_cut"] = not a.keep_band_signals      # the checks clean the real noise the same way
+        model.info["band_db"] = a.band_db
+        model.info["event_cut"] = not a.keep_events
+        model.info["event_db"] = a.event_db
+        if notes:
+            model.info["band_check"] = "; ".join(notes)
         model.save(os.path.join(a.out, model_file_name(name)))
         real = measure_noise(held_half, fs, nfft=a.nfft)
         gen = generated_stats(model, fs, held_half, a.nfft, a.seed + 1)
@@ -163,7 +189,8 @@ def main(argv=None):
                                     else round(model.info["dc_peak_db"], 1)),
                      "q_step": round(model.q_step, 3),
                      "wobble_sigma_range": _range(model), **{k: round(v, 4) if isinstance(v, float) else v
-                                                                      for k, v in c.items()}})
+                                                                      for k, v in c.items()},
+                     "check": "; ".join(notes) if notes else "ok"})
         # pool shapes, not levels: each recording's noise level differs (up to 5 dB in our
         # data) and the SNR sets the level anyway, so scale each to power 1 before pooling,
         # otherwise the level differences would be counted as power wobble
@@ -177,6 +204,22 @@ def main(argv=None):
 
     if len(fs_all) != 1:
         raise SystemExit(f"recordings have different sample rates {sorted(fs_all)}; cannot pool")
+    # a band on (nearly) all the time cannot be found inside its recording; it stays in the
+    # fitted spectrum, where it stands above the other recordings' (same receiver)
+    if not a.keep_band_signals:
+        own = {r["recording"]: FittedNoise.load(os.path.join(a.out, model_file_name(r["recording"])))
+               for r in rows if r["model"] == "own" and r.get("match") != "skipped"}
+        blocks = spectrum_blocks({k: m.psd for k, m in own.items()}, next(iter(fs_all)), above_db=a.band_db)
+        for k, band in blocks.items():
+            msg = (f"its spectrum stands more than {a.band_db:g} dB above the other recordings' at {band} MHz: "
+                   "a band may be on all the time there (not cut)")
+            print(f"  WARNING {k}: {msg}")
+            m = own[k]
+            m.info["band_check"] = "; ".join(x for x in (m.info.get("band_check"), msg) if x)
+            m.save(os.path.join(a.out, model_file_name(k)))
+            for r in rows:
+                if r["model"] == "own" and r["recording"] == k:
+                    r["check"] = msg if r.get("check") in (None, "ok") else r["check"] + "; " + msg
     if not fit_all:
         raise SystemExit("no recording had usable quiet stretches")
     fs = fs_all.pop()
@@ -206,11 +249,17 @@ def main(argv=None):
              f"band signals (part of the spectrum switched on, such as a video link the burst detector misses) "
              f"{'KEPT' if a.keep_band_signals else 'cut out first (a band at least 2 MHz wide more than ' + str(a.band_db) + ' dB above the floor, relative to the rest of the band)'}.", "",
              "| recording | band signal cut (%) | its band (MHz) | short transmissions found | quiet time cut out (%) | "
-             "quiet ms left to fit | 0 Hz offset (dB) | 0 Hz hump peak (dB) | converter step (x rms) |",
-             "|---|---|---|---|---|---|---|---|---|",
-             *[f"| {r['recording']} | {r['band_signal_cut_pct']} | {r['band_signal_mhz'] or '-'} | {r['events_found']} | "
-               f"{r['quiet_time_cut_pct']} | {r['quiet_ms_fit']} | {r['dc_offset_db']} | {r['dc_peak_db']} | {r['q_step']} |"
+             "quiet ms left to fit | 0 Hz offset (dB) | 0 Hz hump peak (dB) | converter step (x rms) | check |",
+             "|---|---|---|---|---|---|---|---|---|---|",
+             *[f"| {r['recording']} | {r.get('band_signal_cut_pct', '-')} | {r.get('band_signal_mhz') or '-'} | "
+               f"{r.get('events_found', '-')} | {r.get('quiet_time_cut_pct', '-')} | {r.get('quiet_ms_fit', '-')} | "
+               f"{r.get('dc_offset_db', '-')} | {r.get('dc_peak_db', '-')} | {r.get('q_step', '-')} | {r.get('check', 'ok')} |"
                for r in rows if r["model"] == "own"], "",
+             "Check: a band on more than " + f"{a.warn_band_cut:g}" + "% of the quiet time leaves little clean noise; a "
+             "band on (nearly) ALL the time cannot be found inside its recording (the floor needs some clean time) "
+             "and is caught by comparing the fitted spectra of the recordings, which share one receiver. Models "
+             f"fitted on less than 50 ms of clean noise rest on few quiet stretches: their checks are weak evidence. "
+             f"Fit and held-out halves share out whole quiet stretches (each to the half with less noise so far), so no stretch is in both.", "",
              "Each model is fitted on half of a recording's quiet stretches and checked on the other half. "
              f"Match = spectrum within {LIMITS['psd_mean_abs_diff_db']} dB on average, Q/I ratio and I/Q "
              f"correlation within {LIMITS['q_over_i_std_diff']}, and the wobble spread close: median of the "
