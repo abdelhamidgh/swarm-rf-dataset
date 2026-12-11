@@ -40,8 +40,8 @@ import json
 import numpy as np
 from scipy import signal
 
-MODEL_VERSION = 2
-SUPPORTED_VERSIONS = (1, 2)
+MODEL_VERSION = 3
+SUPPORTED_VERSIONS = (1, 2, 3)
 DC_NFFT = 4096          # resolution for the 0 Hz hump (14.6 kHz bins at 60 MS/s)
 DC_HALF_BINS = 32       # the hump is stored for +-32 of those bins (+-470 kHz)
 MIN_WINDOWS = 8          # a stretch needs this many wobble windows to get its own wobble value
@@ -120,6 +120,38 @@ def measure_noise(segments, fs, nfft=256, win_ms=0.06):
 # ---------------------------------------------------------------------------
 # the model
 # ---------------------------------------------------------------------------
+def _check_boxes(boxes):
+    """Validated uneven-box table (or None): each channel's edges strictly increasing."""
+    if not boxes:
+        return None
+    out = {}
+    for c in ("i", "q"):
+        v = boxes.get(c)
+        if not v or len(v.get("edges", [])) == 0:
+            continue
+        e = np.asarray(v["edges"], dtype=np.float64)
+        if not np.all(np.isfinite(e)) or np.any(np.diff(e) <= 0):
+            raise ValueError(f"converter box edges for {c} must be finite and increasing")
+        out[c] = {"kmin": int(v["kmin"]), "edges": [float(x) for x in e]}
+    return out or None
+
+
+def _round_on_grid(v, step, off, boxes=None):
+    """Round values onto the grid (k + off) * step. With `boxes`, the grid values near zero
+    get the measured, uneven boxes; further out (and without boxes) the boxes are even."""
+    u = np.asarray(v, dtype=np.float64) / step - off
+    k = np.round(u)
+    if boxes:
+        e = np.asarray(boxes["edges"])
+        kmin = boxes["kmin"]
+        lo, hi = u < e[0], u >= e[-1]
+        mid = ~(lo | hi)
+        k[mid] = kmin + np.searchsorted(e, u[mid], side="right")
+        k[lo] = np.minimum(k[lo], kmin)
+        k[hi] = np.maximum(k[hi], kmin + len(e))
+    return (k + off) * step
+
+
 class FittedNoise:
     """Noise with a measured spectrum, I/Q imbalance and power wobble.
 
@@ -138,11 +170,19 @@ class FittedNoise:
     dc_bin_hz     bin width of dc_profile
     q_step        converter step in units of the noise rms (0 = no rounding)
     q_offset      [i, q] position of the grid inside one step (0..1)
+    q_boxes       uneven converter boxes near zero (version 3), or None for even boxes:
+                  {"i": {"kmin": k, "edges": [...]}, "q": {...}}. edges[j] is the boundary
+                  between grid values kmin+j and kmin+j+1, in steps; outside the edges the
+                  rounding is even. Real converters do not cut their range into exactly equal
+                  boxes; in several recordings the box around zero is very narrow.
+    q_pre_gain    level of the noise before rounding, relative to the even-box case (version 3):
+                  uneven boxes add more rounding power, so the noise going in is a little weaker
     """
 
     def __init__(self, psd, q_gain=1.0, iq_phase=0.0, wobble_sigma=0.0, wobble_ms=0.06,
                  fs_hz=None, info=None, wobble_sigmas=None, dc_offset=(0.0, 0.0), dc_jitter=0.0,
-                 dc_profile=None, dc_bin_hz=None, q_step=0.0, q_offset=(0.0, 0.0)):
+                 dc_profile=None, dc_bin_hz=None, q_step=0.0, q_offset=(0.0, 0.0), q_boxes=None,
+                 q_pre_gain=1.0):
         psd = np.asarray(psd, dtype=float)
         if psd.ndim != 1 or len(psd) < 2 or np.any(psd < 0) or psd.sum() <= 0:
             raise ValueError("psd must be a 1-D array of >= 2 non-negative values")
@@ -165,6 +205,8 @@ class FittedNoise:
         self.dc_bin_hz = None if dc_bin_hz is None else float(dc_bin_hz)
         self.q_step = float(q_step)
         self.q_offset = (float(q_offset[0]) % 1.0, float(q_offset[1]) % 1.0)
+        self.q_boxes = _check_boxes(q_boxes) if self.q_step > 0 else None
+        self.q_pre_gain = float(q_pre_gain) if self.q_boxes else 1.0
         if self.dc_jitter < 0 or self.q_step < 0:
             raise ValueError("dc_jitter and q_step must be >= 0")
         if abs(self.dc_offset) ** 2 + self.dc_jitter ** 2 >= 0.5:
@@ -231,6 +273,8 @@ class FittedNoise:
         if off_share > 0:
             jit = self.dc_jitter * (rng.standard_normal() + 1j * rng.standard_normal()) / np.sqrt(2)
             out = out + (self.dc_offset + jit) * np.sqrt(power)
+        if self.q_pre_gain != 1.0:
+            out = out * self.q_pre_gain
         return out.astype(np.complex64)
 
     def finish(self, iq, power):
@@ -243,8 +287,9 @@ class FittedNoise:
         if not np.isfinite(step) or step <= 0:
             return iq.astype(np.complex64)
         oi, oq = self.q_offset
-        re = (np.round(iq.real / step - oi) + oi) * step
-        im = (np.round(iq.imag / step - oq) + oq) * step
+        b = self.q_boxes or {}
+        re = _round_on_grid(iq.real, step, oi, b.get("i"))
+        im = _round_on_grid(iq.imag, step, oq, b.get("q"))
         return (re + 1j * im).astype(np.complex64)
 
     def generate_finished(self, n, power, rng, fs=None):
@@ -266,6 +311,10 @@ class FittedNoise:
                                else [round(float(v), 3) for v in self.dc_profile]),
                 "dc_bin_hz": self.dc_bin_hz,
                 "q_step": round(self.q_step, 6), "q_offset": [round(v, 4) for v in self.q_offset],
+                "q_boxes": (None if self.q_boxes is None else
+                            {c: {"kmin": v["kmin"], "edges": [round(float(e), 5) for e in v["edges"]]}
+                             for c, v in self.q_boxes.items()}),
+                "q_pre_gain": round(self.q_pre_gain, 6),
                 "info": self.info}
 
     @classmethod
@@ -275,7 +324,8 @@ class FittedNoise:
         return cls(d["psd"], d["q_gain"], d["iq_phase"], d["wobble_sigma"], d["wobble_ms"],
                    d.get("fs_hz"), d.get("info"), d.get("wobble_sigmas"),
                    d.get("dc_offset", (0.0, 0.0)), d.get("dc_jitter", 0.0), d.get("dc_profile"),
-                   d.get("dc_bin_hz"), d.get("q_step", 0.0), d.get("q_offset", (0.0, 0.0)))
+                   d.get("dc_bin_hz"), d.get("q_step", 0.0), d.get("q_offset", (0.0, 0.0)),
+                   d.get("q_boxes"), d.get("q_pre_gain", 1.0))
 
     def save(self, path):
         with open(path, "w", encoding="utf-8") as f:
@@ -381,8 +431,111 @@ def measure_steps(segments, min_share=0.95, max_levels=4096):
     return gi[0] / rms, gi[1], gq[1]
 
 
+def measure_boxes(model, segments, max_k=8, min_count=50, n_samples=2_000_000, seed=0, min_width=0.01):
+    """The real converter's uneven boxes near zero, for a model that rounds on a grid.
+
+    For each of I and Q: how often the real quiet pieces use each grid value near zero
+    (counted as the model's finish() rounds: grid step q_step x the pieces' rms, offset
+    q_offset), then the box edges that give the model's own noise before rounding (sampled
+    in pieces like the real ones, so wobble and the 0 Hz offset are included) exactly those
+    shares. A value used less than even rounding would give gets a narrow box, one used
+    more a wide box. Only values with at least `min_count` samples on both sides of an
+    edge, and within +-max_k steps, get a measured edge; further out the boxes stay even.
+    Because the shares match, the noise power after rounding matches the real one.
+    The level of the noise before rounding is then chosen so that the boxes further from
+    zero come out even (a real converter's outer boxes are), which keeps strong signals on
+    the right scale. Returns (q_boxes table or None, pre_gain)."""
+    if model.q_step <= 0:
+        return None, 1.0
+    segs = [np.asarray(s) for s in segments]
+    x = np.concatenate(segs).astype(np.complex128)
+    rms = float(np.sqrt(np.mean(np.abs(x) ** 2)))
+    if rms <= 0:
+        return None, 1.0
+    rng = np.random.default_rng(seed)
+    pre, total = [], 0
+    while total < n_samples:                        # the model's noise before rounding, in pieces
+        for s in segs:
+            pre.append(model.generate(max(len(s), 256), 1.0, rng))
+            total += len(pre[-1])
+            if total >= n_samples:
+                break
+    pre = np.concatenate(pre).astype(np.complex128)
+    found = {}
+    for c, real, gen, off in (("i", x.real, pre.real, model.q_offset[0]),
+                              ("q", x.imag, pre.imag, model.q_offset[1])):
+        k = np.round(real / (model.q_step * rms) - off).astype(np.int64)
+        g = gen / model.q_step                       # the model's noise in steps (power 1), before the gain
+        n = len(k)
+        ks, gq = [], []
+        for kk in range(-max_k - 1, max_k + 1):
+            below = int(np.sum(k <= kk))
+            if below >= min_count and n - below >= min_count:
+                ks.append(kk)
+                gq.append(float(np.quantile(g, below / n)))
+        if len(ks) >= 2:
+            inside = float(np.mean((k > ks[0]) & (k <= ks[-1])))   # share of samples the edges decide
+            found[c] = (np.array(ks), np.array(gq), off, inside)
+    if not found:
+        return None, 1.0
+    # pre-rounding gain a: edges a*g - off should sit at k + 0.5 away from zero
+    num = den = 0.0
+    for lim in (2.5, 1.5):
+        num = den = 0.0
+        for ks, gq, off, _ in found.values():
+            sel = np.abs(ks + 0.5) >= lim
+            num += float(np.sum(gq[sel] * (ks[sel] + 0.5 + off)))
+            den += float(np.sum(gq[sel] ** 2))
+        if den > 0:
+            break
+    a = num / den if den > 0 else 1.0
+    # the gain may only change when the measured boxes decide nearly every sample (coarse
+    # steps): with fine steps most samples are rounded evenly further out, and a gain there
+    # would just change the noise power
+    if not (0.5 <= a <= 1.5) or min(v[3] for v in found.values()) < 0.99:
+        a = 1.0
+    out = {}
+    for c, (ks, gq, off, _) in found.items():
+        e = np.maximum.accumulate(a * gq - off)
+        for j in range(1, len(e)):                   # strictly increasing, no empty box
+            e[j] = max(e[j], e[j - 1] + min_width)
+        out[c] = {"kmin": int(ks[0]), "edges": [float(v) for v in e]}
+    return out, a
+
+
+def _match_spectrum(model, segments, fs, target, nfft, seed, rounds=7, max_samples=6_000_000):
+    """The model's spectrum shape corrected so that its FINISHED noise (rounded, with uneven
+    boxes) shows the measured spectrum `target`. Rounds of: generate pieces like the real
+    ones, measure, scale each bin by target / measured; the best round is kept. Uneven boxes
+    spread part of the power over the whole band, so each round closes only part of the gap
+    in the quiet parts of the band. The bins at 0 Hz are left to the 0 Hz model part."""
+    psd = np.array(model.psd, dtype=np.float64)
+    target = np.asarray(target, dtype=np.float64)
+    c = len(psd) // 2
+    keep = np.zeros(len(psd), bool)
+    keep[c - 1:c + 2] = True
+    like, total = [], 0
+    for sg in segments:
+        like.append(sg)
+        total += len(sg)
+        if total >= max_samples:
+            break
+    best, best_err = psd / psd.mean(), np.inf
+    for r in range(rounds):
+        model.psd = psd / psd.mean()
+        got = measure_noise(generate_like(model, like, np.random.default_rng(seed + r)), fs, nfft=nfft)["psd"]
+        err = float(np.mean(np.abs(10 * np.log10(np.maximum(got, 1e-12) / np.maximum(target, 1e-12)))[~keep]))
+        if err < best_err:
+            best, best_err = model.psd.copy(), err
+        ratio = np.clip(target / np.maximum(got, 1e-12), 0.5, 2.0)
+        ratio[keep] = 1.0
+        psd = psd * ratio
+    model.psd = best
+    return best
+
+
 def fit_noise(segments, fs, nfft=256, win_ms=0.06, remove_lines=False, seed=0,
-              varying_wobble=True, dc=True, steps=True):
+              varying_wobble=True, dc=True, steps=True, boxes=True):
     """Fit a FittedNoise to quiet pieces (list of complex arrays) sampled at `fs`.
 
     remove_lines: also smooth away narrow lines (other signals in the air). The DC
@@ -392,10 +545,12 @@ def fit_noise(segments, fs, nfft=256, win_ms=0.06, remove_lines=False, seed=0,
     number for all; stretches shorter than MIN_WINDOWS wobble windows are not used for it.
     dc: also fit the 0 Hz offset and hump (measure_dc). steps: also fit the converter grid
     (measure_steps). Both default on; turn them off for a version-1 style model.
+    boxes: also fit the converter's uneven boxes near zero (measure_boxes; needs steps).
     """
     m = measure_noise(segments, fs, nfft=nfft, win_ms=win_ms)
     psd, line_bins = _remove_lines(m["psd"], keep_dc=False) if remove_lines else \
         _remove_lines(m["psd"], threshold_db=np.inf, keep_dc=False)
+    psd_measured = np.array(psd, dtype=np.float64)       # what the finished noise should show
     q_gain = m["q_over_i_std"]
     iq_phase = float(np.arcsin(np.clip(m["iq_corr"], -0.99, 0.99)))
 
@@ -431,8 +586,20 @@ def fit_noise(segments, fs, nfft=256, win_ms=0.06, remove_lines=False, seed=0,
                  "dc_jitter_db": float(10 * np.log10(dc_jit ** 2 + 1e-30)),
                  "dc_peak_db": None if dc_prof is None else float(dc_prof[len(dc_prof) // 2]),
                  "q_step": q_step})
-    return FittedNoise(psd, q_gain, iq_phase, typical, win_ms, fs, info, sigmas,
-                       (dc_off.real, dc_off.imag), dc_jit, dc_prof, dc_bin, q_step, (qo_i, qo_q))
+    model = FittedNoise(psd, q_gain, iq_phase, typical, win_ms, fs, info, sigmas,
+                        (dc_off.real, dc_off.imag), dc_jit, dc_prof, dc_bin, q_step, (qo_i, qo_q))
+    if boxes and q_step > 0:
+        table, gain = measure_boxes(model, segments, seed=seed + 7)
+        model.q_boxes = _check_boxes(table)
+        model.q_pre_gain = gain if model.q_boxes else 1.0
+        model.info["q_pre_gain"] = model.q_pre_gain
+        if model.q_boxes:
+            # uneven boxes add more (and not quite flat) rounding noise than the even floor
+            # taken out above: match the finished noise's spectrum to the measured one
+            model.psd = _match_spectrum(model, segments, fs, psd_measured, nfft, seed + 11)
+            model.info["spectrum_matched_after_boxes"] = True
+    model.info["uneven_boxes"] = model.q_boxes is not None
+    return model
 
 
 def compare(real, generated):

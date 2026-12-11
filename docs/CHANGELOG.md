@@ -1,3 +1,39 @@
+# 2026-12-11 — Level 1 noise: model version 3, uneven converter boxes (Member 1)
+
+1. **Why.** A classifier still told real quiet noise from fitted noise by its amplitude shape
+   (test A, 99%). Real noise has flatter tails than Gaussian in most recordings (excess
+   kurtosis of I about -0.7 to -0.9 on Inspire 2, Mavic Pro and Mavic 2, -0.25 on AIR_0010_01
+   and DIS_0010_01) and spikier ones on the Mavic Mini (+0.6 to +0.7); the model gave 0.
+2. **Cause.** `scripts/diagnose_amplitude.py`: no steady tones; every 3.75 MHz sub-band is
+   Gaussian, only the full band is not, so the cause sits on single sample values, and it is
+   strongest where the converter step is coarse. `scripts/diagnose_levels.py`: the converter
+   does not cut its range into equal boxes. In the Inspire 2, Mavic Pro and Mavic 2 recordings
+   the value at zero is used about 1% as often as even rounding would give and its neighbours
+   far more; the Mavic Mini shows the opposite. Plain even rounding gives a kurtosis of about 0.
+3. **Model.** `fit_noise()` measures, for I and Q, how often the real quiet noise uses each
+   converter value near zero (up to +-8 steps, where there are enough samples) and sets box
+   edges that give the model's own noise exactly those shares. The level of the noise before
+   rounding (`q_pre_gain`) is set so that the boxes further out come out even, which keeps
+   strong signals on the right scale; there `finish()` rounds evenly as before. The noise
+   power after rounding still matches the asked SNR (tested within 0.1 dB). The level may
+   only change where the measured boxes decide nearly every sample (coarse steps); with fine
+   steps (Air 2S AIR_0010_00, Parrot Disco DIS_0010_00) it stays, or the power would drift
+   (a first version gave DIS_0010_00 0.46 dB too little noise).
+4. **Spectrum.** Uneven boxes add much more rounding noise than the even floor the fit takes
+   out of the spectrum (on the coarse recordings the noise before rounding is at about 0.8 of
+   the level), which flattened the model's spectrum: test A's spectrum group rose from 87% to
+   97% and the detector's spectral-flatness feature shifted. The fit now corrects the
+   spectrum shape over a few rounds until the finished noise shows the measured spectrum
+   (on a fake converter: 0.14 dB -> 0.07 dB mean difference; even boxes: unchanged).
+5. **File format.** Model version 3 adds `q_boxes` and `q_pre_gain`. Version 1 and 2 files
+   still load and round with even boxes. `fit_noise_model.py --no-uneven-boxes` gives the
+   version-2 rounding. The fit report shows the boxes and the held-out kurtosis, real and
+   model; the data card names the uneven boxes only when they are in use.
+6. **Tests.** A fake converter with a narrow (or wide) box at zero: the edges come back, the
+   model copies its kurtosis and keeps the power; an even converter gives even boxes; strong
+   signals are rounded as before; the spectrum shape is kept; fine steps keep the power;
+   saving and loading; version-2 files; data card.
+
 # 2026-12-11 — Level 1 noise: fit only on the true receiver noise (Member 1)
 
 1. **Why.** Two Inspire 2 and Mavic Pro recordings showed a power that jumps between two

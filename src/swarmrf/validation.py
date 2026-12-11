@@ -129,13 +129,14 @@ def validate(labels_df, iq_dir, fs, outdir, cfg):
 
 
 def _fitted_model_parts(path):
-    """Which version-2 parts the fitted model(s) at `path` (one file or a folder) use:
-    (has_dc, has_steps). has_dc: a 0 Hz offset or hump; has_steps: a converter grid.
-    Files that do not load count as neither (version 1)."""
+    """Which version-2/3 parts the fitted model(s) at `path` (one file or a folder) use:
+    (has_dc, has_steps, has_boxes). has_dc: a 0 Hz offset or hump; has_steps: a converter
+    grid; has_boxes: uneven converter boxes near zero. Files that do not load count as
+    none of them (version 1)."""
     from .noise_model import FittedNoise
     files = ([os.path.join(path, f) for f in sorted(os.listdir(path)) if f.endswith(".json")]
              if os.path.isdir(path) else [path])
-    has_dc = has_steps = False
+    has_dc = has_steps = has_boxes = False
     for f in files:
         try:
             m = FittedNoise.load(f)
@@ -143,10 +144,11 @@ def _fitted_model_parts(path):
             continue
         has_dc = has_dc or m.dc_profile is not None or m.dc_offset != 0 or m.dc_jitter > 0
         has_steps = has_steps or m.q_step > 0
-    return has_dc, has_steps
+        has_boxes = has_boxes or getattr(m, "q_boxes", None) is not None
+    return has_dc, has_steps, has_boxes
 
 
-def _fitted_limits_text(has_dc, has_steps):
+def _fitted_limits_text(has_dc, has_steps, has_boxes=False):
     """Data-card lines on what the fitted noise does and does not copy, for the parts in use."""
     wobble = "- Fitted noise changes its power (wobble) in 0.06 ms steps, not smoothly.\n"
     if not (has_dc or has_steps):                                  # a version-1 model
@@ -172,11 +174,20 @@ def _fitted_limits_text(has_dc, has_steps):
         text += ("- The examples are NOT rounded onto converter (ADC) steps (fitted with\n"
                  "  --no-steps, or no regular grid was found), although the real quiet parts are\n"
                  "  coarsely quantised in several recordings.\n")
+    if has_steps and has_boxes:
+        text += ("- The rounding copies the real converter's uneven boxes near zero (model version 3):\n"
+                 "  in several recordings the box around zero is very narrow, which gives the\n"
+                 "  real quiet parts flatter (or, in the Mavic Mini recordings, spikier) tails\n"
+                 "  than Gaussian. Further from zero the boxes are even (see fit_report.md).\n")
     text += wobble
-    text += ("- Fitted noise is Gaussian" + (" before rounding" if has_steps else "") + ". Some recordings' quiet\n"
-             "  parts have flatter or spikier tails than Gaussian, which the model does not\n"
-             "  copy. They also hold other radios' short packets, which were cut out before\n"
-             "  fitting and are not in the noise.\n")
+    if has_steps and has_boxes:
+        text += ("- Fitted noise is Gaussian before rounding. The real quiet parts also hold other\n"
+                 "  radios' short packets, which were cut out before fitting and are not in the noise.\n")
+    else:
+        text += ("- Fitted noise is Gaussian" + (" before rounding" if has_steps else "") + ". Some recordings' quiet\n"
+                 "  parts have flatter or spikier tails than Gaussian, which the model does not\n"
+                 "  copy. They also hold other radios' short packets, which were cut out before\n"
+                 "  fitting and are not in the noise.\n")
     return text
 
 
