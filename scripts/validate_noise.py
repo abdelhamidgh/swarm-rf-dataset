@@ -39,7 +39,7 @@ from swarmrf.config import Config                                          # noq
 from swarmrf.io import load_conditioned, read_catalog                      # noqa: E402
 from swarmrf.noise import awgn                                             # noqa: E402
 from swarmrf.noise_model import (FittedNoise, measure_steps, model_file_name,  # noqa: E402
-                                 quiet_segments, recording_model_names, remove_events)
+                                 quiet_segments, recording_model_names, clean_like_fit)
 from swarmrf.synthesis import generate_packet                              # noqa: E402
 from swarmrf.validation import _features as detector_features              # noqa: E402
 
@@ -88,15 +88,18 @@ def unseen_quiet(iq, mask, fs, skip_ms):
     return out
 
 
-def chunks(pieces, n, max_chunks, rng):
+def chunks(pieces, n, max_chunks, rng, groups=None):
     """Up to `max_chunks` pieces of exactly n samples, spread over all stretches.
-    Returns (chunks, stretch_index) - chunks from one stretch share an index."""
+    Returns (chunks, group) - chunks from one stretch share a group. `groups` gives each
+    piece's original quiet stretch when the pieces were cut out of stretches (band signals,
+    packets), so slices of one stretch never land in both training and test folds."""
     cand = [(k, a) for k, p in enumerate(pieces) for a in range(0, len(p) - n + 1, n)]
     if not cand:
         return [], []
     pick = rng.choice(len(cand), size=min(max_chunks, len(cand)), replace=False)
     pick.sort()
-    return [pieces[cand[i][0]][cand[i][1]:cand[i][1] + n] for i in pick], [cand[i][0] for i in pick]
+    g = (lambda k: groups[k]) if groups is not None else (lambda k: k)
+    return [pieces[cand[i][0]][cand[i][1]:cand[i][1] + n] for i in pick], [g(cand[i][0]) for i in pick]
 
 
 # ----------------------------------------------------------------------------- test A features
@@ -219,15 +222,16 @@ def main(argv=None):
         n = int(round(a.chunk_ms * 1e-3 * fs))
         raw = unseen_quiet(iq, mask, fs, a.skip_ms)
         del iq, mask
-        clean, ev = remove_events(raw, fs)
+        clean, origin, bs, ev = clean_like_fit(raw, fs, model)   # cleaned as this model was fitted
         raw_c, raw_g = chunks(raw, n, a.chunks, rng)
-        cln_c, cln_g = chunks(clean, n, a.chunks, rng)
+        cln_c, cln_g = chunks(clean, n, a.chunks, rng, groups=origin)
         if len(raw_c) < 20 or len(cln_c) < 20:
             print(f"  {name}: only {len(raw_c)} unseen 1 ms pieces, skipped")
             continue
         unseen_ms = sum(map(len, raw)) / fs * 1e3
         q_power = float(np.median([np.mean(np.abs(c) ** 2) for c in cln_c]))
         level_rows.append({"recording": name, "drone": r["drone_model"], "unseen_quiet_ms": round(unseen_ms, 1),
+                           "band_signal_cut_pct": round(100 * bs["removed_fraction"], 1),
                            "quiet_power_db_vs_message": round(10 * np.log10(q_power / cfg.msg_power), 1),
                            "other_radio_share_pct": round(100 * ev["removed_fraction"], 1)})
 
@@ -252,11 +256,12 @@ def main(argv=None):
         f_fit_raw = [feats(c, fs) for c in gen_like(raw_c, "fitted")]
         f_wht = [feats(c, fs) for c in gen_like(cln_c, "white")]
         g_cln, g_raw = np.array(cln_g), np.array(raw_g)
-        for compare, real_f, other_f, gr in [("fitted vs real (packets cut out)", f_cln, f_fit, g_cln),
-                                             ("old fitted vs real (packets cut out)", f_cln, f_old, g_cln),
+        for compare, real_f, other_f, gr in [("fitted vs real (signals cut out)", f_cln, f_fit, g_cln),
+                                             ("old fitted vs real (signals cut out)", f_cln, f_old, g_cln),
                                              ("fitted vs real (as recorded)", f_raw, f_fit_raw, g_raw),
-                                             ("white vs real (packets cut out)", f_cln, f_wht, g_cln)]:
-            row = {"recording": name, "comparison": compare}
+                                             ("white vs real (signals cut out)", f_cln, f_wht, g_cln)]:
+            row = {"recording": name, "comparison": compare, "n_pieces": len(real_f),
+                   "n_stretches": len(set(gr.tolist()))}
             for grp in GROUPS:
                 row[grp] = two_sample(real_f, other_f, gr, gr, [grp])
             row["all_but_levels"] = two_sample(real_f, other_f, gr, gr, [g for g in GROUPS if g != "levels"])
@@ -264,7 +269,7 @@ def main(argv=None):
             A_rows.append(row)
 
         # ---- test B: same messages in real, fitted and white noise of the same power
-        for c in raw_c:
+        for c in raw_c:                                 # test B: real noise as recorded
             pw = float(np.mean(np.abs(c) ** 2))
             noise = {"real": c.astype(np.complex64),
                      "fitted": model.generate(len(c), pw, rng, fs=fs),
@@ -331,10 +336,10 @@ def main(argv=None):
     labels = [GROUP_TEXT[g].split(" (")[0] for g in GROUPS] + ["all except\nconverter steps", "all features"]
     fig, ax = plt.subplots(figsize=(8, 3.8))
     w = 0.2
-    for k, (comp, col) in enumerate([("fitted vs real (packets cut out)", "#55A868"),
-                                     ("old fitted vs real (packets cut out)", "#A8D5B0"),
+    for k, (comp, col) in enumerate([("fitted vs real (signals cut out)", "#55A868"),
+                                     ("old fitted vs real (signals cut out)", "#A8D5B0"),
                                      ("fitted vs real (as recorded)", "#4C72B0"),
-                                     ("white vs real (packets cut out)", "#999999")]):
+                                     ("white vs real (signals cut out)", "#999999")]):
         m = A[A.comparison == comp][cols].mean()
         ax.bar(np.arange(len(cols)) + (k - 1.5) * w, m.values * 100, w, color=col, label=comp)
     ax.axhline(50, color="k", lw=0.8, ls=":")
@@ -369,10 +374,10 @@ def main(argv=None):
     plt.close(fig)
 
     # ---------------------------------------------------------------- report
-    mfit = A[A.comparison == "fitted vs real (packets cut out)"]
-    mold = A[A.comparison == "old fitted vs real (packets cut out)"]
+    mfit = A[A.comparison == "fitted vs real (signals cut out)"]
+    mold = A[A.comparison == "old fitted vs real (signals cut out)"]
     mraw = A[A.comparison == "fitted vs real (as recorded)"]
-    mwht = A[A.comparison == "white vs real (packets cut out)"]
+    mwht = A[A.comparison == "white vs real (signals cut out)"]
     gap = (B.fitted - B.real) * 100
     tr_gap = (B.train_fitted_test_real - B.real) * 100
     L = ["# Noise validation: fitted noise against real recorded noise", "",
@@ -382,14 +387,17 @@ def main(argv=None):
          "## Test A: can a classifier tell them apart?", "",
          "Each generated piece has the same length and power as a real one, so only the noise's character "
          "differs. Balanced accuracy, mean over recordings (50% = cannot tell apart):", "",
-         "| Feature group | fitted vs real (packets cut out) | old fitted (no 0 Hz, no steps) | fitted vs real (as recorded) | white vs real |",
+         "| Feature group | fitted vs real (signals cut out) | old fitted (no 0 Hz, no steps) | fitted vs real (as recorded) | white vs real |",
          "|---|---|---|---|---|"]
     for g in cols:
         name = GROUP_TEXT.get(g, {"all_but_levels": "all except converter steps", "all": "all features"}.get(g))
         f1, f0, f2, f3 = mfit[g].mean(), mold[g].mean(), mraw[g].mean(), mwht[g].mean()
         L.append(f"| {name} | {f1*100:.0f}% ({verdict_a(f1)}) | {f0*100:.0f}% | {f2*100:.0f}% | {f3*100:.0f}% |")
-    L += ["", "Per recording (fitted vs real, packets cut out; all except converter steps / all features):", ""]
-    L += [f"- {r.recording}: {r.all_but_levels*100:.0f}% / {r.all*100:.0f}%" for r in mfit.itertuples()]
+    L += ["", "Per recording (fitted vs real, signals cut out; all except converter steps / all features; "
+          "1 ms pieces from how many quiet stretches):", ""]
+    L += [f"- {r.recording}: {r.all_but_levels*100:.0f}% / {r.all*100:.0f}% ({r.n_pieces} pieces from "
+          f"{r.n_stretches} stretches{'; few pieces: weak evidence either way' if r.n_pieces < 50 or r.n_stretches < 10 else ''})"
+          for r in mfit.itertuples()]
     L += ["", "## Test B: does detection behave the same?", "",
           "The same messages at the same places in real, fitted and white noise of the same power; "
           "the dataset's baseline detector (five features, logistic regression), trained and tested on "
@@ -408,14 +416,20 @@ def main(argv=None):
           f"- Training on fitted noise and testing on real noise changes the score by {tr_gap.mean():+.1f} points "
           f"on average compared with training on real noise.", "",
           "## Real noise levels (for reference)", "",
-          "| Recording | Drone | Unseen quiet time | Quiet noise vs message power | Other radios (time cut) |",
-          "|---|---|---|---|---|"]
-    L += [f"| {r['recording']} | {r['drone']} | {r['unseen_quiet_ms']:g} ms | {r['quiet_power_db_vs_message']:+.1f} dB | "
-          f"{r['other_radio_share_pct']:g}% |" for r in level_rows]
+          "| Recording | Drone | Unseen quiet time | Band signals (time cut) | Quiet noise vs message power | Other radios (time cut) |",
+          "|---|---|---|---|---|---|"]
+    L += [f"| {r['recording']} | {r['drone']} | {r['unseen_quiet_ms']:g} ms | {r['band_signal_cut_pct']:g}% | "
+          f"{r['quiet_power_db_vs_message']:+.1f} dB | {r['other_radio_share_pct']:g}% |" for r in level_rows]
     L += ["", "Notes:",
           "- Test A uses a simple linear classifier on summary features; a stronger classifier may find more "
           "differences. A high score in one group shows WHAT differs; it does not by itself mean the noise is "
           "unusable.",
+          "- Test B uses the real noise as recorded (band signals and packets included). 'Signals cut out' in "
+          "test A means the same cleaning as the model's fit, with the settings stored in its file: band signals "
+          "(switched-on bands the burst detector misses) and other radios' packets removed. Test A's folds keep "
+          "whole quiet stretches together, also when the cuts split a stretch into several pieces.",
+          "- A recording with few pieces (under 50, or from under 10 stretches) gives weak evidence: 'cannot "
+          "tell apart' there may only mean there was too little data.",
           "- Test B uses 1 ms pieces of quiet noise, not full 5 ms examples with drone bursts, so its scores "
           "are not comparable to the dataset sweep; only the real-vs-fitted comparison matters here.",
           "- In test B, real noise plus a message is rounded onto that piece's own converter grid, and fitted "
