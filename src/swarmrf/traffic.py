@@ -150,7 +150,7 @@ def _poisson_times(rate_per_s, duration_s, rng):
         out.append(t)
 
 
-def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2)):
+def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2), chain=None):
     """Run the traffic simulation and add every transmitted message to the stream."""
     N = len(combined_iq)
     dur = N / fs
@@ -197,7 +197,9 @@ def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2)):
         request(t, sender, MsgType.TASK_ASSIGN, int(rng.choice([d for d in drones if d != sender])))
 
     iq = combined_iq.copy()
-    amp = np.sqrt(cfg.msg_power)
+    if chain is None:                  # Phase A message chain (all steps off by default:
+        from .realism import MessageChain   # then it is exactly sqrt(msg_power) * pkt)
+        chain = MessageChain(cfg, fs)
     log, sent_by_id, acked_by = [], {}, {}
 
     def drop(m, reason):
@@ -230,13 +232,13 @@ def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2)):
         bits = np.array([int(b) for b in msg.build_on_air_bits()])
         pkt = _qpsk_shape(bits, cfg.sps, cfg.rrc_beta)
         end = start + len(pkt)
-        iq[start:end] += (amp * pkt).astype(np.complex64)
+        add, info = chain.apply(pkt, node)
+        iq[start:end] += add
         chan.free_at = end + guard
         rec = {"inserted": True, "skip_reason": "", "msg_id": m["id"], "msg_type": mt.value,
                "src_id": node, "dst_id": m["dst"], "seq_no": m["seq_no"], "retry": m["retry"],
                "pkt_start": int(start), "pkt_end": int(end), "ready_sample": m["ready"],
-               "msg_power": float(cfg.msg_power), "mac": cfg.mac,
-               "payload_hex": msg.payload.hex()}
+               "mac": cfg.mac, "payload_hex": msg.payload.hex(), **info}
         if cfg.mac == "tdma":
             k = start // chan.slot
             rec.update({"slot_index": int(k), "slot_owner": chan.slot_owner(k)})

@@ -76,7 +76,7 @@ def gap_background_power(iq, s, e):
     return float(np.mean(np.abs(iq[s:e]) ** 2)) + 1e-12
 
 
-def synthesize_and_insert(combined_iq, gap_list, cfg, rng, fs):
+def synthesize_and_insert(combined_iq, gap_list, cfg, rng, fs, chain=None):
     """Insert protocol messages into a subset of the silent gaps (CLEAN).
 
     Clean means: no noise is added and every message has the same, fixed
@@ -96,7 +96,9 @@ def synthesize_and_insert(combined_iq, gap_list, cfg, rng, fs):
     """
     iq = combined_iq.copy()
     margin = int(0.1e-3 * fs)          # keep 0.1 ms away from the gap edges
-    amp = np.sqrt(cfg.msg_power)       # power = amplitude squared
+    if chain is None:                  # Phase A message chain (all steps off by default:
+        from .realism import MessageChain   # then it is exactly sqrt(msg_power) * packet)
+        chain = MessageChain(cfg, fs)
     slot_len = int(cfg.slot_ms * 1e-3 * fs)
     seq = {1: 0, 2: 0}                 # each drone counts its own messages (like a real radio)
     insertions = []
@@ -128,13 +130,13 @@ def synthesize_and_insert(combined_iq, gap_list, cfg, rng, fs):
             else:
                 background = gap_background_power(iq, s, e)
                 offset = lo + int(rng.integers(0, hi - lo - plen + 1))
-                iq[offset:offset + plen] += (amp * packet).astype(np.complex64)
+                add, info = chain.apply(packet, src)
+                iq[offset:offset + plen] += add
                 rec.update({"inserted": True, "skip_reason": "",
                             "msg_type": name, "src_id": src, "dst_id": dst,
                             "seq_no": seq[src] % 256,
                             "pkt_start": int(offset), "pkt_end": int(offset + plen),
-                            "msg_power": float(cfg.msg_power),
-                            "gap_background_power": background})
+                            "gap_background_power": background, **info})
                 seq[src] += 1
         insertions.append(rec)
 
