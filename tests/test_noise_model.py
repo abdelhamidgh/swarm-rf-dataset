@@ -547,3 +547,179 @@ def test_data_card_names_only_the_parts_in_use(tmp_path, dc, steps):
         assert ("NOT rounded onto converter (ADC) steps" in card) == (not steps)
     else:                                                       # reads as a version-1 model
         assert "leaves out any receiver spike at 0 Hz" in card and not rounds
+
+
+# --- band signals (a switched-on band, e.g. a video link the burst detector misses) -----
+from scipy import signal  # noqa: E402
+
+
+def _coloured(rng, n):
+    w = rng.standard_normal(n) + 1j * rng.standard_normal(n)
+    return (signal.lfilter([1, 0.5], [1, -0.3], w) * 0.05).astype(np.complex64)
+
+
+def _band(rng, n, centre_hz, half_width_hz, power):
+    h = signal.firwin(129, half_width_hz, fs=FS)
+    v = signal.lfilter(h, 1, rng.standard_normal(n) + 1j * rng.standard_normal(n))
+    v = v * np.exp(2j * np.pi * centre_hz / FS * np.arange(n))
+    return v / np.sqrt(np.mean(np.abs(v) ** 2)) * np.sqrt(power)
+
+
+def test_band_signal_is_cut_out_and_its_band_reported():
+    from swarmrf.noise_model import remove_band_signals
+    rng = np.random.default_rng(21)
+    n = 600_000
+    x = _coloured(rng, n)
+    on = np.zeros(n, bool)
+    on[100_000:250_000] = True
+    on[400_000:500_000] = True
+    y = x + (_band(rng, n, -1e6, 5e6, 2.0 * np.mean(np.abs(x) ** 2)) * on).astype(np.complex64)
+    clean, st = remove_band_signals([y], FS)
+    assert 0.40 < st["removed_fraction"] < 0.50                 # 42% on, plus a small margin
+    assert st["n_band_events"] == 2
+    lo, hi = [float(v) for v in st["band_mhz"].split(" to ")]
+    assert -8 < lo < -4 and 2 < hi < 6                          # about -6 to +4 MHz
+    kept = np.concatenate(clean)
+    assert np.mean(np.abs(kept) ** 2) == pytest.approx(np.mean(np.abs(x) ** 2), rel=0.1)
+
+
+def test_whole_band_level_changes_and_plain_noise_are_kept():
+    from swarmrf.noise_model import remove_band_signals
+    rng = np.random.default_rng(22)
+    n = 600_000
+    steps = np.where((np.arange(n) // 60_000) % 2 == 0, 1.0, 0.6).astype(np.float32)
+    for pieces in ([_coloured(rng, n) * steps], [_coloured(rng, n) for _ in range(3)]):
+        clean, st = remove_band_signals(pieces, FS)
+        assert st["removed_fraction"] == 0.0 and st["band_mhz"] == ""
+        assert len(clean) == len(pieces)
+
+
+# --- uneven converter boxes (model version 3) ------------------------------------
+def _uneven_adc_pieces(rng, edges, kmin, n_pieces=40, n=60_000, step_sigma=0.78):
+    """Coloured noise rounded by a converter whose boxes near zero are uneven."""
+    from swarmrf.noise_model import _round_on_grid
+    base = FittedNoise(np.where(np.abs(np.fft.fftshift(np.fft.fftfreq(256))) < 0.4, 1.0, 0.1),
+                       0.97, 0.02, 0.05, 0.06, FS)
+    box = {"kmin": kmin, "edges": edges} if edges else None
+    step = step_sigma * np.sqrt(0.5)                             # INS/MA1/MAV-like: 0.78 sigma
+    out = []
+    for _ in range(n_pieces):
+        x = base.generate(n, 1.0, rng)
+        out.append((_round_on_grid(x.real, step, 0.0, box)
+                    + 1j * _round_on_grid(x.imag, step, 0.0, box)).astype(np.complex64))
+    return out
+
+
+def _kurt(v):
+    v = v - v.mean()
+    return float(np.mean(v ** 4) / np.mean(v ** 2) ** 2 - 3)
+
+
+@pytest.mark.parametrize("edges, kurt_sign", [([-1.5, -0.025, 0.025, 1.5], -1),   # narrow zero box
+                                              ([-1.5, -0.9, 0.9, 1.5], +1)])      # wide zero box
+def test_fit_finds_uneven_converter_boxes_and_copies_the_tails(edges, kurt_sign):
+    rng = np.random.default_rng(31)
+    pieces = _uneven_adc_pieces(rng, edges, -2)
+    real = np.concatenate(pieces)
+    m = fit_noise(pieces, FS)
+    assert m.q_boxes is not None
+    e = np.asarray(m.q_boxes["i"]["edges"])
+    k = m.q_boxes["i"]["kmin"] + 1 + np.arange(len(e))          # e[j] sits below grid value k[j]
+    for kk, want in zip((-1, 0, 1, 2), edges):                   # the true uneven edges come back
+        assert e[k == kk][0] == pytest.approx(want, abs=0.06)
+    far = np.abs(k - 0.5) >= 2.5
+    assert np.all(np.abs(e[far] - (k[far] - 0.5)) < 0.1)         # further out: even boxes
+    gen = np.concatenate([m.generate_finished(60_000, 1.0, rng) for _ in range(40)])
+    kr, kg = _kurt(real.real), _kurt(gen.real)
+    assert np.sign(kr) == kurt_sign and abs(kr) > 0.5
+    assert kg == pytest.approx(kr, abs=0.05)                     # the model copies the tails
+    assert np.mean(np.abs(gen) ** 2) == pytest.approx(1.0, rel=0.01)   # power as asked
+
+
+def test_even_converter_gives_even_boxes():
+    rng = np.random.default_rng(32)
+    m = fit_noise(_uneven_adc_pieces(rng, None, 0), FS)
+    e = np.asarray(m.q_boxes["i"]["edges"])
+    k = m.q_boxes["i"]["kmin"] + 1 + np.arange(len(e))
+    assert np.all(np.abs(e - (k - 0.5)) < 0.06)
+    assert m.q_pre_gain == pytest.approx(1.0, abs=0.01)
+    gen = np.concatenate([m.generate_finished(60_000, 1.0, rng) for _ in range(20)])
+    assert abs(_kurt(gen.real)) < 0.05
+
+
+def test_uneven_boxes_keep_the_snr_and_leave_strong_signals_alone():
+    rng = np.random.default_rng(33)
+    m = fit_noise(_uneven_adc_pieces(rng, [-1.5, -0.025, 0.025, 1.5], -2), FS)
+    for snr_db in (10, 0, -10):
+        noisy = add_noise(np.zeros(2_000_000, np.complex64), snr_db, np.random.default_rng(34),
+                          ref_power=1.0, model=m)
+        assert abs(10 * np.log10(1.0 / np.mean(np.abs(noisy) ** 2)) - snr_db) < 0.1
+    power = 0.01
+    step = m.q_step * np.sqrt(power)
+    big = (np.array([40.3, -55.7, 123.1]) + m.q_offset[0]) * step          # far outside the boxes
+    out = m.finish(big + 0j, power).real
+    even = (np.round(big / step - m.q_offset[0]) + m.q_offset[0]) * step
+    assert np.allclose(out, even, rtol=1e-5)
+
+
+def test_uneven_boxes_are_saved_and_version_2_files_still_load(tmp_path):
+    rng = np.random.default_rng(35)
+    m = fit_noise(_uneven_adc_pieces(rng, [-1.5, -0.025, 0.025, 1.5], -2, n_pieces=20), FS)
+    m.save(tmp_path / "m.json")
+    back = FittedNoise.load(tmp_path / "m.json")
+    assert back.q_boxes["i"]["kmin"] == m.q_boxes["i"]["kmin"]
+    assert np.allclose(back.q_boxes["i"]["edges"], m.q_boxes["i"]["edges"], atol=1e-4)
+    assert back.q_pre_gain == pytest.approx(m.q_pre_gain, abs=1e-5)
+    d = m.to_dict()
+    d.update(model_version=2)
+    for key in ("q_boxes", "q_pre_gain"):
+        d.pop(key)
+    old = FittedNoise.from_dict(d)
+    assert old.q_boxes is None and old.q_pre_gain == 1.0
+    x = np.array([0.01, -0.02, 0.3]) + 0j
+    step = old.q_step * np.sqrt(0.01)
+    assert np.allclose(old.finish(x, 0.01).real,
+                       (np.round(x.real / step - old.q_offset[0]) + old.q_offset[0]) * step)
+    with pytest.raises(ValueError):
+        _with(m, q_boxes={"i": {"kmin": 0, "edges": [0.5, 0.2]}})          # edges must increase
+
+
+def test_data_card_mentions_uneven_boxes_only_when_used(tmp_path):
+    rng = np.random.default_rng(36)
+    m = fit_noise(_uneven_adc_pieces(rng, [-1.5, -0.025, 0.025, 1.5], -2, n_pieces=10), FS)
+    with_boxes = _card_for(tmp_path, m)
+    assert "uneven boxes near zero" in with_boxes
+    assert "which the model does not\n  copy" not in with_boxes
+    without = _card_for(tmp_path, _with(m, q_boxes=None))
+    assert "uneven boxes near zero" not in without
+    assert "flatter or spikier tails" in without
+
+
+def test_uneven_boxes_keep_the_spectrum_shape():
+    rng = np.random.default_rng(37)
+    f = np.fft.fftshift(np.fft.fftfreq(256))
+    shape = np.where(np.abs(f) < 0.35, 1.0, 0.03) * (1 + 0.5 * np.cos(2 * np.pi * 4 * f))
+    base = FittedNoise(shape, 0.97, 0.02, 0.05, 0.06, FS)
+    from swarmrf.noise_model import _round_on_grid
+    box = {"kmin": -2, "edges": [-1.5, -0.025, 0.025, 1.5]}
+    step = 0.78 * np.sqrt(0.5)
+    adc = lambda z: (_round_on_grid(z.real, step, 0.0, box) + 1j * _round_on_grid(z.imag, step, 0.0, box)).astype(np.complex64)
+    pieces = [adc(base.generate(60_000, 1.0, rng)) for _ in range(60)]
+    real = measure_noise(pieces, FS)["psd"]
+    m = fit_noise(pieces, FS)
+    got = measure_noise([m.generate_finished(60_000, 1.0, rng) for _ in range(60)], FS)["psd"]
+    quiet = np.abs(f) > 0.4
+    assert np.mean(np.abs(10 * np.log10(got / real))) < 0.1                 # whole band
+    assert abs(np.mean(10 * np.log10(got[quiet] / real[quiet]))) < 0.2      # the quiet part is not lifted
+
+
+def test_fine_steps_with_uneven_boxes_keep_the_power():
+    """Fine converter steps: the measured boxes cover only a thin slice around zero, so the
+    level before rounding must not change (it would change the noise power)."""
+    rng = np.random.default_rng(38)
+    ks = np.arange(-9, 9)
+    edges = list(ks + 0.5 + np.where(ks % 2 == 0, 0.15, -0.15))           # alternating widths
+    m = fit_noise(_uneven_adc_pieces(rng, edges, -9, n_pieces=30, step_sigma=0.04), FS)
+    assert m.q_pre_gain == 1.0
+    gen = np.concatenate([m.generate_finished(60_000, 1.0, rng) for _ in range(20)])
+    assert np.mean(np.abs(gen) ** 2) == pytest.approx(1.0, rel=0.01)
