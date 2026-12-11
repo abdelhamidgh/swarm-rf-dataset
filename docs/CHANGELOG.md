@@ -1,3 +1,39 @@
+# 2026-12-11 — Level 1 noise: fit only on the true receiver noise (Member 1)
+
+1. **Why.** Two Inspire 2 and Mavic Pro recordings showed a power that jumps between two
+   levels in their "quiet" time. Spectrograms (`scripts/spectrogram_quiet.py`) showed the high
+   level is a flat-topped signal about 10 MHz wide (INS_0010_03 about -6 to +4 MHz, on about
+   77% of the quiet time; MA1_0010_01 about +6 to +18 MHz, about 74%), most likely the drone's
+   own video downlink. The burst detector marks only the strong, narrow hopping bursts as
+   active, so this signal was in the gaps and the noise models partly copied it.
+2. **New step.** `noise_model.remove_band_signals()` cuts out the moments when part of the
+   spectrum is switched on: a band at least 2 MHz wide more than 3 dB above the recording's
+   floor, after each moment's own overall level is taken out (so a change of the whole band,
+   wobble or gain, is never cut). It reports the share of time cut and the band in MHz.
+3. **Fit.** `scripts/fit_noise_model.py` runs it first, before the other-radio packet cut.
+   It now reads up to `--raw-ms` (1000 ms) of quiet time and fits on up to `--max-ms`
+   (400 ms) of what is left, so recordings with a long video link still have enough noise.
+   The fit report has new columns for the band-signal cut. `--keep-band-signals` and
+   `--band-db` give the old behaviour or another threshold.
+4. **Checks.** `scripts/validate_noise.py` and `scripts/diagnose_wobble.py` clean the real
+   noise the same way, so model and real noise are compared like with like.
+   Test B still uses real noise as recorded by default (`--test-b-noise clean` is
+   experimental: it gave about 55% detection at -10 dB, where there is nothing to detect).
+7. **Results on the 12 recordings** (`--raw-ms 600`, checks with `--skip-ms 600`). All 12 pass
+   the held-out check (was 11). The two-level wobble is gone: the 90th percentile of the real
+   wobble fell from 0.43 / 0.85 to 0.03 on the two Inspire 2 recordings and from 0.42 to 0.02
+   on MA1_0010_01, and the models match. Switching bands were found in most DJI recordings,
+   not only the two first seen (time cut: Inspire 2 86-88%, Mavic Pro up to 93%, Mavic 2 up to
+   70%, Air 2S about 36%, Mavic Mini about 28%; Parrot Disco 2-3%). Some models now rest on
+   little noise (MA1_0010_01 21 ms, Inspire 2 34-40 ms), and MA1_0010_01 had too little unseen
+   clean time for the validation (11 recordings tested). Test B: largest fitted - real gap
+   8.7 points at +5 dB (v2: 5.7), mean +1.4 (v2: about +1.0); the real noise there still holds
+   the video links the models now leave out.
+5. **Not changed.** The burst detector and the gaps used in the examples (Level 0) are
+   unchanged; the video link is still in the real gaps. That is a team decision.
+6. **Tests.** A switching band is cut and its band reported; whole-band level changes and
+   plain noise are kept.
+
 # 2026-12-09 — Review fixes for PR #26 (Member 1)
 
 1. **`FittedNoise.finish()` at zero noise power.** With converter steps on and power 0 the

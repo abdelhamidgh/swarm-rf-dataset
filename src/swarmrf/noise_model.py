@@ -506,6 +506,97 @@ def remove_events(segments, fs, win_ms=0.06, threshold_db=1.0, pad_windows=1, mi
     return clean, stats
 
 
+def remove_band_signals(segments, fs, win_ms=0.06, above_db=3.0, nbins=64, min_bins=2,
+                        floor_share=0.2, edge_mhz=27.0, pad_blocks=1, min_windows=8, nfft=256,
+                        min_frames=8):
+    """Cut out the moments when part of the spectrum is switched on: a signal in a band
+    (for example a drone's 10 MHz video link that the burst detector does not mark as active).
+
+    The quiet pieces are looked at in short blocks: one 0.06 ms window, or several when a window
+    holds fewer than `min_frames` spectra of `nfft` samples (low sample rates), so every decision
+    rests on a steady spectrum. Each block gets a coarse spectrum (`nbins` bins) with its own
+    overall level taken out, so a change of the whole band (wobble, gain) is never cut. The floor
+    is the average of the `floor_share` blocks with the least power. A block is a band-signal
+    block when at least `min_bins` neighbouring bins are more than `above_db` above the floor.
+    The 0 Hz bins and the outer band edges (beyond +-`edge_mhz`) are ignored. Marked blocks get
+    `pad_blocks` neighbours on each side; the clean runs left must be at least `min_windows`
+    windows long.
+
+    Returns (clean_pieces, stats) with stats: removed_fraction, n_band_events (separate marked
+    runs), n_clean_pieces and band_mhz (the most often marked band, e.g. "-5.6 to +3.8", or "").
+    """
+    segs = [np.asarray(sg) for sg in segments]
+    keep_all = {"removed_fraction": 0.0, "n_band_events": 0, "n_clean_pieces": len(segs), "band_mhz": ""}
+    win = max(1, int(round(win_ms * 1e-3 * fs)))
+    nbins = min(nbins, nfft)
+    per = nfft // nbins
+    wpb = max(1, int(np.ceil(min_frames * nfft / win)))         # windows per block
+    blk = wpb * win
+    fpb = blk // nfft                                            # spectra per block
+    f = np.fft.fftshift(np.fft.fftfreq(nfft, 1 / fs)).reshape(nbins, per).mean(axis=1) / 1e6
+    use = (np.abs(f) > max(0.6, 1.5 * abs(f[1] - f[0]))) & (np.abs(f) <= edge_mhz)
+    if use.sum() < min_bins + 2:
+        return list(segs), keep_all
+    hann = np.hanning(nfft)
+    rel, level, owners = [], [], []
+    for k, seg in enumerate(segs):
+        nb = len(seg) // blk
+        if nb == 0:
+            continue
+        x = seg[:nb * blk].reshape(nb, blk)[:, :fpb * nfft].reshape(nb, fpb, nfft)
+        p = np.abs(np.fft.fft(x * hann, axis=2)) ** 2
+        p = np.fft.fftshift(p.mean(axis=1), axes=1).reshape(nb, nbins, per).mean(axis=2) + 1e-30
+        lvl = np.median(p[:, use], axis=1, keepdims=True)
+        rel.append(p / lvl)
+        level.append(p[:, use].mean(axis=1) / lvl[:, 0])          # extra power over the block's own level
+        owners.append(k)
+    if not rel:
+        return list(segs), keep_all
+    allr, alll = np.concatenate(rel), np.concatenate(level)
+    low = alll <= np.quantile(alll, floor_share)                 # a band signal lifts part of the band: off blocks are lowest
+    floor = allr[low].mean(axis=0)
+    total = sum(len(sg) for sg in segs)
+    counts = np.zeros(nbins)
+    clean, removed, events = [], 0, 0
+    used = set(owners)
+    for k, r in zip(owners, rel):
+        seg = segs[k]
+        hot = (10 * np.log10(r / floor) > above_db) & use
+        run = hot.copy()
+        for j in range(1, min_bins):                              # min_bins neighbouring hot bins
+            run[:, :-j] &= hot[:, j:]
+        bad = run.any(axis=1)
+        counts += hot[bad].sum(axis=0)
+        if not bad.any():
+            clean.append(seg)
+            continue
+        edges = np.diff(np.concatenate(([0], bad.astype(np.int8), [0])))
+        events += int((edges == 1).sum())
+        grown = bad.copy()
+        for j in range(1, pad_blocks + 1):
+            grown[j:] |= bad[:-j]
+            grown[:-j] |= bad[j:]
+        good = np.repeat(~grown, wpb)                             # per window
+        tail = len(seg) - len(good) * win                         # the end that did not fill a block
+        good = np.concatenate((good, np.full(int(np.ceil(tail / win)), bool(good[-1]))))
+        edges = np.diff(np.concatenate(([0], good.astype(np.int8), [0])))
+        kept = 0
+        for a, b in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)):
+            piece = seg[a * win:b * win]
+            if b - a >= min_windows and len(piece):
+                clean.append(piece)
+                kept += len(piece)
+        removed += len(seg) - kept
+    clean += [segs[k] for k in range(len(segs)) if k not in used]  # too short to judge: kept
+    band = ""
+    if counts.max() > 0 and removed >= 0.01 * total:                 # name a band only when it really was on
+        idx = np.flatnonzero(counts >= 0.3 * counts.max())
+        half = abs(f[1] - f[0]) / 2
+        band = f"{f[idx[0]] - half:+.1f} to {f[idx[-1]] + half:+.1f}"
+    return clean, {"removed_fraction": removed / total if total else 0.0, "n_band_events": events,
+                   "n_clean_pieces": len(clean), "band_mhz": band}
+
+
 def recording_model_names(catalog):
     """One model-file name per catalog row: the .dat file name without its folder or
     extension (the drone model if there is none), with #2, #3 added when a name repeats.

@@ -547,3 +547,48 @@ def test_data_card_names_only_the_parts_in_use(tmp_path, dc, steps):
         assert ("NOT rounded onto converter (ADC) steps" in card) == (not steps)
     else:                                                       # reads as a version-1 model
         assert "leaves out any receiver spike at 0 Hz" in card and not rounds
+
+
+# --- band signals (a switched-on band, e.g. a video link the burst detector misses) -----
+from scipy import signal  # noqa: E402
+
+
+def _coloured(rng, n):
+    w = rng.standard_normal(n) + 1j * rng.standard_normal(n)
+    return (signal.lfilter([1, 0.5], [1, -0.3], w) * 0.05).astype(np.complex64)
+
+
+def _band(rng, n, centre_hz, half_width_hz, power):
+    h = signal.firwin(129, half_width_hz, fs=FS)
+    v = signal.lfilter(h, 1, rng.standard_normal(n) + 1j * rng.standard_normal(n))
+    v = v * np.exp(2j * np.pi * centre_hz / FS * np.arange(n))
+    return v / np.sqrt(np.mean(np.abs(v) ** 2)) * np.sqrt(power)
+
+
+def test_band_signal_is_cut_out_and_its_band_reported():
+    from swarmrf.noise_model import remove_band_signals
+    rng = np.random.default_rng(21)
+    n = 600_000
+    x = _coloured(rng, n)
+    on = np.zeros(n, bool)
+    on[100_000:250_000] = True
+    on[400_000:500_000] = True
+    y = x + (_band(rng, n, -1e6, 5e6, 2.0 * np.mean(np.abs(x) ** 2)) * on).astype(np.complex64)
+    clean, st = remove_band_signals([y], FS)
+    assert 0.40 < st["removed_fraction"] < 0.50                 # 42% on, plus a small margin
+    assert st["n_band_events"] == 2
+    lo, hi = [float(v) for v in st["band_mhz"].split(" to ")]
+    assert -8 < lo < -4 and 2 < hi < 6                          # about -6 to +4 MHz
+    kept = np.concatenate(clean)
+    assert np.mean(np.abs(kept) ** 2) == pytest.approx(np.mean(np.abs(x) ** 2), rel=0.1)
+
+
+def test_whole_band_level_changes_and_plain_noise_are_kept():
+    from swarmrf.noise_model import remove_band_signals
+    rng = np.random.default_rng(22)
+    n = 600_000
+    steps = np.where((np.arange(n) // 60_000) % 2 == 0, 1.0, 0.6).astype(np.float32)
+    for pieces in ([_coloured(rng, n) * steps], [_coloured(rng, n) for _ in range(3)]):
+        clean, st = remove_band_signals(pieces, FS)
+        assert st["removed_fraction"] == 0.0 and st["band_mhz"] == ""
+        assert len(clean) == len(pieces)

@@ -30,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 from swarmrf.io import load_conditioned, read_catalog                       # noqa: E402
 from swarmrf.noise_model import (quiet_segments, fit_noise, measure_noise,  # noqa: E402
-                                 compare, split_half, generate_like, remove_events,
+                                 compare, split_half, generate_like, remove_events, remove_band_signals,
                                  recording_model_names, model_file_name)
 
 # What counts as a match on the held-out half (a judgement, stated in the report)
@@ -58,6 +58,17 @@ def pieces_of(iq, mask, fs, max_ms):
         total += e - s
         if total >= cap:
             break
+    return out
+
+
+def capped(pieces, fs, max_ms):
+    """The first max_ms of the (clean) pieces."""
+    out, total, cap = [], 0, int(max_ms * 1e-3 * fs)
+    for p in pieces:
+        if total >= cap:
+            break
+        out.append(p[:cap - total])
+        total += len(out[-1])
     return out
 
 
@@ -92,6 +103,14 @@ def main(argv=None):
                     help="also smooth away narrow lines (other signals in the air); DC is always removed")
     ap.add_argument("--keep-events", action="store_true",
                     help="do NOT cut out short transmissions of other radios before fitting")
+    ap.add_argument("--keep-band-signals", action="store_true",
+                    help="do NOT cut out moments when a band is switched on (for example a drone's video "
+                         "link that the burst detector misses); version-1/2 behaviour")
+    ap.add_argument("--raw-ms", type=float, default=1000.0,
+                    help="quiet time read per recording before band signals are cut out; the fit then "
+                         "uses up to --max-ms of what is left")
+    ap.add_argument("--band-db", type=float, default=3.0,
+                    help="a band this many dB above the floor (relative to the rest of the band) counts")
     ap.add_argument("--event-db", type=float, default=1.0,
                     help="a 0.06 ms window this many dB above its stretch's median counts as an event")
     ap.add_argument("--no-dc", action="store_true",
@@ -109,8 +128,13 @@ def main(argv=None):
     for name, (_, r) in zip(recording_model_names(catalog), catalog.iterrows()):
         iq, mask, meta = load_conditioned(r["conditioned_npz_path"])
         fs = float(meta["fs_hz"]); fs_all.add(fs)
-        pieces = pieces_of(iq, mask, fs, a.max_ms)
+        pieces = pieces_of(iq, mask, fs, a.max_ms if a.keep_band_signals else max(a.raw_ms, a.max_ms))
         del iq, mask
+        if a.keep_band_signals:
+            bs = {"removed_fraction": 0.0, "n_band_events": 0, "band_mhz": ""}
+        else:                                       # first: the band signals set the level the event rule uses
+            pieces, bs = remove_band_signals(pieces, fs, above_db=a.band_db)
+            pieces = capped(pieces, fs, a.max_ms)
         if a.keep_events:
             ev = {"removed_fraction": 0.0, "n_events": 0, "n_clean_pieces": len(pieces)}
         else:
@@ -126,6 +150,8 @@ def main(argv=None):
         gen = generated_stats(model, fs, held_half, a.nfft, a.seed + 1)
         c = check(real, gen)
         rows.append({"model": "own", "recording": name,
+                     "band_signal_cut_pct": round(100 * bs["removed_fraction"], 1),
+                     "band_signal_mhz": bs["band_mhz"],
                      "events_found": ev["n_events"],
                      "quiet_time_cut_pct": round(100 * ev["removed_fraction"], 1),
                      "quiet_ms_fit": round(sum(map(len, fit_half)) / fs * 1e3, 1),
@@ -144,7 +170,8 @@ def main(argv=None):
         p_rec = float(np.mean(np.abs(np.concatenate(fit_half)) ** 2))
         fit_all += [x / np.float32(np.sqrt(p_rec)) for x in fit_half]
         held[name] = (real, held_half)
-        print(f"  {name}: {ev['n_events']} short transmissions cut out "
+        print(f"  {name}: band signal on {100 * bs['removed_fraction']:.0f}% of the quiet time"
+              f"{' (' + bs['band_mhz'] + ' MHz)' if bs['band_mhz'] else ''}; {ev['n_events']} short transmissions cut out "
               f"({100 * ev['removed_fraction']:.1f}% of the quiet time); Q/I {model.q_gain:.3f}, phase {np.degrees(model.iq_phase):+.2f} deg, "
               f"wobble sigma {_range(model)}; held-out match: {c['match']}")
 
@@ -175,11 +202,14 @@ def main(argv=None):
              f"in-air lines {'removed' if a.remove_lines else 'kept'}; 0 Hz offset and hump "
              f"{'NOT fitted' if a.no_dc else 'fitted (offset and jitter in dB of the noise power, hump peak at 14.6 kHz bins)'}; "
              f"converter steps {'NOT fitted' if a.no_steps else 'fitted (step as a share of the noise rms; 0 = no regular grid)'}; short "
-             f"transmissions of other radios {'KEPT' if a.keep_events else 'cut out before fitting (a 0.06 ms window more than ' + str(a.event_db) + ' dB above its stretch median, plus one window each side)'}.", "",
-             "| recording | short transmissions found | quiet time cut out (%) | 0 Hz offset (dB) | "
-             "0 Hz hump peak (dB) | converter step (x rms) |", "|---|---|---|---|---|---|",
-             *[f"| {r['recording']} | {r['events_found']} | {r['quiet_time_cut_pct']} | {r['dc_offset_db']} | "
-               f"{r['dc_peak_db']} | {r['q_step']} |"
+             f"transmissions of other radios {'KEPT' if a.keep_events else 'cut out before fitting (a 0.06 ms window more than ' + str(a.event_db) + ' dB above its stretch median, plus one window each side)'}; "
+             f"band signals (part of the spectrum switched on, such as a video link the burst detector misses) "
+             f"{'KEPT' if a.keep_band_signals else 'cut out first (a band at least 2 MHz wide more than ' + str(a.band_db) + ' dB above the floor, relative to the rest of the band)'}.", "",
+             "| recording | band signal cut (%) | its band (MHz) | short transmissions found | quiet time cut out (%) | "
+             "quiet ms left to fit | 0 Hz offset (dB) | 0 Hz hump peak (dB) | converter step (x rms) |",
+             "|---|---|---|---|---|---|---|---|---|",
+             *[f"| {r['recording']} | {r['band_signal_cut_pct']} | {r['band_signal_mhz'] or '-'} | {r['events_found']} | "
+               f"{r['quiet_time_cut_pct']} | {r['quiet_ms_fit']} | {r['dc_offset_db']} | {r['dc_peak_db']} | {r['q_step']} |"
                for r in rows if r["model"] == "own"], "",
              "Each model is fitted on half of a recording's quiet stretches and checked on the other half. "
              f"Match = spectrum within {LIMITS['psd_mean_abs_diff_db']} dB on average, Q/I ratio and I/Q "
