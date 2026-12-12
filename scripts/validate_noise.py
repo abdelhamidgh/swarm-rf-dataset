@@ -226,7 +226,8 @@ def main(argv=None):
         raw_c, raw_g = chunks(raw, n, a.chunks, rng)
         cln_c, cln_g = chunks(clean, n, a.chunks, rng, groups=origin)
         if len(raw_c) < 20 or len(cln_c) < 20:
-            print(f"  {name}: only {len(raw_c)} unseen 1 ms pieces, skipped")
+            print(f"  {name}: only {len(raw_c)} unseen 1 ms pieces as recorded and {len(cln_c)} after the "
+                  f"band and packet cuts (at least 20 each needed), skipped")
             continue
         unseen_ms = sum(map(len, raw)) / fs * 1e3
         q_power = float(np.median([np.mean(np.abs(c) ** 2) for c in cln_c]))

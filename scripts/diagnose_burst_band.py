@@ -15,6 +15,11 @@ For each recording this script:
       alone, then noise.add_noise with the fitted model at this recording's clean noise
       level) and measures the same there;
   (c) draws spectrograms of a few milliseconds around a burst: real recording vs Level 1;
+  (e) control: a burst on or near a band edge hides the edge contrast, so "band present"
+      undercounts during bursts. A synthetic band that is on ALL the time, of the same width
+      as the real one and with the same typical edge contrast, is added to the real recording at a free place in the
+      spectrum (its mirror image when that is free); how often IT is found during bursts is
+      the detection rate there, and the real band's share is corrected by it.
   (d) measures how much the noise floor (the median over the band, the band signal left out)
       jumps during bursts. Level 0 keeps the recording's own noise inside the bursts and
       Level 1 adds fitted noise on top, so in Level 1 the floor rises during every burst; the
@@ -65,6 +70,57 @@ def window_spectra(x, fs, win):
         p = np.abs(np.fft.fft(seg * hann, axis=2)) ** 2
         out[a:b] = np.fft.fftshift(p.mean(axis=1), axes=1).reshape(b - a, NBINS, per).mean(axis=2) + 1e-30
     return out
+
+
+def window_spectra_plus(x, fs, win, add):
+    """window_spectra of x + add(start_sample, n) without building the sum in memory;
+    `add` is called on consecutive ranges, in order."""
+    nw = len(x) // win
+    fpw = max(1, win // NFFT)
+    per = NFFT // NBINS
+    hann = np.hanning(NFFT)
+    out = np.empty((nw, NBINS))
+    for a in range(0, nw, 2000):
+        b = min(nw, a + 2000)
+        seg = np.asarray(x[a * win:b * win], dtype=np.complex64) + add(a * win, (b - a) * win)
+        seg = seg.reshape(b - a, win)[:, :fpw * NFFT].reshape(b - a, fpw, NFFT)
+        p = np.abs(np.fft.fft(seg * hann, axis=2)) ** 2
+        out[a:b] = np.fft.fftshift(p.mean(axis=1), axes=1).reshape(b - a, NBINS, per).mean(axis=2) + 1e-30
+    return out
+
+
+def control_band(f, inside, fs, avoid_margin_mhz=2.0, edge_mhz=25.0):
+    """(lo, hi) MHz for a control band of the real band's width at a free place: its mirror
+    image if free, else the free place closest to it. None if there is no room."""
+    idx = np.flatnonzero(inside)
+    lo, hi = f[idx[0]], f[idx[-1]]
+    w = hi - lo
+    taken = (lo - avoid_margin_mhz, hi + avoid_margin_mhz)
+    def free(c):
+        a, b = c - w / 2, c + w / 2
+        return a > -edge_mhz and b < edge_mhz and (b < taken[0] or a > taken[1]) and (b < -1.0 or a > 1.0)
+    want = -(lo + hi) / 2
+    for c in sorted(np.arange(-edge_mhz, edge_mhz, 0.25), key=lambda c: abs(c - want)):
+        if free(c):
+            return c - w / 2, c + w / 2
+    return None
+
+
+def band_maker(fs, lo_mhz, hi_mhz, power, seed):
+    """add(start, n) for presence checks: a flat band from lo to hi MHz with total `power`,
+    made in order with a running filter (no full-length array)."""
+    from scipy.signal import firwin, lfilter
+    h = firwin(257, (hi_mhz - lo_mhz) / 2 * 1e6, fs=fs)
+    h = h / np.sqrt(np.sum(h ** 2))                           # unit-power output for unit-power input
+    c = (lo_mhz + hi_mhz) / 2 * 1e6
+    rng = np.random.default_rng(seed)
+    state = {"zi": np.zeros(len(h) - 1, dtype=np.complex128)}
+    amp = np.sqrt(power)
+    def add(start, n):
+        w = (rng.standard_normal(n) + 1j * rng.standard_normal(n)) / np.sqrt(2)
+        y, state["zi"] = lfilter(h, 1, w, zi=state["zi"])
+        return (amp * y * np.exp(2j * np.pi * c / fs * (start + np.arange(n)))).astype(np.complex64)
+    return add
 
 
 def band_bins(band_mhz, fs):
@@ -149,6 +205,51 @@ def main(argv=None):
         P_real = window_spectra(np.asarray(iq), fs, win)
         c_real, on_real = presence(P_real, first, last, a.edge_db)
 
+        # (e) control: a synthetic always-on band of the same width and strength elsewhere
+        ctrl = control_band(f, inside, fs)
+        ctrl_row = {}
+        if ctrl is not None:
+            c_in = (f >= ctrl[0]) & (f <= ctrl[1])
+            c_idx = np.flatnonzero(c_in)
+            off_q = ~mask_w & ~on_real                               # quiet windows without the band
+            ref = off_q if off_q.sum() >= 20 else ~mask_w
+            on_q = ~mask_w & on_real
+            target = float(np.median(c_real[on_q])) if on_q.sum() >= 20 else 6.0   # the real band's edge contrast
+            noise_slice = float(P_real[ref][:, c_in].mean())
+            unit = window_spectra_plus(np.zeros(min(len(iq), 200 * win), np.complex64), fs, win,
+                                       band_maker(fs, ctrl[0], ctrl[1], 1.0, a.seed + 1))[:, c_in].mean()
+            # the strength that gives the control the same typical edge contrast in quiet time,
+            # found on a stretch of the recording (bisection on the level)
+            n_try = min(nw, 6000)
+            quiet_try = ~mask_w[:n_try]
+            def contrast_at(log_p):
+                P = window_spectra_plus(np.asarray(iq[:n_try * win]), fs, win,
+                                        band_maker(fs, ctrl[0], ctrl[1], 10 ** log_p, a.seed + 3))
+                return float(np.nanmedian(presence(P, c_idx[0], c_idx[-1], a.edge_db)[0][quiet_try]))
+            lo_p = np.log10(noise_slice / unit * 0.05)
+            hi_p = np.log10(noise_slice / unit * 50)
+            for _ in range(12):
+                mid = (lo_p + hi_p) / 2
+                lo_p, hi_p = (mid, hi_p) if contrast_at(mid) < target else (lo_p, mid)
+            power = 10 ** ((lo_p + hi_p) / 2)
+            excess = 10 * np.log10(1 + power * unit / noise_slice)
+            add = band_maker(fs, ctrl[0], ctrl[1], power, a.seed + 2)
+            P_ctrl = window_spectra_plus(np.asarray(iq), fs, win, add)
+            _, on_ctrl = presence(P_ctrl, c_idx[0], c_idx[-1], a.edge_db)
+            rate_q, rate_b = float(on_ctrl[~mask_w].mean()), float(on_ctrl[mask_w].mean())
+            reliable = rate_q >= 0.9                                 # the control must be found in quiet time
+            ctrl_row = {"control_band_mhz": f"{ctrl[0]:+.1f} to {ctrl[1]:+.1f}",
+                        "control_excess_db": round(float(excess), 1),
+                        "control_edge_db_target": round(target, 1),
+                        "control_found_quiet_pct": round(100 * rate_q, 1),
+                        "control_found_bursts_pct": round(100 * rate_b, 1),
+                        "control_reliable": reliable,
+                        "real_band_on_quiet_corrected_pct": (round(100 * min(1.0, on_real[~mask_w].mean() / max(rate_q, 1e-9)), 1)
+                                                             if reliable else np.nan),
+                        "real_band_on_bursts_corrected_pct": (round(100 * min(1.0, on_real[mask_w].mean() / max(rate_b, 1e-9)), 1)
+                                                              if reliable else np.nan)}
+            del P_ctrl
+
         # (b) a Level 1 example the way the dataset builds it: this drone alone through
         # overlap_overlay (gaps zeroed), then fitted noise at this recording's clean level
         empty = np.zeros_like(np.asarray(iq))
@@ -175,7 +276,7 @@ def main(argv=None):
                "real_edge_db_bursts": round(float(np.nanmedian(c_real[mask_w])), 1),
                "level1_edge_db_quiet": round(float(np.nanmedian(c_l1[~mask_w])), 1),
                "level1_edge_db_bursts": round(float(np.nanmedian(c_l1[mask_w])), 1),
-               "burst_time_pct": round(100 * float(mask_w.mean()), 1),
+               "burst_time_pct": round(100 * float(mask_w.mean()), 1), **ctrl_row,
                "real_floor_jump_db": round(jump(P_real), 2),
                "clean_noise_db_vs_message": round(10 * np.log10(noise_power / cfg.msg_power), 1),
                **{f"level1_floor_jump_db_{k.replace(' ', '_')}": round(v, 2) for k, v in jumps.items()}}
@@ -263,6 +364,23 @@ def _report(df, a, path):
                  f"{g(r, 'level1_band_on_quiet_pct')} / {g(r, 'level1_band_on_bursts_pct')} | "
                  f"{g(r, 'real_on_before_start_pct')} / {g(r, 'real_on_after_start_pct')} | "
                  f"{g(r, 'level1_on_before_start_pct')} / {g(r, 'level1_on_after_start_pct')} | {g(r, 'burst_starts')} |")
+    if "control_band_mhz" in df:
+        L += ["", "## Control: a synthetic band on all the time", "",
+              "A burst on or near a band edge hides the edge contrast, so 'band present' undercounts during bursts. "
+              "A synthetic band that is on ALL the time, of the same width and strength as the real one, is added to "
+              "the real recording at a free place, with its strength set so that its typical edge contrast in quiet "
+              "time matches the real band's; how often it is found is the detection rate, and the real band's share "
+              "is divided by it (capped at 100%). When even quiet time finds the control in under 90% of windows (narrow "
+              "bands, or bands near the edge of the spectrum), the edge test cannot see such a band and no correction is "
+              "given.", "",
+              "| recording | control band (MHz) | its strength (dB above the noise) | control found: quiet / bursts (%) | "
+              "real band on, corrected: quiet / bursts (%) |", "|---|---|---|---|---|"]
+        for _, r in df.iterrows():
+            if r.get("band_mhz") and isinstance(r.get("control_band_mhz"), str):
+                L.append(f"| {r['recording']} | {r['control_band_mhz']} | {g(r, 'control_excess_db')} | "
+                         f"{g(r, 'control_found_quiet_pct')} / {g(r, 'control_found_bursts_pct')} | "
+                         + (f"{g(r, 'real_band_on_quiet_corrected_pct')} / {g(r, 'real_band_on_bursts_corrected_pct')} |"
+                            if r.get("control_reliable", True) else "control not found reliably in quiet time (under 90%): no correction |"))
     L += ["", "## Noise floor during bursts", "",
           "How much the noise floor (median over the band, the band signal left out) is higher in burst windows "
           "than in quiet windows, in dB. Real recording: should be about 0. Level 1: the recording's own noise "

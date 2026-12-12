@@ -683,3 +683,34 @@ def test_checks_clean_real_noise_with_the_models_own_settings():
     m.info["band_cut"] = False
     clean, origin, _, _ = clean_like_fit(pieces, FS, m)
     assert len(clean) == len(pieces) and origin == list(range(len(pieces)))
+
+
+def test_a_flagged_recording_is_left_out_of_the_pooled_model(tmp_path):
+    """Review: a recording whose band is on all the time is flagged by comparing recordings;
+    it must not count as a plain held-out pass, nor go into the pooled model."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import make_demo_corpus
+    import fit_noise_model
+    from swarmrf import io as sio
+    catalog = make_demo_corpus.build(str(tmp_path / "corpus"))
+    cat = sio.read_catalog(catalog)
+    path = cat.iloc[1]["conditioned_npz_path"]
+    iq, mask, meta = sio.load_conditioned(path)
+    rng = np.random.default_rng(45)
+    fs = float(meta["fs_hz"])
+    h = signal.firwin(129, 0.1e6, fs=fs)                         # 0.2 MHz wide, centred at +0.5 MHz
+    b = signal.lfilter(h, 1, rng.standard_normal(len(iq)) + 1j * rng.standard_normal(len(iq)))
+    b = b * np.exp(2j * np.pi * 0.5e6 / fs * np.arange(len(iq)))
+    noise_slice = np.mean(np.abs(np.asarray(iq)[~np.asarray(mask)]) ** 2) * 0.2e6 / fs
+    b = b / np.sqrt(np.mean(np.abs(b) ** 2)) * np.sqrt(noise_slice * (10 ** 0.9 - 1))   # 9 dB above, always on
+    sio.save_conditioned(path, (np.asarray(iq) + b).astype(np.complex64), mask, meta)
+    out = tmp_path / "model"
+    fit_noise_model.main(["--catalog", catalog, "--out", str(out), "--nfft", "128"])
+    rep = pd.read_csv(out / "fit_report.csv")
+    own = rep[rep.model == "own"].set_index("recording")
+    flagged = own.index[own.match == "flagged"].tolist()
+    assert len(flagged) == 1 and "may be on all the time" in own.loc[flagged[0], "check"]
+    pooled = FittedNoise.load(out / "pooled.json")
+    assert flagged[0] in pooled.info.get("left_out", "")
+    assert flagged[0] not in pooled.info["recording"].replace("pooled: ", "").split(", ")
+    assert flagged[0] not in rep[rep.model == "pooled"].recording.tolist()

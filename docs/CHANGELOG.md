@@ -42,6 +42,23 @@
 9. **Tests:** the band cut at 50/90/95% on-time and 3/10 dB; a band on all the time caught by
    comparing recordings; order and origin of the pieces; the split by stretch; the checks
    using the model's own settings.
+10. **Second review round.** A recording flagged as "band may be on all the time" is now left out
+   of the pooled model and shows "flagged" instead of a held-out "yes" (before: still pooled,
+   leaving a 1.6 dB bump in that band on test data). The comparison between recordings scales
+   its widths to the sample rate (unchanged at 60 MS/s). `diagnose_burst_band.py` has a control:
+   a synthetic band that is on all the time, of the same width and edge contrast as the real
+   one, is added to the recording at a free place, and the real band's share is divided by how
+   often the control is found (a burst on or near a band edge hides it). On test data with a
+   band on 80% of the time the corrected shares are 80% in quiet time and 82% in bursts
+   (uncorrected 80% / 68%).
+   On the real recordings, with the control (found in 99% of quiet and 82-89% of burst windows
+   there), the wide bands mostly switch off while the drone transmits: band on in quiet / burst
+   time, corrected, INS_0010_02 77% / 24%, INS_0010_03 77% / 14%, MA1_0010_00 31% / 11%,
+   MA1_0010_01 83% / 31%. In the Level 1 examples these bands appear in 0.2-0.4% of the gaps and
+   6-26% of the burst windows (slivers at the mask edges). The edge test cannot see the narrow
+   1-4 MHz bands of the Air 2S and Mavic 2 reliably (control found in under 90% of quiet time),
+   so no correction is given for them; the script now says so. The validation's skip message
+   now gives the clean piece count.
 
 # 2026-12-11 — Level 1 noise: fit only on the true receiver noise (Member 1)
 
@@ -66,16 +83,22 @@
    noise the same way, so model and real noise are compared like with like.
    Test B still uses real noise as recorded by default (`--test-b-noise clean` is
    experimental: it gave about 55% detection at -10 dB, where there is nothing to detect).
-7. **Results on the 12 recordings** (`--raw-ms 600`, checks with `--skip-ms 600`). All 12 pass
-   the held-out check (was 11). The two-level wobble is gone: the 90th percentile of the real
-   wobble fell from 0.43 / 0.85 to 0.03 on the two Inspire 2 recordings and from 0.42 to 0.02
-   on MA1_0010_01, and the models match. Switching bands were found in most DJI recordings,
-   not only the two first seen (time cut: Inspire 2 86-88%, Mavic Pro up to 93%, Mavic 2 up to
-   70%, Air 2S about 36%, Mavic Mini about 28%; Parrot Disco 2-3%). Some models now rest on
-   little noise (MA1_0010_01 21 ms, Inspire 2 34-40 ms), and MA1_0010_01 had too little unseen
-   clean time for the validation (11 recordings tested). Test B: largest fitted - real gap
-   8.7 points at +5 dB (v2: 5.7), mean +1.4 (v2: about +1.0); the real noise there still holds
-   the video links the models now leave out.
+7. **Results on the 12 recordings**, rerun after the review fixes below (`--raw-ms 600`, checks
+   with `--skip-ms 600`). All 12 pass the held-out check (fit and held-out halves now share out
+   whole quiet stretches), and no recording is flagged as having a band on all the time. Band
+   signals cut, share of the quiet time read: Inspire 2 86-89% (-6.7 to +4.6 MHz), Mavic Pro
+   25% and 94% (+5.5 to +17.7 MHz), Mavic 2 32% and 84% (-17.0 to -15.1 MHz), Air 2S 46-47%
+   (-21.7 to -17.9 MHz), Mavic Mini 28-29% (-2.9 to -1.1 MHz), Parrot Disco 2-3% (no band).
+   Some models rest on little clean noise: MA1_0010_01 18 ms, Inspire 2 33-41 ms, MAV_0010_01
+   48 ms. The two-level wobble is gone from the models: the 90th percentile of the real wobble on
+   clean unseen noise is 0.025-0.058 on 11 recordings, matched by the models (0.029-0.072).
+   MA1_0010_01 has too little clean unseen time; the wobble check falls back to noise with the
+   band and shows 0.45 there. The validation covers 10 recordings: both Mavic Pro recordings
+   have under 20 one-ms pieces of clean unseen noise. Test A (signals cut out, mean over the 10):
+   spectrum 91%, I/Q balance 66%, amplitude shape 99%, power changes 62%, 0 Hz spike 66%,
+   converter steps 93%. Test B (real noise as recorded): largest fitted - real gap 7.8 points
+   at +5 dB, mean +0.8 (v2: 5.7 and about +1.0); training on fitted and testing on real noise
+   changes the score by -0.5 points on average.
 5. **Not changed.** The burst detector and the gaps used in the examples (Level 0) are
    unchanged; the video link is still in the real gaps. That is a team decision.
 6. **Tests.** A switching band is cut and its band reported; whole-band level changes and

@@ -127,7 +127,7 @@ def main(argv=None):
 
     catalog = read_catalog(a.catalog).reset_index(drop=True)
     os.makedirs(a.out, exist_ok=True)
-    fit_all, held, rows, fs_all = [], {}, [], set()
+    pool_parts, held, rows, fs_all = {}, {}, [], set()
 
     print(f"Fitting the noise model on {len(catalog)} recording(s)...")
     for name, (_, r) in zip(recording_model_names(catalog), catalog.iterrows()):
@@ -195,7 +195,7 @@ def main(argv=None):
         # data) and the SNR sets the level anyway, so scale each to power 1 before pooling,
         # otherwise the level differences would be counted as power wobble
         p_rec = float(np.mean(np.abs(np.concatenate(fit_half)) ** 2))
-        fit_all += [x / np.float32(np.sqrt(p_rec)) for x in fit_half]
+        pool_parts[name] = [x / np.float32(np.sqrt(p_rec)) for x in fit_half]
         held[name] = (real, held_half)
         print(f"  {name}: band signal on {100 * bs['removed_fraction']:.0f}% of the quiet time"
               f"{' (' + bs['band_mhz'] + ' MHz)' if bs['band_mhz'] else ''}; {ev['n_events']} short transmissions cut out "
@@ -220,12 +220,21 @@ def main(argv=None):
             for r in rows:
                 if r["model"] == "own" and r["recording"] == k:
                     r["check"] = msg if r.get("check") in (None, "ok") else r["check"] + "; " + msg
+                    r["match"] = "flagged"            # its held-out check compared band with band
+        flagged = set(blocks)
+    else:
+        flagged = set()
+    # the pooled model leaves flagged recordings out: their spectrum holds a band
+    fit_all = [x for k, v in pool_parts.items() if k not in flagged for x in v]
+    held = {k: v for k, v in held.items() if k not in flagged}
     if not fit_all:
         raise SystemExit("no recording had usable quiet stretches")
     fs = fs_all.pop()
     pooled = fit_noise(fit_all, fs, nfft=a.nfft, remove_lines=a.remove_lines, seed=a.seed,
                        dc=not a.no_dc, steps=False)      # scaled pieces from different grids: no steps
     pooled.info["recording"] = "pooled: " + ", ".join(held)
+    if flagged:
+        pooled.info["left_out"] = ", ".join(sorted(flagged)) + " (band may be on all the time)"
     pooled.save(os.path.join(a.out, "pooled.json"))
     for name, (real, like) in held.items():
         gen = generated_stats(pooled, fs, like, a.nfft, a.seed + 2)
@@ -277,7 +286,10 @@ def main(argv=None):
     n_ok = int((df["match"] == "yes").sum())
     print(f"\nPooled model: Q/I {pooled.q_gain:.3f}, phase {np.degrees(pooled.iq_phase):+.2f} deg, "
           f"wobble sigma {_range(pooled)}")
-    print(f"Held-out checks passed: {n_ok} of {len(df)}. Wrote {len(held) + 1} model file(s), "
+    n_files = int(((df["model"] == "own") & (df["match"] != "skipped")).sum()) if "model" in df else len(held)
+    if flagged:
+        print(f"Left out of the pooled model (band may be on all the time): {', '.join(sorted(flagged))}")
+    print(f"Held-out checks passed: {n_ok} of {len(df)}. Wrote {n_files + 1} model file(s), "
           f"fit_report.md and fit_report.csv into the '{os.path.basename(os.path.normpath(a.out))}' folder.")
 
 

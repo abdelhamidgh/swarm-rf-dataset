@@ -524,7 +524,9 @@ def spectrum_blocks(psds, fs, above_db=3.0, min_mhz=2.0, nbins=64, edge_mhz=27.0
     if len(names) < min_others + 1:
         return {}
     f = np.fft.fftshift(np.fft.fftfreq(nbins, 1 / fs)) / 1e6
-    use = (np.abs(f) > 0.6) & (np.abs(f) <= edge_mhz)
+    fs_mhz = fs / 1e6                                           # widths scale down at low sample rates
+    use = (np.abs(f) > min(0.6, 0.02 * fs_mhz)) & (np.abs(f) <= min(edge_mhz, 0.45 * fs_mhz))
+    min_mhz = min(min_mhz, fs_mhz / 16)
     db = {}
     for k in names:
         p = np.asarray(psds[k], dtype=np.float64)
