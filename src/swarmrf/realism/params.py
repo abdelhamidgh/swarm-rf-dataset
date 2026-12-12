@@ -45,7 +45,7 @@ def load_measurements(folder, recording_name):
 
 def pair_floor_power(mode, meas_a, meas_b):
     """The noise floor the messages sit on, for each background mode:
-    one_real -> A's floor; both_real -> A + B (two backgrounds add up);
+    one_real -> A's floor (B is scaled to A's level); both_real -> A + B (two noises add up);
     zero -> A's floor as the reference level (the gaps themselves are zero)."""
     if meas_a is None:
         return None

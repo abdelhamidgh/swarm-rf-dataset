@@ -14,7 +14,7 @@ written down so they can go straight into the paper.
 message → **frequency shift** → **loudness set from this file's noise** → **receiver flaws** →
 **added in a real gap** → **12-bit rounding (once, at the end)**
 
-Background: one recording's real gaps are kept, the other recording's gaps are zeroed (no double background).
+Background: **one real receiver noise, at one level, in every sample.** Recording B is scaled so its noise floor equals recording A's; A is kept everywhere; where only B transmits, B's samples are used instead of A's; where both transmit at once, both are kept (real overlap). No double noise, no jump in noise level at burst edges, and no synthetic noise in the base.
 
 # 2. The validation protocol (used for every step)
 
@@ -118,7 +118,7 @@ example values, so nobody waits.
 | Day | Task | Validation |
 |---|---|---|
 | 12 Dec | download more recordings: ≥2 runs per drone (CLEAN + BLUE + WIFI, same flight mode); build the catalog | checksums recorded; each file's length, sample rate and 12-bit grid checked |
-| 12–13 Dec | `build_background`: `one_real` = keep recording A's real gaps, zero recording B's gaps (B's bursts stay) | V1: floor in the gaps = A's own floor (± 0.5 dB). V4: `both_real` shows the expected floor rise (two backgrounds) |
+| 12–13 Dec | `build_background`: `one_real` = scale B to A's noise floor (floors from M1's measurement files), keep A everywhere, use B's samples where only B transmits, keep both where both transmit | V1: floor in the gaps = A's floor (± 0.5 dB); B's floor after scaling = A's floor (± 0.5 dB); no sample holds two receiver noises except where both drones transmit (counted). V4: without level matching a noise jump at B's burst edges is detected; `both_real` shows the floor rise of two noises |
 | 14–15 Dec | a runner that executes all V1 self-checks on a build and writes the gate reports | runner tested on a deliberately broken build (must report FAIL) |
 | 16–17 Dec | update the audit (`check_clean_dataset.py`) for the new mode (real background, no exact zeros) | audit PASS on the new build, FAIL on a deliberately broken one |
 | 18 Dec | final runs and figures with M1 | figures reproducible from saved config + seed |

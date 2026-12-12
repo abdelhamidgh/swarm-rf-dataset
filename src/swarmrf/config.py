@@ -68,7 +68,8 @@ class Config:
     # Every default below is OFF, so the output stays exactly as before.
     background_mode: str = "zero"    # "zero" = gaps exact zero (Level 0) | "both_real" = both
                                      # recordings' real background (same as background: recorded)
-                                     # | "one_real" = A's real gaps kept, B's gaps zeroed (Member 4)
+                                     # | "one_real" = ONE real noise at ONE level: B scaled to A's floor,
+                                     #   A kept everywhere, B's samples where only B transmits (Member 4)
     snr_mode: str = "fixed"          # "fixed" = every message at msg_power | "floor" = message power
                                      # set from the recording's noise floor and msg_snr_db (Member 3)
     msg_snr_db: float = 20.0         # target message SNR vs the noise floor (snr_mode: floor only)

@@ -46,7 +46,7 @@ noise_model_path: ""   # fitted only: folder made by scripts/fit_noise_model.py 
                        # a relative path counts from the folder you run from: fit and build from the same folder (e.g. src)
 
 # Phase A realism (docs/PHASE_A_PLAN.md) — every default is OFF (output unchanged)
-background_mode: zero    # zero | both_real (= background: recorded) | one_real (A's real gaps, B's zeroed)
+background_mode: zero    # zero | both_real (= background: recorded) | one_real (one real noise, B scaled to A's level)
 snr_mode: fixed          # fixed = msg_power for every message | floor = from the recording's noise floor
 msg_snr_db: 20.0         # target SNR vs the noise floor (snr_mode: floor only)
 freq_shift_ppm: 0.0      # transmitter frequency offset per drone, +-ppm (0 = off)

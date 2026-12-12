@@ -332,15 +332,17 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
         # Phase A background (realism.background): zero / both_real / one_real.
         # The old setting background: recorded means both_real.
         mode = background_mode_of(cfg)
-        combined = build_background(iq1, iq2, m1, m2, mode, zeroed=combined)
+        meas_a = meas_b = None                  # per-recording measurement files (realism.params)
+        if cfg.receiver_flaws_dir:
+            meas_a = load_measurements(cfg.receiver_flaws_dir, model_names[i])
+            meas_b = load_measurements(cfg.receiver_flaws_dir, model_names[j])
+        combined = build_background(iq1, iq2, m1, m2, mode, zeroed=combined,
+                                    floor_x=meas_a and meas_a["floor_power"],
+                                    floor_y=meas_b and meas_b["floor_power"])
         fs = meta["fs_hz"]
         rng = np.random.default_rng(pair_seed(pair_id, cfg.seed))
         # Phase A message chain (realism.chain), with its own random stream so it never
         # changes which messages are sent or where
-        meas_a = meas_b = None
-        if cfg.receiver_flaws_dir:
-            meas_a = load_measurements(cfg.receiver_flaws_dir, model_names[i])
-            meas_b = load_measurements(cfg.receiver_flaws_dir, model_names[j])
         chain = MessageChain(cfg, fs, rng=np.random.default_rng([pair_seed(pair_id, cfg.seed), 2]),
                              floor_power=pair_floor_power(mode, meas_a, meas_b), flaws=meas_a)
         if cfg.traffic_mode == "simulated":     # timers, events, ACKs, TDMA/CSMA
