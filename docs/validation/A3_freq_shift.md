@@ -95,7 +95,14 @@ The offsets of the second run are therefore different from the first run's, and 
 
 ## 2. Data
 - V1a, V1b: synthetic only (our own messages, `protocol/messages.py`).
-- V1c, V4: 9 DroneDetect recordings of 5 drone models, 2 s each at 60 MS/s: `AIR_0001_00`, `INS_0001_00`,
+- **Second run (the result that counts): the team's 12 DroneDetect recordings**, two for each of 6 drone models,
+  2 s each at 60 MS/s: `AIR_0010_00`, `AIR_0010_01`, `DIS_0010_00`, `DIS_0010_01`, `INS_0010_02`, `INS_0010_03`,
+  `MIN_0010_00`, `MIN_0010_01`, `MA1_0010_00`, `MA1_0010_01`, `MAV_0010_00`, `MAV_0010_01`. Checked before use:
+  full length, finite, 100% of values on the 12-bit grid. The team's notes name 10 of the 12; for the Mavic
+  Mini they only say "two recordings", so `MIN_0010_00` and `MIN_0010_01` are **assumed**.
+- **The data set changed between the runs** (13 Dec, decided by Member 2 before the second run): the first run
+  used 9 recordings, 5 of which are not in the team's set. The pass rules are the same.
+- First run, V1c and V4: 9 DroneDetect recordings of 5 drone models, 2 s each at 60 MS/s: `AIR_0001_00`, `INS_0001_00`,
   `MA1_0001_00`, `MAV_0001_00`, `PHA_0001_00`, `MA1_0010_00`, `MA1_0010_01`, `MAV_0010_00`, `MAV_0010_01`.
 - None is held out: no value of this step is measured from the recordings. They are only the real background
   under the messages.

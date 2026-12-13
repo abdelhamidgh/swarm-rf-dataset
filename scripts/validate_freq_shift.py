@@ -40,11 +40,13 @@ from swarmrf.synthesis import _qpsk_shape  # noqa: E402
 PPM = 20.0
 MAX_HZ = PPM * 1e-6 * Config().fc_hz          # 48,750 Hz
 FS = float(Config().fs_hz)
-RECORDINGS = {"AIR_0001_00": "DJI_Air_2S", "INS_0001_00": "DJI_Inspire_2",
-              "MA1_0001_00": "DJI_Mavic_Pro", "MAV_0001_00": "DJI_Mavic_2",
-              "PHA_0001_00": "DJI_Phantom_4", "MA1_0010_00": "DJI_Mavic_Pro",
-              "MA1_0010_01": "DJI_Mavic_Pro", "MAV_0010_00": "DJI_Mavic_2",
-              "MAV_0010_01": "DJI_Mavic_2"}
+# the team's 12 recordings: two per drone model
+RECORDINGS = {"AIR_0010_00": "DJI_Air_2S", "AIR_0010_01": "DJI_Air_2S",
+              "DIS_0010_00": "Parrot_Disco", "DIS_0010_01": "Parrot_Disco",
+              "INS_0010_02": "DJI_Inspire_2", "INS_0010_03": "DJI_Inspire_2",
+              "MIN_0010_00": "DJI_Mavic_Mini", "MIN_0010_01": "DJI_Mavic_Mini",
+              "MA1_0010_00": "DJI_Mavic_Pro", "MA1_0010_01": "DJI_Mavic_Pro",
+              "MAV_0010_00": "DJI_Mavic_2", "MAV_0010_01": "DJI_Mavic_2"}
 BUILDS = [(7, "simulated"), (8, "per_gap")]   # (seed, traffic_mode)
 RANGE_TEST = [(5.0, 9), (10.0, 10), (25.0, 11)]   # (ppm, seed), traffic_mode "simulated"
 MIN_DRAWS = 20
