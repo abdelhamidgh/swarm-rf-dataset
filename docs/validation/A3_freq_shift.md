@@ -1,7 +1,7 @@
 # Gate report: A3 frequency shift
 
 Owner: Mohammad Ghabboun (Member 2) · Pass rules written: 2026-12-13, before any check was run ·
-Results: 2026-12-13 · Code: commit `9383357` · Config and seeds: section 1 ·
+**Result that counts: second run**, 2026-12-13 · Code: commit `b599e45` · Config and seeds: sections 1 and 1b ·
 Numbers: `A3_freq_shift_evidence.json` · Script: `scripts/validate_freq_shift.py`
 
 **The step.** Every real transmitter's crystal clock is slightly off, so its signal sits slightly above or
@@ -108,7 +108,69 @@ The offsets of the second run are therefore different from the first run's, and 
   under the messages.
 - Statistical unit: one drone's draw in one pair, not one message.
 
-## 3. Results
+## 3. Results: second run (the result that counts)
+The team's 12 recordings, the corrected code, and the rules of sections 1 and 1b.
+
+| Check | Data | Value | Tolerance | Result |
+|---|---|---|---|---|
+| V1a shift error | 6,048 cases | worst 0.010 Hz, 0.0002% | < 1 Hz and < 1% | PASS |
+| V1a phase, loudness, length, type, off | same | phase 4.2e-6 rad, power 1.7e-9, amplitude 3.6e-7, rest correct | section 1 | PASS |
+| V1b 95th percentile error at 10 / 20 / 30 dB | 500 messages each | 22.6 / 16.9 / 16.9 Hz | ≤ 100 Hz | PASS |
+| V1b at 0 dB | 500 messages | 128.2 Hz | not judged | reported |
+| V1c rule 1: within 200 Hz of the log | 7,390 messages, 55 pair builds | 100% (median 6.9 Hz, 95th percentile 23.1 Hz, worst 101.4 Hz) | ≥ 99% | PASS |
+| V1c rule 2: one offset per sender | 138 senders | 138 of 138 | all | PASS |
+| V1c rule 3: spread is uniform ±20 ppm | 138 offsets, −19.7 to +19.9 ppm | KS distance 0.066, p = 0.56 | p > 0.01 | PASS |
+| V1d rule 1: start phase within 0.05 rad | 7,390 messages | 100% (median 0.0016 rad, worst 0.020 rad) | ≥ 99% | PASS |
+| V1d rule 2: start phases are uniform | same | KS distance 0.009, p = 0.56 | p > 0.01 | PASS |
+| V1e spread of the draw | 20,000 offsets | KS distance 0.005, p = 0.77 | p > 0.01 | PASS |
+| V1e catches a wrong range | 200 repeats each | ±15: 100%, ±25: 100% (±19 and ±21: 100%, reported) | ≥ 99% | PASS |
+| V1f at 5 / 10 / 25 ppm | 775 / 749 / 754 messages, 84 offsets each | 100% within 200 Hz; spread p = 0.50 / 0.62 / 0.16 | as V1c | PASS |
+
+No message touched a real burst, so none was excluded.
+
+**Per recording** (95% block-bootstrap intervals; every recording is at 100% for both limits, PASS):
+
+| Recording | Messages | Blocks | Within 200 Hz and 0.05 rad | Median shift error, Hz (95%) | Median phase error, mrad (95%) |
+|---|---|---|---|---|---|
+| `AIR_0010_00` | 1,590 | 30 | 100% | 6.5 (5.8 to 7.2) | 1.3 (1.1 to 1.8) |
+| `AIR_0010_01` | 1,638 | 30 | 100% | 6.2 (5.7 to 7.1) | 1.1 (0.9 to 1.6) |
+| `DIS_0010_00` | 1,600 | 33 | 100% | 10.4 (9.5 to 11.3) | 3.7 (3.5 to 4.1) |
+| `DIS_0010_01` | 1,442 | 15 | 100% | 6.5 (6.4 to 6.8) | 1.6 (1.4 to 1.8) |
+| `INS_0010_02` | 236 | 5 | 100% | 6.7 (5.6 to 7.5) | 1.9 (1.7 to 2.6) |
+| `INS_0010_03` | 1,724 | 35 | 100% | 7.7 (7.3 to 8.5) | 2.9 (2.6 to 3.4) |
+| `MIN_0010_00` | 1,726 | 30 | 100% | 6.5 (5.9 to 7.3) | 1.4 (1.1 to 2.0) |
+| `MIN_0010_01` | 1,864 | 30 | 100% | 6.7 (6.0 to 7.3) | 1.4 (1.2 to 1.9) |
+| `MA1_0010_00` | 1,966 | 35 | 100% | 6.3 (5.9 to 7.1) | 1.2 (0.9 to 1.6) |
+| `MA1_0010_01` | 295 | 5 | 100% | 6.5 (5.9 to 8.0) | 1.6 (1.6 to 1.9) |
+| `MAV_0010_00` | 400 | 23 | 100% | 6.9 (6.2 to 7.9) | 2.1 (1.8 to 2.7) |
+| `MAV_0010_01` | 299 | 5 | 100% | 6.3 (5.6 to 6.9) | 1.7 (1.6 to 2.6) |
+
+- `DIS_0010_00` has a clearly larger error than the others (about 10 Hz instead of 6-8 Hz), still far inside the
+  limit. Its quiet background is probably the loudest relative to our messages; this was not tested here.
+- `INS_0010_02`, `MA1_0010_01` and `MAV_0010_01` rest on 5 blocks only (they are in few pairs), so their intervals
+  are rough.
+
+**Negative controls (V4, seed 7 build: 753 messages, 84 offsets).** All six were caught:
+
+| Broken version | Judged by | What failed |
+|---|---|---|
+| (a) step off | V1c | spread, p = 6e-20 |
+| (b) sign flipped | V1c | 0% within 200 Hz |
+| (c) ppm × sample rate | V1c | spread, p = 6e-19 |
+| (d) new offset per message | V1c | one offset per sender, and the spread of the medians, p = 4e-5 |
+| (e) start phase always 0 | V1d | spread of the start phases, p = 1e-175 |
+| (f) start phase logged, not applied | V1d | 1.9% within 0.05 rad |
+
+**Step off = no change.** With the default settings, four demo builds (both traffic modes, backgrounds `zero` and
+`both_real`; 1,920 examples) are bit-identical to `phaseA` at `ce3e31a`: samples, labels and insertion log.
+
+**An interrupted attempt.** A run started at 18:24 on 13 Dec (code `8d6aab6`) stopped after V1a, V1b and V1e because
+the old recordings had been removed. Those three checks gave the same numbers as above. No result based on
+recordings was produced.
+
+## 3b. Results: first run (old code, 9 recordings; kept for the record)
+Code: commit `9383357`. Its evidence file is in the git history (commit `ae5be98`).
+
 | Check | Data | Value | Tolerance | Result |
 |---|---|---|---|---|
 | V1a shift error | 6,048 cases (tone + 5 message types) | worst 0.010 Hz, 0.0002% | < 1 Hz and < 1% | PASS |
@@ -146,9 +208,12 @@ script changed: a build with too few offsets now says "cannot be judged" (null) 
 rules were not changed after the first run.
 
 ## 4. Verdict
-**PASS** for V1a, V1b, V1c and V4: the step applies exactly the shift it logs, with one fixed offset per drone
-per pair. V2, V3 and V5 are not applicable in Phase A, so this report makes **no claim** that the range matches
-real drones.
+**PASS** (second run) for V1a-V1f and V4: the step applies exactly the shift and start phase it logs, with one fixed
+offset per sender per pair. V2, V3 and V5 are not applicable in Phase A, so this report makes **no claim** that the
+range matches real drones.
+
+**A3 must be run again** when `one_real` (A1), loudness (A2) and the receiver flaws (A4) are built: these checks used
+the `both_real` background and the same fixed power for every message.
 
 ## 5. Measured vs assumed
 - **Measured from the data:** nothing. V1a–V1c and V4 show that the step does what it says. They do **not**
@@ -167,6 +232,8 @@ real drones.
   ±25 ppm). There is no drone measurement yet (planned: DRFF-R2, 26 DJI drones).
 - **Why V2, V3 and V5 are N/A:** our protocol is invented, so there is no real carrier of it to compare with.
 - **Assumed: the start phase**, uniform in 0–2π and independent for every message.
+- **A new offset in every pair:** a recording that is used in several pairs gets a new offset in each one, although one
+  real drone keeps its crystal. This gives more variety, and is a design choice, not a measurement.
 - **Left out, stated as limits:** Doppler (≤ 0.13 ppm at 40 m/s), drift of the offset within a recording (2 s),
   phase noise, and the matching error of the symbol clock (it comes from the same crystal).
 - **Separate risk for the team:** before the shift, every message sits at exactly 0 Hz, the receiver's centre.
