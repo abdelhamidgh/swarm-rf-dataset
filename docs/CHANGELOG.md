@@ -1,3 +1,16 @@
+# 2026-12-13 — A2 message loudness (Member 3)
+
+- `realism/loudness.scale_to_snr`: one real positive gain per message so its power is
+  `floor_power × 10^(msg_snr_db/10)` (uses the message's own measured power, so it is exact after the
+  frequency shift too). Used by `snr_mode: floor`.
+- Validation (pass rules committed before any run): `docs/validation/A2_loudness.md`.
+  V1a–V1c all PASS (`tests/test_loudness.py`, 40 tests). V2/V4/V5 script `scripts/validate_loudness.py`
+  (blind SNR estimate from the data, held out in time, block-bootstrap intervals, negative controls,
+  ablation); waits for Member 1's measurement files. A practice run on our 2 local recordings showed why
+  the floor must be measured with the band signal off.
+
+---
+
 # 2026-12-13 — Phase A step A3: frequency shift (Member 2)
 
 - `realism.transmit.apply_freq_shift` is built. `freq_shift_ppm: 20` gives every sender (drone or GCS) one fixed offset

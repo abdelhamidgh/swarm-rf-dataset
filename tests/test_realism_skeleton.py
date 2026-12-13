@@ -59,7 +59,6 @@ NOT_BUILT = {
     "write_gate_report (Member 1)": lambda: gates.write_gate_report("A1", {}),
     "apply_receiver_flaws (Member 2)": lambda: receiver.apply_receiver_flaws(_pkt(), {"q_gain": 1}),
     "quantize (Member 2)": lambda: receiver.quantize(_pkt(), 12),
-    "scale_to_snr (Member 3)": lambda: loudness.scale_to_snr(_pkt(), 1e-3, 20.0),
     "build_background one_real (Member 4)":
         lambda: background.build_background(_pkt(), _pkt(), None, None, "one_real",
                                             zeroed=np.zeros(500, np.complex64)),

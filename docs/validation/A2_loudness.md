@@ -30,7 +30,27 @@ recordings' noise floors differ (about 19 dB between our two local recordings).
   Not run until those files exist.
 
 ## 3. Results
-(to be filled after the run; the pass rules above are not changed)
+**V1a–V1c (code, `tests/test_loudness.py`, 40 tests): all PASS.** SNR within ±0.01 dB for every target ×
+floor × message type × starting power; phase and length unchanged; bad floors refused; inside the pipeline
+every inserted message hits the target within ±0.01 dB in both traffic modes, also with the frequency shift
+on and with `both_real`; switching the step on changes nothing but the message power and `msg_snr_db`.
+
+**V2, V4, V5: not run yet** (they need Member 1's measurement files for the 12 CLEAN flying recordings).
+
+*Practice run, NOT the gate result* (13 Dec, `scripts/validate_loudness.py --practice`, our 2 local
+hovering recordings, floors taken by me as the plain mean quiet power of the first half, band signal NOT
+removed, checked on the second half, target 20 dB):
+
+| Recording | Messages | Within ±0.5 dB | Median |
+|---|---|---|---|
+| AIR_0001_00 | 190 | 95.8% (CI 91.6–98.9) | 20.11 dB |
+| MA1_0001_00 | 156 | 26.3% (CI 13.7–40.0) | 20.72 dB |
+
+All negative controls were caught (floor × 2 and swapped floors: 0% within; fixed power: 19.1 dB spread).
+The Mavic Pro failure is the expected one: its quiet gaps hold the switching band signal (Member 1's
+finding), so a floor that includes the band is too high and the local floor jumps from gap to gap. It
+confirms that `floor_power` must be measured with the band OFF and that V2 must judge band-off messages
+only (the script does this automatically once `measure.find_band` exists).
 
 ## 4. Verdict
 (pending)
