@@ -1,3 +1,108 @@
+# 2026-12-11 — Review fixes for the band-signal cut (Member 1)
+
+1. **A band on (nearly) all the time.** The floor the band cut compares with was the mean of
+   the quietest 20% of blocks, so a band on more than about 90% of the quiet time was not
+   cut and the recording passed as clean. Now: the floor is found in two passes (the
+   quietest 5% of blocks, then the quietest of the blocks not marked), and once the band is
+   known each block is judged by its average excess over the whole band, split into an off
+   and an on group where they are clearly apart. On test noise a band 3, 6 or 10 dB above
+   the noise is cut correctly at 50%, 90% and 95% on-time (before: missed at 95% for 6 dB,
+   at 90-95% for 3 dB); plain noise and whole-band level changes are not cut.
+2. **On all the time.** No floor inside a recording can find a band that is never off. The
+   recordings share one receiver (the six DJI drones' noise spectra agree within about
+   0.5 dB), so `fit_noise_model.py` now compares each fitted spectrum with the other
+   recordings' (`spectrum_blocks`) and warns, in the console, the fit report and the model
+   file, where one stands more than 3 dB above the others over 2 MHz or more. On the real
+   spectra: none flagged after the cut; the old models fitted with the band left in are
+   flagged at -6.1 to +3.3 MHz (INS_0010_03) and +5.2 to +16.4 MHz (MA1_0010_01).
+3. **Guards in the fit.** A warning when band signals take more than `--warn-band-cut` (85%)
+   of the quiet time; a recording with less than `--min-clean-ms` (10 ms) of clean quiet time
+   is skipped with a message instead of failing.
+4. **Same cleaning everywhere.** The fit stores its cut settings in the model file
+   (band_cut, band_db, event_cut, event_db); `validate_noise.py` and `diagnose_wobble.py`
+   clean the real noise with those settings (`clean_like_fit`). Models without them count as
+   fitted with the defaults.
+5. **No stretch on both sides.** The cuts now report which quiet stretch each piece came from.
+   The fit's two halves share out whole stretches (each to the half with less noise so far, so
+   the halves stay about equal), and test A's folds keep a stretch's pieces together, so neighbouring slices of one stretch no longer land in both. The cuts keep the
+   pieces in their original order.
+6. **Thin evidence.** The validation report gives each recording's number of test-A pieces and
+   stretches and marks fewer than 50 pieces (or 10 stretches) as weak evidence; the fit report
+   notes that models on less than 50 ms of clean noise rest on few stretches.
+7. **Removed** `validate_noise.py --test-b-noise clean`: it gave about 55% detection at -10 dB,
+   where there is nothing to detect, and its cause was not found. Test B uses the real noise as
+   recorded.
+8. **New check** `scripts/diagnose_burst_band.py`: whether the band shows only with the bursts in
+   Level 1 examples (Level 0 keeps each drone's samples where its mask is on, and Level 1 fills
+   the gaps with clean noise), and how much the noise floor rises during bursts (the recorded
+   noise stays inside them). On test data with a band running through narrow bursts it shows
+   both: band present in 0.1% of the gaps but 46% of the burst windows, and the floor 3.1 dB
+   higher during bursts at the recording's own noise level (2.8 dB at +20 dB SNR, 0.5 dB at
+   +10 dB).
+9. **Tests:** the band cut at 50/90/95% on-time and 3/10 dB; a band on all the time caught by
+   comparing recordings; order and origin of the pieces; the split by stretch; the checks
+   using the model's own settings.
+10. **Second review round.** A recording flagged as "band may be on all the time" is now left out
+   of the pooled model and shows "flagged" instead of a held-out "yes" (before: still pooled,
+   leaving a 1.6 dB bump in that band on test data). The comparison between recordings scales
+   its widths to the sample rate (unchanged at 60 MS/s). `diagnose_burst_band.py` has a control:
+   a synthetic band that is on all the time, of the same width and edge contrast as the real
+   one, is added to the recording at a free place, and the real band's share is divided by how
+   often the control is found (a burst on or near a band edge hides it). On test data with a
+   band on 80% of the time the corrected shares are 80% in quiet time and 82% in bursts
+   (uncorrected 80% / 68%).
+   On the real recordings, with the control (found in 99% of quiet and 82-89% of burst windows
+   there), the wide bands mostly switch off while the drone transmits: band on in quiet / burst
+   time, corrected, INS_0010_02 77% / 24%, INS_0010_03 77% / 14%, MA1_0010_00 31% / 11%,
+   MA1_0010_01 83% / 31%. In the Level 1 examples these bands appear in 0.2-0.4% of the gaps and
+   6-26% of the burst windows (slivers at the mask edges). The edge test cannot see the narrow
+   1-4 MHz bands of the Air 2S and Mavic 2 reliably (control found in under 90% of quiet time),
+   so no correction is given for them; the script now says so. The validation's skip message
+   now gives the clean piece count.
+
+# 2026-12-11 — Level 1 noise: fit only on the true receiver noise (Member 1)
+
+1. **Why.** Two Inspire 2 and Mavic Pro recordings showed a power that jumps between two
+   levels in their "quiet" time. Spectrograms (`scripts/spectrogram_quiet.py`) showed the high
+   level is a flat-topped signal about 10 MHz wide (INS_0010_03 about -6 to +4 MHz, on about
+   77% of the quiet time; MA1_0010_01 about +6 to +18 MHz, about 74%), most likely the drone's
+   own video downlink. The narrower 2-4 MHz bands found later on the Air 2S, Mavic 2 and Mavic Mini
+   look too narrow for video (possibly a control or telemetry link); none of them is confirmed.
+   The burst detector marks only the strong, narrow hopping bursts as
+   active, so this signal was in the gaps and the noise models partly copied it.
+2. **New step.** `noise_model.remove_band_signals()` cuts out the moments when part of the
+   spectrum is switched on: a band at least 2 MHz wide more than 3 dB above the recording's
+   floor, after each moment's own overall level is taken out (so a change of the whole band,
+   wobble or gain, is never cut). It reports the share of time cut and the band in MHz.
+3. **Fit.** `scripts/fit_noise_model.py` runs it first, before the other-radio packet cut.
+   It now reads up to `--raw-ms` (1000 ms) of quiet time and fits on up to `--max-ms`
+   (400 ms) of what is left, so recordings with a long video link still have enough noise.
+   The fit report has new columns for the band-signal cut. `--keep-band-signals` and
+   `--band-db` give the old behaviour or another threshold.
+4. **Checks.** `scripts/validate_noise.py` and `scripts/diagnose_wobble.py` clean the real
+   noise the same way, so model and real noise are compared like with like.
+   Test B still uses real noise as recorded by default (`--test-b-noise clean` is
+   experimental: it gave about 55% detection at -10 dB, where there is nothing to detect).
+7. **Results on the 12 recordings**, rerun after the review fixes below (`--raw-ms 600`, checks
+   with `--skip-ms 600`). All 12 pass the held-out check (fit and held-out halves now share out
+   whole quiet stretches), and no recording is flagged as having a band on all the time. Band
+   signals cut, share of the quiet time read: Inspire 2 86-89% (-6.7 to +4.6 MHz), Mavic Pro
+   25% and 94% (+5.5 to +17.7 MHz), Mavic 2 32% and 84% (-17.0 to -15.1 MHz), Air 2S 46-47%
+   (-21.7 to -17.9 MHz), Mavic Mini 28-29% (-2.9 to -1.1 MHz), Parrot Disco 2-3% (no band).
+   Some models rest on little clean noise: MA1_0010_01 18 ms, Inspire 2 33-41 ms, MAV_0010_01
+   48 ms. The two-level wobble is gone from the models: the 90th percentile of the real wobble on
+   clean unseen noise is 0.025-0.058 on 11 recordings, matched by the models (0.029-0.072).
+   MA1_0010_01 has too little clean unseen time; the wobble check falls back to noise with the
+   band and shows 0.45 there. The validation covers 10 recordings: both Mavic Pro recordings
+   have under 20 one-ms pieces of clean unseen noise. Test A (signals cut out, mean over the 10):
+   spectrum 91%, I/Q balance 66%, amplitude shape 99%, power changes 62%, 0 Hz spike 66%,
+   converter steps 93%. Test B (real noise as recorded): largest fitted - real gap 7.8 points
+   at +5 dB, mean +0.8 (v2: 5.7 and about +1.0); training on fitted and testing on real noise
+   changes the score by -0.5 points on average.
+5. **Not changed.** The burst detector and the gaps used in the examples (Level 0) are
+   unchanged; the video link is still in the real gaps. That is a team decision.
+6. **Tests.** A switching band is cut and its band reported; whole-band level changes and
+   plain noise are kept.
 # 2026-12-11 — Phase A skeleton: shared interface for parallel work (Member 3)
 
 Plan: `docs/PHASE_A_PLAN.md` (11–19 Dec). Validation protocol: `docs/validation/README.md` (V1–V5).
