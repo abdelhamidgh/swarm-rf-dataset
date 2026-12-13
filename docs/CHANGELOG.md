@@ -1,3 +1,15 @@
+# 2026-12-13 — Phase A step A3: frequency shift (Member 2)
+
+- `realism.transmit.apply_freq_shift` is built. `freq_shift_ppm: 20` gives every sender (drone or GCS) one fixed offset
+  per pair, uniform within ±20 ppm (up to ±48.75 kHz), and every message a random start phase. Off by default: then
+  the output is bit-identical to before.
+- `realism.chain`: each sender has its own random stream, so its offset and phases never depend on how many messages
+  the others sent. New insertion-log column `start_phase_rad` (only when the step is on).
+- `Config` refuses `freq_shift_ppm` outside 0-100 (catches a value typed in Hz).
+- `docs/PHASE_A_PLAN.md`: the A3 range now reads "uniform within ±20 ppm" instead of "±10–20 ppm".
+- Gate report: `docs/validation/A3_freq_shift.md` (PASS on the team's 12 recordings; the range itself is assumed from
+  sources, not measured on drones). Script: `scripts/validate_freq_shift.py`. Tests: `tests/test_freq_shift.py`.
+
 # 2026-12-11 — Review fixes for the band-signal cut (Member 1)
 
 1. **A band on (nearly) all the time.** The floor the band cut compares with was the mean of

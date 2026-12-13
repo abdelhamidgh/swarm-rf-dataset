@@ -100,7 +100,7 @@ example values, so nobody waits.
 
 | Day | Task | Validation |
 |---|---|---|
-| 12–13 Dec | `apply_freq_shift`: each drone's messages shifted by ±10–20 ppm (±24–49 kHz) | V1: measured shift = set shift (error < 1% of the shift); range stated from hardware tolerance |
+| 12–13 Dec | `apply_freq_shift`: each drone's messages shifted by a fixed offset, uniform within ±20 ppm per drone (up to ±48.75 kHz) | V1: measured shift = set shift (error < 1% of the shift); range stated from hardware tolerance |
 | 13–14 Dec | `apply_receiver_flaws`: I/Q imbalance + band-edge shape from the JSON file (dummy first, M1's values later) | V1: mirror strength and edge measured on the message = values applied. V2–V5 (run with M1): our messages' mirror/edges vs **real bursts** of a held-out recording, inside the real-vs-real margin; messages without flaws must fail |
 | 14–15 Dec | `quantize`: 12-bit rounding + clipping on the total | V1: 100% of values on the 12-bit grid; clipped-sample rate measured. V2: clipping rate ≤ the real files' rate |
 | 16–17 Dec | fix whatever the held-out checks find | gates A3, A4, A6 PASS |
