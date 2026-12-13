@@ -1,7 +1,8 @@
 # Gate report: A3 frequency shift
 
 Owner: Mohammad Ghabboun (Member 2) · Pass rules written: 2026-12-13, before any check was run ·
-Results: pending
+Results: 2026-12-13 · Code: commit `9383357` · Config and seeds: section 1 ·
+Numbers: `A3_freq_shift_evidence.json` · Script: `scripts/validate_freq_shift.py`
 
 **The step.** Every real transmitter's crystal clock is slightly off, so its signal sits slightly above or
 below the intended frequency. Each drone (and the GCS) gets one fixed offset per pair, drawn uniformly
@@ -63,10 +64,46 @@ recordings and measures the spread from the signal.
 - Statistical unit: one drone's draw in one pair, not one message.
 
 ## 3. Results
-Pending.
+| Check | Data | Value | Tolerance | Result |
+|---|---|---|---|---|
+| V1a shift error | 6,048 cases (tone + 5 message types) | worst 0.010 Hz, 0.0002% | < 1 Hz and < 1% | PASS |
+| V1a start phase | same | worst 4.2e-6 rad | < 1e-3 rad | PASS |
+| V1a loudness | same | power change 1.7e-9, amplitude 3.6e-7 | < 1e-5, < 1e-6 | PASS |
+| V1a length, type, off = same object | same | all correct | all | PASS |
+| V1b 95th percentile error, 10 dB | 500 messages | 22.6 Hz | ≤ 100 Hz | PASS |
+| V1b 95th percentile error, 20 dB | 500 messages | 16.9 Hz | ≤ 100 Hz | PASS |
+| V1b 95th percentile error, 30 dB | 500 messages | 16.9 Hz | ≤ 100 Hz | PASS |
+| V1b 95th percentile error, 0 dB | 500 messages | 128.2 Hz | not judged | reported |
+| V1c rule 1: within 200 Hz of the log | 2,522 messages, 21 pair builds | 100% (median error 6.3 Hz, worst 33.8 Hz) | ≥ 99% | PASS |
+| V1c rule 2: one offset per sender | 54 senders | 54 of 54 | all | PASS |
+| V1c rule 3: spread is uniform ±20 ppm | 54 offsets, −19.9 to +19.0 ppm | KS distance 0.172, p = 0.073 | p > 0.01 | PASS |
+
+No message touched a real burst, so none was excluded. Every one of the 18 different pairs is at 100% within
+200 Hz (per-pair numbers are in the JSON). Alone, the seed 8 build has only 18 offsets, so its spread test is
+underpowered; rule 3 is judged on both builds together, as written in section 1.
+
+**Negative controls (V4, seed 7 build: 327 messages, 36 offsets).** All four were caught:
+
+| Broken version | Rule 1 (within 200 Hz) | Rule 2 (one offset) | Rule 3 (spread) | Result |
+|---|---|---|---|---|
+| (a) step off | 100% | ok | **fails**, p = 8e-9 | FAIL, as required |
+| (b) sign flipped | **0%** | ok | ok, p = 0.20 | FAIL, as required |
+| (c) ppm × sample rate | 100% | ok | **fails**, p = 2e-8 | FAIL, as required |
+| (d) new offset per message | 100% | **fails** | ok, p = 0.047 | FAIL, as required |
+
+**Extra look, not a pass rule (done after the results).** p = 0.073 is a pass but not far from the limit, so the
+offset draw was repeated for 60,000 senders with the pipeline's own seeding: KS distance 0.005 (the
+distribution is within 0.5% of uniform), standard deviation 11.55 ppm (expected 11.55). The 0.172 comes from
+having only 54 offsets.
+
+**Reproducibility.** The whole run was done twice with identical numbers. Between the runs only a label in the
+script changed: a build with too few offsets now says "cannot be judged" (null) instead of "false". The pass
+rules were not changed after the first run.
 
 ## 4. Verdict
-Pending.
+**PASS** for V1a, V1b, V1c and V4: the step applies exactly the shift it logs, with one fixed offset per drone
+per pair. V2, V3 and V5 are not applicable in Phase A, so this report makes **no claim** that the range matches
+real drones.
 
 ## 5. Measured vs assumed
 - **Measured from the data:** nothing. V1a–V1c and V4 show that the step does what it says. They do **not**

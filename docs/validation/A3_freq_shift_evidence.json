@@ -1,0 +1,338 @@
+{
+  "step": "A3 frequency shift",
+  "commit_of_src": "9383357e883ab90b459658cada2db9466cfccefc",
+  "src_modified": false,
+  "config": {
+    "freq_shift_ppm": 20.0,
+    "background_mode": "both_real",
+    "builds_seed_and_traffic": [
+      [
+        7,
+        "simulated"
+      ],
+      [
+        8,
+        "per_gap"
+      ]
+    ],
+    "v1a_v1b_seed": 2026
+  },
+  "recordings": [
+    "AIR_0001_00",
+    "INS_0001_00",
+    "MA1_0001_00",
+    "MAV_0001_00",
+    "PHA_0001_00",
+    "MA1_0010_00",
+    "MA1_0010_01",
+    "MAV_0010_00",
+    "MAV_0010_01"
+  ],
+  "V1a": {
+    "pass": true,
+    "cases": 6048,
+    "worst": {
+      "error_hz": 0.010102254724188242,
+      "error_percent": 0.00017585376859585722,
+      "phase_rad": 4.2236535213964345e-06,
+      "power_change": 1.717213704566234e-09,
+      "amplitude": 3.5762786865234375e-07
+    },
+    "length_dtype_and_off_ok": true
+  },
+  "V1b": {
+    "pass": true,
+    "messages_per_snr": 500,
+    "snr_db": {
+      "0": {
+        "median_hz": 45.59701395640536,
+        "p95_hz": 128.22865559230036,
+        "max_hz": 220.80456961599612
+      },
+      "10": {
+        "median_hz": 8.103210006610425,
+        "p95_hz": 22.554280440490583,
+        "max_hz": 38.87115830695984
+      },
+      "20": {
+        "median_hz": 6.0573964639879705,
+        "p95_hz": 16.93406011290043,
+        "max_hz": 28.76566117629045
+      },
+      "30": {
+        "median_hz": 6.400302012317525,
+        "p95_hz": 16.85525172645466,
+        "max_hz": 30.19200119072775
+      }
+    }
+  },
+  "V1c": {
+    "pass": true,
+    "rules": {
+      "1_within_200_hz": true,
+      "2_one_offset_per_sender": true,
+      "3_spread_is_uniform": true
+    },
+    "messages": 2522,
+    "excluded_touching_a_burst": 0,
+    "share_within_200_hz": 1.0,
+    "median_error_hz": 6.287954832743708,
+    "p95_error_hz": 17.406057015535676,
+    "max_error_hz": 33.81522546991255,
+    "offset_draws": 54,
+    "offset_ppm_min_max": [
+      -19.91148096327581,
+      19.028550305606316
+    ],
+    "ks_statistic": 0.17190952870187404,
+    "ks_p": 0.07265936220922986,
+    "per_build": {
+      "seed 7 (simulated)": {
+        "pass": true,
+        "rules": {
+          "1_within_200_hz": true,
+          "2_one_offset_per_sender": true,
+          "3_spread_is_uniform": true
+        },
+        "messages": 327,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.30795658196439,
+        "p95_error_hz": 16.212186898119395,
+        "max_error_hz": 25.385147691449674,
+        "offset_draws": 36,
+        "offset_ppm_min_max": [
+          -19.91148096327581,
+          19.028550305606316
+        ],
+        "ks_statistic": 0.1748187304070702,
+        "ks_p": 0.19656724820042126
+      },
+      "seed 8 (per_gap)": {
+        "pass": null,
+        "rules": {
+          "1_within_200_hz": true,
+          "2_one_offset_per_sender": true,
+          "3_spread_is_uniform": null
+        },
+        "messages": 2195,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.270789166381292,
+        "p95_error_hz": 17.573756059007593,
+        "max_error_hz": 33.81522546991255,
+        "offset_draws": 18,
+        "offset_ppm_min_max": [
+          -18.74536898586306,
+          18.827558234879838
+        ],
+        "ks_statistic": 0.2510722876056902,
+        "ks_p": 0.17373988292360132
+      }
+    },
+    "per_pair": {
+      "DJI_Air_2S__DJI_Inspire_2": {
+        "messages": 28,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 4.893422451266815,
+        "max_error_hz": 17.13172376224975
+      },
+      "DJI_Air_2S__DJI_Phantom_4": {
+        "messages": 31,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 7.848210508691409,
+        "max_error_hz": 20.548349433440308
+      },
+      "DJI_Air_2S__DJI_Mavic_Pro#3": {
+        "messages": 274,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 5.437507235534213,
+        "max_error_hz": 28.180713960791763
+      },
+      "DJI_Air_2S__DJI_Mavic_2#2": {
+        "messages": 26,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 7.096901457638523,
+        "max_error_hz": 15.836677433400837
+      },
+      "DJI_Inspire_2__DJI_Phantom_4": {
+        "messages": 26,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 8.16611202574677,
+        "max_error_hz": 21.509124948446697
+      },
+      "DJI_Inspire_2__DJI_Mavic_Pro#3": {
+        "messages": 27,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.56821752234282,
+        "max_error_hz": 13.926025080158979
+      },
+      "DJI_Inspire_2__DJI_Mavic_2#2": {
+        "messages": 28,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.573842921301093,
+        "max_error_hz": 17.83435162254591
+      },
+      "DJI_Mavic_Pro#1__DJI_Mavic_2#3": {
+        "messages": 27,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.11119295599201,
+        "max_error_hz": 18.25665473789195
+      },
+      "DJI_Mavic_2#1__DJI_Mavic_Pro#2": {
+        "messages": 275,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 5.927341813923704,
+        "max_error_hz": 30.785056066371908
+      },
+      "DJI_Phantom_4__DJI_Mavic_Pro#3": {
+        "messages": 27,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.120736522709194,
+        "max_error_hz": 16.698335550063348
+      },
+      "DJI_Phantom_4__DJI_Mavic_2#2": {
+        "messages": 275,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.644371885327587,
+        "max_error_hz": 33.81522546991255
+      },
+      "DJI_Mavic_Pro#3__DJI_Mavic_2#2": {
+        "messages": 27,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.310163683381688,
+        "max_error_hz": 25.385147691449674
+      },
+      "DJI_Air_2S__DJI_Mavic_Pro#1": {
+        "messages": 232,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.366997042077855,
+        "max_error_hz": 26.75600774063787
+      },
+      "DJI_Air_2S__DJI_Mavic_2#1": {
+        "messages": 256,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 5.434712876320191,
+        "max_error_hz": 24.571662646732875
+      },
+      "DJI_Air_2S__DJI_Mavic_Pro#2": {
+        "messages": 218,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.150342492257778,
+        "max_error_hz": 28.287208514485428
+      },
+      "DJI_Inspire_2__DJI_Mavic_2#3": {
+        "messages": 226,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 7.05784279695763,
+        "max_error_hz": 25.948409507487668
+      },
+      "DJI_Mavic_Pro#1__DJI_Mavic_2#1": {
+        "messages": 253,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.791595958133257,
+        "max_error_hz": 33.793438736760436
+      },
+      "DJI_Mavic_2#1__DJI_Mavic_Pro#3": {
+        "messages": 266,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.602833295141863,
+        "max_error_hz": 24.79988176401821
+      }
+    }
+  },
+  "V4": {
+    "pass": true,
+    "versions": {
+      "a_step_off": {
+        "pass": false,
+        "rules": {
+          "1_within_200_hz": true,
+          "2_one_offset_per_sender": true,
+          "3_spread_is_uniform": false
+        },
+        "messages": 327,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.28872737372774,
+        "p95_error_hz": 16.147221172439174,
+        "max_error_hz": 26.14624987808554,
+        "offset_draws": 36,
+        "offset_ppm_min_max": [
+          -0.006330385989496086,
+          0.0017712645412818085
+        ],
+        "ks_statistic": 0.4999557183864679,
+        "ks_p": 7.600971049597705e-09,
+        "caught": true
+      },
+      "b_sign_flipped": {
+        "pass": false,
+        "rules": {
+          "1_within_200_hz": false,
+          "2_one_offset_per_sender": true,
+          "3_spread_is_uniform": true
+        },
+        "messages": 327,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 0.0,
+        "median_error_hz": 45955.67099683811,
+        "p95_error_hz": 92766.3352558983,
+        "max_error_hz": 97080.63964446154,
+        "offset_draws": 36,
+        "offset_ppm_min_max": [
+          -19.029425700432512,
+          19.911607987020815
+        ],
+        "ks_statistic": 0.17459808356074874,
+        "ks_p": 0.19769662355235207,
+        "caught": true
+      },
+      "c_ppm_times_sample_rate": {
+        "pass": false,
+        "rules": {
+          "1_within_200_hz": true,
+          "2_one_offset_per_sender": true,
+          "3_spread_is_uniform": false
+        },
+        "messages": 327,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.185100138011421,
+        "p95_error_hz": 16.09032824338933,
+        "max_error_hz": 25.327046256416438,
+        "offset_draws": 36,
+        "offset_ppm_min_max": [
+          -0.48893707333880554,
+          0.46865636740801075
+        ],
+        "ks_statistic": 0.4882835908147998,
+        "ks_p": 1.9579984377615042e-08,
+        "caught": true
+      },
+      "d_new_offset_every_message": {
+        "pass": false,
+        "rules": {
+          "1_within_200_hz": true,
+          "2_one_offset_per_sender": false,
+          "3_spread_is_uniform": true
+        },
+        "messages": 327,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 5.948717591465538,
+        "p95_error_hz": 16.48676713315271,
+        "max_error_hz": 33.66339032973701,
+        "offset_draws": 36,
+        "offset_ppm_min_max": [
+          -16.77217961397606,
+          17.307470458551453
+        ],
+        "ks_statistic": 0.22306330736372168,
+        "ks_p": 0.0469860054301936,
+        "caught": true
+      }
+    }
+  },
+  "all_pass": true
+}
