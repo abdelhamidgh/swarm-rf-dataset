@@ -103,6 +103,30 @@
    unchanged; the video link is still in the real gaps. That is a team decision.
 6. **Tests.** A switching band is cut and its band reported; whole-band level changes and
    plain noise are kept.
+# 2026-12-11 — Phase A skeleton: shared interface for parallel work (Member 3)
+
+Plan: `docs/PHASE_A_PLAN.md` (11–19 Dec). Validation protocol: `docs/validation/README.md` (V1–V5).
+
+- New package `src/swarmrf/realism/`, one file per member: `measure.py`, `gates.py` (M1),
+  `transmit.py`, `receiver.py` (M2), `loudness.py`, `chain.py`, `params.py` (M3), `background.py` (M4).
+  Steps that are not built yet raise NotImplementedError naming their owner when switched on.
+- New settings (config + default.yaml), **all off by default**: `background_mode`, `snr_mode`,
+  `msg_snr_db`, `freq_shift_ppm`, `receiver_flaws_dir`, `apply_receiver_flaws`, `adc_bits`,
+  `adc_full_scale`. `background: recorded` still works (= `background_mode: both_real`).
+- One hook for every message (`realism.chain.MessageChain`, used by synthesis and traffic):
+  frequency shift → loudness → receiver flaws, with its own random stream. ADC rounding on the total
+  after insertion (`adc_bits`).
+- Measurement file format (`realism.params`, one JSON per recording) + a dummy folder
+  `configs/realism/dummy/` (example values only).
+- New label columns `msg_snr_db` (per counted message; `none` / `unknown`) and `overlaps_band`
+  (empty until the band times exist). Insertion log adds `freq_shift_hz` (and `msg_snr_db` when known).
+- Checked: with the defaults, builds on the real recordings (both traffic modes, and
+  `background: recorded`) are **bit-identical** to main (labels except the 2 new columns, insertion
+  log except the new columns, all 400 IQ files). Member 4's audit PASSES on the demo build.
+- Tests: `tests/test_realism_skeleton.py` (23). When you build your step, remove it from `NOT_BUILT`
+  there and add its V1 test. 380 pass.
+
+---
 
 # 2026-12-09 — Review fixes for PR #26 (Member 1)
 
