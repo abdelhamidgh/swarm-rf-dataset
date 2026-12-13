@@ -9,6 +9,8 @@ A base dataset where the **real recordings are kept as they are** and **our mess
 receiver recorded them**. Every step is validated with the same scientific protocol, and the results are
 written down so they can go straight into the paper.
 
+**Data:** DroneDetect **CLEAN, flying** recordings (6 drone types, ≥2 runs each; Phantom 4 has no clean flying files). Wi-Fi / Bluetooth recordings are used only in Phase B.
+
 **The chain (what happens to one message):**
 
 message → **frequency shift** → **loudness set from this file's noise** → **receiver flaws** →
@@ -117,7 +119,7 @@ example values, so nobody waits.
 
 | Day | Task | Validation |
 |---|---|---|
-| 12 Dec | download more recordings: ≥2 runs per drone (CLEAN + BLUE + WIFI, same flight mode); build the catalog | checksums recorded; each file's length, sample rate and 12-bit grid checked |
+| 12 Dec | download more **CLEAN flying** recordings: all available runs per drone (folder `CLEAN`, `<DRONE>_FY`, names `*_0010_*`; Phantom 4 has none); build the catalog. BLUE / WIFI / BOTH are **not** needed in Phase A (only in Phase B) | checksums recorded; each file's length, sample rate and 12-bit grid checked |
 | 12–13 Dec | `build_background`: `one_real` = scale B to A's noise floor (floors from M1's measurement files), keep A everywhere, use B's samples where only B transmits, keep both where both transmit | V1: floor in the gaps = A's floor (± 0.5 dB); B's floor after scaling = A's floor (± 0.5 dB); no sample holds two receiver noises except where both drones transmit (counted). V4: without level matching a noise jump at B's burst edges is detected; `both_real` shows the floor rise of two noises |
 | 14–15 Dec | a runner that executes all V1 self-checks on a build and writes the gate reports | runner tested on a deliberately broken build (must report FAIL) |
 | 16–17 Dec | update the audit (`check_clean_dataset.py`) for the new mode (real background, no exact zeros) | audit PASS on the new build, FAIL on a deliberately broken one |
