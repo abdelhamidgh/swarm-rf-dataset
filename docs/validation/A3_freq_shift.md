@@ -55,6 +55,44 @@ with the same three rules:
 Only the spread test can catch them, and it needs at least 20 values. That is why V1c uses all available
 recordings and measures the spread from the signal.
 
+## 1b. Pass rules added after the first run (13 Dec)
+A review of the first run found gaps in the checks. The rules below were written **after** the first results
+(section 3, "First run") and **before** the second run. No rule in section 1 was changed.
+
+| Added check | Why it was added | Pass rule |
+|---|---|---|
+| **V1d start phase in the final signal** | the first run never looked at the start phase in the finished signal, so a missing or constant start phase would have passed | rules 1-2 below |
+| **V4 (e), (f)** | no broken version tested the start phase | each must FAIL V1d |
+| **V1e spread of the offset draw** | 54 offsets are too few: a wrong range of ±15 ppm would be caught only about 3% of the time, ±25 ppm about 7% | rules below |
+| **V1c for every recording** | the protocol asks for results per recording with 95% intervals | ≥ 99% within 200 Hz in **every** recording |
+| **V1f range test** | only the ±20 ppm setting was run through the pipeline | V1c rules 1-3 pass at 5, 10 and 25 ppm too |
+
+**V1d.** Same builds as V1c. The clean message given to the chain is kept, and the start angle is the intercept of
+a line fitted to the phase of `y * conj(x)`: strongest FFT line first, then a weighted fit over 32 blocks. The
+fit uses the clean message but never the logged values. PASS if:
+1. ≥ 99% of messages are within 0.05 rad of their logged `start_phase_rad`;
+2. KS test of the **measured** start angles vs U(0, 2π): p > 0.01.
+
+**V4 (e), (f).** (e) every message starts at phase 0, and the log says so; (f) the log has a random start phase
+but the signal does not.
+
+**V1e.** 20,000 offsets drawn by the real `MessageChain` (10,000 pairs × 2 senders), seeded like `run_batch`, seed
+2026. PASS if the KS test vs U(−20, +20) ppm gives p > 0.01 **and** the same test catches wrong ranges of ±15
+and ±25 ppm in ≥ 99% of 200 simulated repeats. Detection of ±19 and ±21 ppm is reported, not judged.
+
+**Per recording.** A recording's messages are those of every pair it is part of. The 95% intervals come from a
+block bootstrap (2,000 repeats, seed 2026); one block = all messages of one sender in one pair of one build,
+because they share one offset. A pair counts for both of its recordings, so recordings are not fully
+independent of each other.
+
+**V1f.** One `simulated` build per value, each with its own seed so the draws are not scaled copies of each
+other: 5 ppm (seed 9), 10 ppm (seed 10), 25 ppm (seed 11). The blind estimator searches up to 1.3 × the largest
+possible offset when that is above its usual 60 kHz (only at 25 ppm).
+
+**Code changed between the two runs.** In the first version all random draws of a pair came from one stream, so
+drone 2's offset depended on how many messages drone 1 had already sent. Each sender now has its own stream.
+The offsets of the second run are therefore different from the first run's, and every check is run again.
+
 ## 2. Data
 - V1a, V1b: synthetic only (our own messages, `protocol/messages.py`).
 - V1c, V4: 9 DroneDetect recordings of 5 drone models, 2 s each at 60 MS/s: `AIR_0001_00`, `INS_0001_00`,
