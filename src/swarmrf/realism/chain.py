@@ -34,7 +34,10 @@ class MessageChain:
 
     def apply(self, pkt, src_id):
         """Returns (iq to add, info for the insertion log)."""
-        x = apply_freq_shift(pkt, self.fs, self.shift_hz(src_id))
+        shift = self.shift_hz(src_id)
+        # a radio's carrier phase is random at each packet; nothing is drawn when the step is off
+        phase = float(self.rng.uniform(0, 2 * np.pi)) if self.cfg.freq_shift_ppm != 0 else 0.0
+        x = apply_freq_shift(pkt, self.fs, shift, phase)
         if self.cfg.snr_mode == "floor":
             x = scale_to_snr(x, self.floor_power, self.cfg.msg_snr_db)
             snr = float(self.cfg.msg_snr_db)
@@ -44,7 +47,9 @@ class MessageChain:
             power = float(self.cfg.msg_power)
             snr = float(10 * np.log10(power / self.floor_power)) if self.floor_power else None
         x = apply_receiver_flaws(x, self.flaws if self.cfg.apply_receiver_flaws else None)
-        info = {"msg_power": power, "freq_shift_hz": self.shift_hz(src_id)}
+        info = {"msg_power": power, "freq_shift_hz": shift}
+        if self.cfg.freq_shift_ppm != 0:
+            info["start_phase_rad"] = phase
         if snr is not None:                 # left out while the noise floor is unknown
             info["msg_snr_db"] = snr
         # "overlaps_band" is added once Member 1's band times exist (unknown until then)
