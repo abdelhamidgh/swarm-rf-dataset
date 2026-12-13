@@ -98,6 +98,9 @@ class Config:
                              f"got {self.background_mode!r}")
         if self.snr_mode not in SNR_MODES:
             raise ValueError(f"snr_mode must be one of {SNR_MODES}, got {self.snr_mode!r}")
+        if not 0 <= self.freq_shift_ppm <= 100:      # real radios: about 20; catches a value in Hz
+            raise ValueError("freq_shift_ppm is in parts per million (0 = off, 20 = typical, "
+                             f"at most 100), got {self.freq_shift_ppm!r}")
         if self.adc_bits < 0:
             raise ValueError("adc_bits must be 0 (off) or the number of ADC bits, e.g. 12")
         if self.snr_mode == "floor" and not self.receiver_flaws_dir:

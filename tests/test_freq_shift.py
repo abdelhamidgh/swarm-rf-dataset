@@ -67,6 +67,32 @@ def test_each_drone_keeps_one_offset_and_every_message_gets_a_new_phase():
     assert len(set(phases)) == 15 and all(0 <= p < 2 * np.pi for p in phases)
 
 
+def _log(order, seed=7):
+    """What each sender logs when messages are sent in this order."""
+    chain = MessageChain(Config(freq_shift_ppm=20.0), FS, rng=np.random.default_rng(seed))
+    x = _message(MsgType.BEACON)
+    out = {}
+    for src in order:
+        info = chain.apply(x, src)[1]
+        out.setdefault(src, []).append((info["freq_shift_hz"], info["start_phase_rad"]))
+    return out
+
+
+def test_a_sender_does_not_depend_on_the_other_senders_messages():
+    alone = _log([2, 2])[2]
+    assert _log([1, 2, 2])[2] == alone                   # drone 1 sent 1 message first
+    assert _log([1, 1, 2, 2])[2] == alone                # ... or 2
+    assert _log([2, 255, 1, 1, 2])[2] == alone           # ... or others in between
+    assert _log([1, 2])[1][0][0] != alone[0][0]          # different senders, different offsets
+    assert _log([2, 2], seed=8)[2] != alone              # another pair, another offset
+
+
+@pytest.mark.parametrize("ppm", [-20.0, 48750.0])
+def test_a_negative_ppm_or_a_value_in_hz_is_refused(ppm):
+    with pytest.raises(ValueError, match="parts per million"):
+        Config(freq_shift_ppm=ppm)
+
+
 def test_the_chain_applies_exactly_what_it_logs():
     chain = MessageChain(Config(freq_shift_ppm=20.0), FS, rng=np.random.default_rng(4))
     x = _message(MsgType.POSITION_REPORT)
