@@ -49,7 +49,6 @@ def test_known_floor_only_adds_the_snr_to_the_log():
 
 # --- 2. switched on but not built yet -> NotImplementedError with the owner ---------
 NOT_BUILT = {
-    "find_band (Member 1)": lambda: measure.find_band(np.zeros(10), np.zeros(10, bool), 60e6),
     "measure_floor (Member 1)": lambda: measure.measure_floor(np.zeros(10), np.zeros(10, bool)),
     "measure_receiver_flaws (Member 1)":
         lambda: measure.measure_receiver_flaws(np.zeros(10), np.zeros(10, bool), 60e6),

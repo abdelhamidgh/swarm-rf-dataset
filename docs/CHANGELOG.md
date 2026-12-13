@@ -1,3 +1,102 @@
+# 2026-12-13 — Phase A step A0: find_band (Member 1)
+
+`realism.measure.find_band(iq, mask, fs)` finds switching band signals (such as a video link)
+in a recording's quiet gaps: where each band is, when it is on (to 1-8 us), how strong it is,
+and how sure that is.
+
+1. **Its own copy of the band finder.** It starts from a copy of the Level 1 noise fit's band
+   finder (`noise_model.remove_band_signals`), so the merged noise model is not touched. A test
+   checks that the two find the same band and, block by block, the same on-time on a plain
+   case, so the copies cannot drift apart unnoticed.
+2. **The whole recording.** Every quiet stretch is checked (the noise fit looked at the first
+   ~1 s), and the result has a mask per sample: `band_on_mask` (on) and `band_checked_mask`
+   (judged). Bursts and the trimmed gap edges are "not checked", never "off".
+3. **Finding bands two ways** (in 0.06 ms blocks). BRIGHT: bins more than 3 dB above the floor
+   together, in many blocks, at least 5x as often as a typical bin, with at least half the band
+   lit when on, and on in at least 0.5% of the blocks (fake bands in DIS_0010_00: 0.1-0.2%;
+   a real 3 dB band in 0.05 ms bursts on 10% of the time: about 1%). MOVES TOGETHER: neighbouring bins whose
+   power is correlated from block to block far above the recording's typical pair (plain noise
+   about 0.07; a 2-3 dB band in 0.05-0.1 ms bursts 0.5-0.7). The second finds weak bands in
+   short bursts that never lift a whole block, and two bands that take turns (one on whenever
+   the other is off: no moment has both off, so the floor holds one of them).
+4. **Timing with a hidden Markov model** in short windows: each band's frequencies filtered
+   out, their power relative to the stretch's median power outside all bands (a mean let other
+   radios' packets shift whole stretches and fake a level). The model has 2 levels (off, on) or
+   3 (off and two on-levels), each a gamma distribution (the exact shape of a noise-like
+   signal's power over a window; a bell curve in dB fits noise badly and invites a fake extra
+   level), chosen by the Bayesian information criterion; a third level counts only when it is
+   >= 1.5 dB from the others, holds >= 0.2% of the windows and lasts >= 3 windows on average
+   (windows a switch cuts through are not a level). On = any level >= 1 dB above off. The
+   levels and the switching are learned from the recording (Baum-Welch); the forward-backward
+   step runs the quiet stretches side by side (checked against a plain loop; 1.4 million
+   windows in about 1 s). Windows are 8 us for the first timing and, in the final timing,
+   shorter (down to 1 us) for a band strong enough to stay clearly apart from the noise.
+   Timing block by block failed for weak bands in short bursts (a 3 dB band on 9.5% of the time
+   in 0.1 ms bursts read 1.3%, 0% at 60% on-time); now within 0.022 of the truth in all 72 test
+   cases (narrow / wide, 3-10 dB, bursts 0.05-1 ms, on 10-60%).
+5. **Several levels, several signals.** On the real recordings two levels were not enough: in
+   MA1_0010_01 the link has two powers (counted as off at the weaker one: 59% instead of 84%);
+   in AIR_0010_00 a much stronger narrow signal next to the band (36 dB, on ~1%) took the "on"
+   level and the band itself was lost. Two on-levels whose lit frequencies hardly overlap are
+   now split into two bands, each keeping as "on" only levels near its own, when their lit
+   frequencies hardly overlap AND lie at least 0.5 MHz apart (two levels lit in touching parts
+   of one band stay one band).
+6. **Kept only when it really switches:** on >= 1% and <= 95% of the time (a band on nearly
+   all the time cannot be told from the noise inside one recording, and a model whose "off" is
+   a rare dip below the noise would call the noise "on"), >= 10 separate switches (runs
+   less than a block apart count as one), on >= 1 dB above off and, after the sharp edges,
+   >= 0.5 MHz wide. Other radios' hopping packets: 0 of 60 test signals (0.2-4 packets per ms,
+   12-20 dB) gave a band.
+7. **Kind.** "short packets" (<= 2.5 MHz wide, on <= 0.5 ms at a time and <= 10% of the time:
+   likely another radio) or "band"; the biggest "band" fills the three main keys. In MAV and MIN
+   short strong packets at -11.8 to -11.1 MHz (2426 MHz: Bluetooth advertising channel 38).
+8. **Sloped noise.** Each block's spectrum is divided by the typical spectrum shape before its
+   extra power is judged: on a sloped spectrum, a narrow band in a LOW part lifted the block's
+   median and made the block look the quietest (bands missed, fake ones found). The noise fit's
+   band cut has the same weakness; on our recordings it agrees with find_band within a few
+   points on the same quiet time, so the merged noise model is left as it is.
+9. **Sharp edges and strength.** Edges from the fine spectra (0.23 MHz) of all windows, each
+   weighted by its chance of each level, where the on/off rise drops to half AND stays down
+   (dips of up to 2 bins inside the band are bridged). `band_db` from the final timing, just
+   inside the edges, in windows whose NEIGHBOURS say they are surely on or off (chosen without
+   the window's own value, so the choice cannot favour windows where the noise happened to add
+   power: short weak bursts read up to 1 dB too strong before), as the ratio of the two groups'
+   medians. Both matter for a band on most of the time: its few "off" windows can hold another
+   weak signal (in the first 0.3 s of DIS_0010_00 one reaches up to about +3 MHz), which lifted
+   the off level there; a fake band from +2 to +12 MHz on 90% of the time then read +3.4 to
+   +12.1 MHz and 0.75 dB too weak, now +1.8 to +12.1 MHz (the last bin before the 0 Hz area)
+   and 0.09 dB off.
+10. **How sure.** Per band: `timing_error_est` (the model's doubt per window plus the part of
+    the windows a switch falls in), `timing_reliable` (below 5% and on / off >= 2 spreads apart;
+    never true in a test where fewer than 95% of the moments were right), `on_run_ms`,
+    `n_switches`, `separation_db` / `separation_spreads`, `n_levels`, `checked_ms`, `on_ms`,
+    `off_ms`, `timing_window_us`, `found_by`, `on_frac_blocks` (the old block-by-block on-time).
+11. **Checks.** `tests/test_measure.py` (V1 on fake noise: wide, narrow, across 0 Hz, two bands,
+    two bands taking turns, a link at two powers, a weak band on most of the time, a band with a
+    rare strong signal next to it, flat and sloped noise, short weak bursts; plain noise and
+    hopping packets give no band; the honest flag; the forward-backward step against a plain
+    loop). `scripts/check_find_band.py`: the same fake bands in real noise (DIS_0010_00), every
+    recording next to the v7 fit and the merged band cut on the same quiet time, the on-time in
+    each half of the recording, the two recordings of each drone, the receiver setting, and the
+    on-time WITHOUT the model, from the band's extra mean power over recordings with the same
+    setting (on 0.4 s slices: MAV 0.82 vs 0.82, MA1_0010_01 0.82 vs 0.88).
+
+Finding: the receiver's filter edge differs between recordings. Relative to an empty stretch
+(-10..-3 and +2..+5 MHz), the level at 20-25 MHz is -20.3 dB (DIS_0010_00), -10.9 (AIR_0010_00),
+-10.1 (DIS_0010_01), -8.8 (AIR_0010_01) and -0.4 to -1.3 dB in the other eight (flat to about
++-26 MHz); inside +-14 MHz the recordings agree within ~0.5 dB. It differs even between the two
+DIS recordings, so it is a property of each recording, not of the drone. This bears on the
+receiver flaws (filter_edge_db per recording) and explains why the pooled noise model did not
+match AIR and DIS.
+
+Results on the 12 recordings (on-time from the model; in brackets from mean power, without
+the model): INS 79.5% / 76.9% (71% / 78%), MA1 49.9% / 82.9% (47% / 95%), MAV 78% / 74%
+(75% / 76%; the old block method gave 2-5%), MIN 14% / 24% (9% / 20%), AIR 39% / 83%
+(44% / not comparable: on the filter edge), DIS none.
+
+Known limit: a band on (nearly) all the time cannot be found inside one recording (nothing
+switches); it is caught by comparing recordings, in the measurement step.
+
 # 2026-12-11 — Review fixes for the band-signal cut (Member 1)
 
 1. **A band on (nearly) all the time.** The floor the band cut compares with was the mean of
