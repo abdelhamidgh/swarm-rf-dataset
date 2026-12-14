@@ -43,7 +43,8 @@ from swarmrf.realism.transmit import apply_freq_shift  # noqa: E402
 from swarmrf.synthesis import _qpsk_shape  # noqa: E402
 
 # the pass limits (gate report, section 1)
-MAX_GAIN, MAX_PHASE_DEG, MAX_DB = 0.001, 0.05, 0.1
+MAX_GAIN, MAX_PHASE_DEG = 0.001, 0.05       # mirror (V1a, V1e)
+MAX_FILTER_DB, MAX_LOUDNESS_DB = 0.1, 0.2   # V1b, V1c
 
 FS = float(Config().fs_hz)
 PPM = 20.0
@@ -142,7 +143,7 @@ def v1b(apply=apply_receiver_flaws):
             got = change_db(y[3000:9000], tone[3000:9000])
             rows[f"{shape} {f:+d} MHz"] = {"want_db": want, "got_db": got, "error_db": abs(got - want)}
     worst = max(r["error_db"] for r in rows.values())
-    return {"pass": bool(worst < MAX_DB), "tones": len(rows), "worst_error_db": worst, "rows": rows}
+    return {"pass": bool(worst < MAX_FILTER_DB), "tones": len(rows), "worst_error_db": worst, "rows": rows}
 
 
 def v1c(n, seed, apply=apply_receiver_flaws):
@@ -153,7 +154,7 @@ def v1c(n, seed, apply=apply_receiver_flaws):
             x = message(mt, rng)
             change += [change_db(apply(x, flaws_of(g, p, shape), FS), x) for shape in ("off", "flat", "steep")]
     change = np.array(change)
-    return {"pass": bool(np.abs(change).max() < MAX_DB), "cases": len(change),
+    return {"pass": bool(np.abs(change).max() < MAX_LOUDNESS_DB), "cases": len(change),
             "change_db_min_max": [float(change.min()), float(change.max())]}
 
 
@@ -383,7 +384,8 @@ def main():
         raise SystemExit(f"the official run needs committed code and pass rules; not committed:\n{changed}")
     t0, s = time.time(), settings(a.practice)
     res = {"step": "A4 receiver flaws", "official": not a.practice, "commit": git("rev-parse", "HEAD"),
-           "limits": {"q_gain": MAX_GAIN, "iq_phase_deg": MAX_PHASE_DEG, "filter_and_loudness_db": MAX_DB},
+           "limits": {"q_gain": MAX_GAIN, "iq_phase_deg": MAX_PHASE_DEG, "filter_db": MAX_FILTER_DB,
+                      "loudness_db": MAX_LOUDNESS_DB},
            "settings": {**s, "freq_shift_ppm": PPM, "background_mode": "both_real", "traffic_mode": "simulated"},
            "versions": {"python": platform.python_version(), "numpy": np.__version__, "scipy": scipy.__version__},
            "recordings": list(RECORDINGS)}

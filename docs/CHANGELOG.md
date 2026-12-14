@@ -1,3 +1,16 @@
+# 2026-12-14 — Phase A step A4: receiver flaws (Member 2)
+
+- `realism.receiver.apply_receiver_flaws(msg, flaws, fs)` is built. It adds two marks of the real receiver to our messages:
+  the I/Q mirror (`q_gain`, `iq_phase_deg`, Member 1's convention) and the filter shape (`filter_shape_db` at
+  `filter_shape_mhz`, with the centre set to 0 dB so the loudness stays). Off by default: then nothing changes.
+- Missing, empty or impossible values stop with an error. Only a file marked `"dummy"` may leave the filter shape out.
+- `realism.chain` passes the sample rate to the step (one line).
+- `Config` refuses `apply_receiver_flaws: true` without `receiver_flaws_dir`; before, the flaws would have been skipped
+  silently.
+- The dummy measurement file describes a perfect receiver (`q_gain` 1.0, phase 0), so it adds no mirror.
+- Gate report with the pass rules: `docs/validation/A4_receiver_flaws.md` (**official run still open**). Script:
+  `scripts/validate_receiver_flaws.py`. Tests: `tests/test_receiver_flaws.py`.
+
 # 2026-12-13 — Phase A step A3: frequency shift (Member 2)
 
 - `realism.transmit.apply_freq_shift` is built. `freq_shift_ppm: 20` gives every sender (drone or GCS) one fixed offset

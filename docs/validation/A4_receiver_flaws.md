@@ -20,7 +20,7 @@ our messages (they reach about ±2 MHz), because it changes with frequency.
 |---|---|---|
 | V1a mirror | set vs measured `q_gain` and `iq_phase_deg` | within 0.001 and 0.05°, every case |
 | V1b filter | drop of single tones vs the recipe | within 0.1 dB, every tone |
-| V1c loudness | message power before vs after | changes by less than 0.1 dB, every case |
+| V1c loudness | message power before vs after | changes by less than 0.2 dB, every case |
 | V1d safety | step off, missing or wrong values | rules below |
 | V1e real pipeline | flaws on every inserted message vs recording A's values | V1a limits, every message |
 | V1 broken versions | the V1 checks on five deliberately broken versions | each must FAIL |
@@ -67,9 +67,10 @@ miss it.
   written, before Member 1's check. They are not the official run.
 - The script has a `--practice` mode for trying it out: other random numbers, fewer cases, no evidence file. Practice
   results never count.
-- **Open point for Member 1's check (found in practice, 14 Dec): the 0.1 dB loudness limit is tight.** With the made-up
-  steep filter and `q_gain` near 1.01 the true change is 0.08-0.10 dB, so a correct function could fail in a rare case. Unlike
-  the mirror limits, the 0.1 dB was not derived from anything. The loudness step (A2) allows ±0.5 dB. Not changed yet.
+- **The loudness limit was changed from 0.1 to 0.2 dB on 14 Dec, after a practice run and before any official run.** The
+  first limit was not derived from anything. With the made-up steep filter and `q_gain` near 1.01, a correct function
+  already changes the loudness by 0.08-0.10 dB, so it could have failed for no real reason. The new limit is less than half of
+  what the loudness step (A2) allows (±0.5 dB). No other limit was changed.
 - Member 1 checks the limits before the official run.
 - After that the limits do not change. If the function fails, the function is fixed.
 

@@ -96,7 +96,7 @@ def test_every_tone_drops_as_the_recipe_says_relative_to_the_centre(f_mhz, shape
 def test_loudness_length_and_type_are_kept(msg_type, q_gain, phase):
     x = _message(msg_type)
     y = apply_receiver_flaws(x, _flaws(q_gain, phase, "steep"), FS)
-    assert abs(_db(y, x)) < 0.1
+    assert abs(_db(y, x)) < 0.2
     assert y.dtype == np.complex64 and len(y) == len(x)
 
 
