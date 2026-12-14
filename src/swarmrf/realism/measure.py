@@ -920,9 +920,25 @@ def measure_floor(iq, mask, band_mask=None, fs=60e6, checked_mask=None):
 
 
 # measuring the receiver's flaws
-FLAW_MIN_MHZ = 0.6        # the mirror is measured from 0.6 MHz (the DC offset sits at 0 Hz) ...
-FLAW_MAX_MHZ = 27.0       # ... to 27 MHz (beyond, the receiver filter's edge)
+# Where the mirror is measured. Every limit comes from what the values are for (our messages,
+# within about +-2 MHz of the centre) or from the sample rate, not from particular recordings.
+FLAW_LOW_BINS = 2.5       # lowest frequency: past the DC offset (0 Hz) and the Hann window's
+#                           spread around it (2 bins each side): 0.59 MHz at 60 MS/s
+FLAW_NEAR_MHZ = 5.0       # the main keys: up to here (the messages reach about +-2 MHz; up to 5
+#                           MHz gives margin and more data, and the held-out check (check_flaws)
+#                           finds 0.6-3 and 0.6-5 MHz equally good near the centre)
+FLAW_WIDE_MHZ = 27.0      # the _wide keys: up to here (the receiver filter's edge)
+FLAW_NYQ_SHARE = 0.45     # never past 0.45 x the sample rate (any sample rate)
 FLAW_BANDS_MHZ = (0.6, 3, 6, 9, 12, 15, 18, 21, 24, 27)   # image_rejection_by_freq: these bands
+# When the near-centre values count as measured (else null + the reason):
+NEAR_MAX_ERROR = 0.5      # expected error at most half the mirror's size (100% = no better than
+#                           assuming no mirror at all) ...
+NEGLIGIBLE_DB = 45.0      # ... or the error itself at least 45 dB below the signal (the "no flaw"
+#                           level of the checks: its effect on a message is far under the noise)
+MAX_NOISE_SHARE = 0.5     # and at most half of the burst pieces' power in the range is noise
+#                           (beyond, the noise correction would be most of the result)
+MIN_GROUPS = 10           # bursts needed to judge the error (bootstrap over bursts)
+MIN_PIECES = 100          # pieces of 256 samples needed at all
 CLIP_NEAR = 0.98          # a piece with a sample this close to the clip level is left out ...
 CLIP_MIN_COUNT = 20       # ... when the recording clips: >= this many samples (and >= 1e-5 of
 CLIP_MIN_SHARE = 1e-5     # them) within 0.5% of its largest |I| or |Q|
@@ -946,35 +962,41 @@ def imbalance_from_rho(rho):
             float(-20 * np.log10(max(abs(rho), 1e-12))))
 
 
+def flaw_ranges(fs):
+    """The two frequency ranges of the mirror (MHz, each side of the centre) at sample rate fs:
+    (low, near) for the main keys, (low, wide) for the _wide keys."""
+    low = FLAW_LOW_BINS * fs / NFFT / 1e6
+    top = FLAW_NYQ_SHARE * fs / 1e6
+    return (low, min(FLAW_NEAR_MHZ, top)), (low, min(FLAW_WIDE_MHZ, top))
+
+
 def _mirror_sums(pieces, fs):
-    """Per piece of 256 samples: the sums over the mirror pairs (+f, -f) of Y(f) Y(-f) and of
-    |Y(f)|^2 + |Y(-f)|^2, per positive frequency bin from FLAW_MIN_MHZ to FLAW_MAX_MHZ.
+    """Per piece of 256 samples: Y(f) Y(-f) and |Y(f)|^2 + |Y(-f)|^2 for each mirror pair
+    (+f, -f), per positive frequency bin from the low edge to the wide edge (flaw_ranges).
     Returns (num (n, k) complex, den (n, k), f (k,) MHz)."""
     hann = np.hanning(NFFT)
     Y = np.fft.fft(pieces * hann, axis=1)
     f = np.fft.fftfreq(NFFT, 1 / fs) / 1e6
-    pos = np.flatnonzero((f >= FLAW_MIN_MHZ) & (f <= FLAW_MAX_MHZ))
+    (low, _), (_, wide) = flaw_ranges(fs)
+    pos = np.flatnonzero((f >= low) & (f <= wide))
     neg = (NFFT - pos) % NFFT
     num = Y[:, pos] * Y[:, neg]
     den = np.abs(Y[:, pos]) ** 2 + np.abs(Y[:, neg]) ** 2
     return num, den, f[pos]
 
 
-def _mirror(iq, starts, groups, fs, rng):
-    """The mirror ratio rho from pieces of 256 samples starting at `starts` (groups: which
-    burst / stretch each piece is in, for the intervals). For random-looking signals (the
-    drones' digital links, noise) the content at +f and -f is unrelated; only the receiver's
-    mirror ties them, so sum Y(f) Y(-f) / sum (|Y(f)|^2 + |Y(-f)|^2) = rho, whatever signal is on
-    either side. Returns a dict: rho (all frequencies, weighted by power), rho per band of
-    FLAW_BANDS_MHZ, and 95% intervals of q_gain, iq_phase_deg, image_rejection_db from a
-    bootstrap over the groups (None when there are too few)."""
+def _group_sums(iq, starts, groups, fs):
+    """The mirror sums of pieces of 256 samples starting at `starts`, added up per group (burst
+    or quiet stretch) and per frequency bin. Returns (num (G, k) complex, den (G, k),
+    count (G,) pieces, f (k,) MHz), or None without pieces."""
+    if len(starts) == 0:
+        return None
     if len(starts) > FLAW_MAX_PIECES:
         k = np.linspace(0, len(starts) - 1, FLAW_MAX_PIECES).astype(int)
         starts, groups = starts[k], groups[k]
     gid = np.unique(groups, return_inverse=True)[1]
     G = int(gid.max()) + 1
-    fpos = None
-    num_g = den_g = None
+    num_g = den_g = fpos = None
     for i in range(0, len(starts), CHUNK):
         st = starts[i:i + CHUNK]
         x = iq[st[:, None] + np.arange(NFFT)[None, :]]
@@ -984,28 +1006,31 @@ def _mirror(iq, starts, groups, fs, rng):
             den_g = np.zeros((G, len(fpos)))
         np.add.at(num_g, gid[i:i + CHUNK], num)
         np.add.at(den_g, gid[i:i + CHUNK], den)
-    rho = num_g.sum() / den_g.sum()
-    bands = []
-    for lo, hi in zip(FLAW_BANDS_MHZ[:-1], FLAW_BANDS_MHZ[1:]):
-        sel = (fpos >= lo) & (fpos < hi)
-        d = den_g[:, sel].sum()
-        bands.append((lo, hi, num_g[:, sel].sum() / d if d > 0 else np.nan))
-    ci, band_ci = None, [None] * len(bands)
-    if G >= 10:
-        n_tot, d_tot = num_g.sum(axis=1), den_g.sum(axis=1)
-        band_sel = [(fpos >= lo) & (fpos < hi) for lo, hi, _ in bands]
-        n_band = np.stack([num_g[:, sel].sum(axis=1) for sel in band_sel], axis=1)
-        d_band = np.stack([den_g[:, sel].sum(axis=1) for sel in band_sel], axis=1)
-        vals, bvals = [], []
-        for _ in range(FLAW_BOOT):
-            pick = rng.integers(0, G, G)
-            vals.append(imbalance_from_rho(n_tot[pick].sum() / d_tot[pick].sum()))
-            nb, db_ = n_band[pick].sum(axis=0), d_band[pick].sum(axis=0)
-            bvals.append(-20 * np.log10(np.maximum(np.abs(nb / np.maximum(db_, 1e-300)), 1e-12)))
-        ci = np.percentile(np.array(vals), [2.5, 97.5], axis=0).T          # 3 rows: lo, hi
-        band_ci = list(np.percentile(np.array(bvals), [2.5, 97.5], axis=0).T)
-    return {"rho": rho, "bands": bands, "band_ci": band_ci, "ci": ci,
-            "n_pieces": int(len(starts)), "n_groups": G}
+    return num_g, den_g, np.bincount(gid, minlength=G).astype(float), fpos
+
+
+def _rho_of(nb, db, cb, noise, sels):
+    """The mirror ratio over each frequency selection in `sels`, from burst sums nb, db (..., k)
+    of cb (...) pieces. With `noise` = (nn, dn, cn) sums of clean-noise pieces, the noise's share
+    is taken out first: in a burst piece the receiver noise adds its own mirror sums (on average
+    cn-normalised nn and dn per piece; signal and noise are unrelated, so the cross terms
+    average out), which pull the result towards the NOISE's mirror (in our recordings much
+    larger: noise added after the I/Q split). Returns (rho per selection, noise share of the
+    burst power per selection (None without noise), uncorrected rho per selection)."""
+    raw = [nb[..., s].sum(-1) / db[..., s].sum(-1) for s in sels]
+    if noise is None:
+        return raw, None, raw
+    nn, dn, cn = noise
+    cb = np.asarray(cb, float)[..., None]
+    cn = np.asarray(cn, float)[..., None]
+    nbc = nb - cb * nn / cn
+    dnoise = cb * dn / cn
+    rho, share = [], []
+    for s in sels:
+        d = db[..., s].sum(-1) - dnoise[..., s].sum(-1)
+        rho.append(np.where(d > 0, nbc[..., s].sum(-1) / np.where(d > 0, d, 1), np.nan))
+        share.append(dnoise[..., s].sum(-1) / db[..., s].sum(-1))
+    return rho, share, raw
 
 
 def _clip_level(iq):
@@ -1022,50 +1047,17 @@ def _clip_level(iq):
     return None if out[0] is None and out[1] is None else out
 
 
-def measure_receiver_flaws(iq, mask, fs, band_mask=None, checked_mask=None, seed=0):
-    """The receiver's flaws: I/Q imbalance (the mirror) and the band-edge shape.
-
-    I/Q imbalance, convention (the Level 1 noise model's and the receiver step's): I stays, Q
-    becomes q_gain * (Q cos(phi) + I sin(phi)), phi = iq_phase_deg. It leaves a faint mirror of
-    every signal at the opposite frequency, image_rejection_db weaker. Measured with ONE formula
-    on two independent sets of data (see _mirror): the real BURSTS (mask on; the signal path,
-    which our messages imitate: the team's keys come from here) and the clean NOISE (the same
-    clean time as measure_floor). If the recording clips (many samples at the top value),
-    pieces with a sample near the clip level are left out (clipping makes its own mirror).
-    methods_agree: the two methods' 95% intervals of q_gain and of iq_phase_deg overlap; if
-    they do not, part of the noise enters after the I/Q split (each path's own noise) and the
-    noise does not show the full mirror.
-
-    Band edge: from the noise spectrum (measure_floor's, per frequency): filter_shape_db, the
-    receiver's shape in 64 steps relative to its flat part (1-14 MHz), and filter_edge_db, the
-    drop at 20-25 MHz (positive = lower at the edge).
-
-    Returns q_gain, iq_phase_deg, image_rejection_db (bursts; from the noise if there are no
-    usable bursts, flaws_source says which), the same with _noise, their 95% intervals (_ci,
-    [low, high]), methods_agree, image_rejection_by_freq (per band of frequency: from bursts and
-    noise), filter_edge_db, filter_shape_db, filter_shape_mhz, burst_ms_used, noise_ms_used,
-    clipped_share (share of burst pieces left out for clipping). Each band of
-    image_rejection_by_freq holds about a ninth of the data, so it is noisier than the overall
-    values: its own 95% interval comes with it (_ci)."""
-    iq = np.asarray(iq)
+def burst_pieces(iq, mask, min_len=NFFT):
+    """Whole pieces of 256 samples inside each burst (mask on) of at least min_len samples,
+    none with a sample near the clip level when the recording clips. Returns (starts, burst
+    index of each piece, pieces before the clip rule)."""
     n = len(iq)
     mask = np.asarray(mask, bool)[:n]
-    rng = np.random.default_rng(seed)
-    nan = float("nan")
-    out = {"q_gain": nan, "iq_phase_deg": nan, "image_rejection_db": nan,
-           "q_gain_noise": nan, "iq_phase_deg_noise": nan, "image_rejection_db_noise": nan,
-           "q_gain_ci": None, "iq_phase_deg_ci": None, "image_rejection_db_ci": None,
-           "q_gain_noise_ci": None, "iq_phase_deg_noise_ci": None,
-           "image_rejection_db_noise_ci": None, "methods_agree": None,
-           "image_rejection_by_freq": [], "filter_edge_db": nan, "filter_shape_db": [],
-           "filter_shape_mhz": [], "burst_ms_used": 0.0, "noise_ms_used": 0.0,
-           "clipped_share": 0.0, "flaws_source": None}
-    # bursts: whole pieces inside each burst, none near the clip level
     clip = _clip_level(iq) if n else None
     starts, groups, n_all = [], [], 0
     for g, (a, b) in enumerate(_runs(mask)):
         k = (b - a) // NFFT
-        if k == 0:
+        if k == 0 or b - a < min_len:
             continue
         st = a + NFFT * np.arange(k)
         n_all += k
@@ -1078,56 +1070,241 @@ def measure_receiver_flaws(iq, mask, fs, band_mask=None, checked_mask=None, seed
             st = st[~bad]
         starts.append(st)
         groups.append(np.full(len(st), g))
-    burst = None
-    if starts and sum(len(v) for v in starts) >= 100:
-        st, gr = np.concatenate(starts), np.concatenate(groups)
-        burst = _mirror(iq, st, gr, fs, rng)
+    if not starts:
+        return np.zeros(0, int), np.zeros(0, int), n_all
+    return np.concatenate(starts), np.concatenate(groups), n_all
+
+
+def _boot_sums(sums, picks):
+    """Bootstrap sums: for each round, the groups' sums added with the counts in `picks`."""
+    num_g, den_g, cnt_g, _ = sums
+    G = len(cnt_g)
+    W = np.stack([np.bincount(p, minlength=G) for p in picks]).astype(float)
+    return W @ num_g, W @ den_g, W @ cnt_g
+
+
+def _ci(vals):
+    lo, hi = np.nanpercentile(np.asarray(vals, float), [2.5, 97.5], axis=0)
+    return lo, hi
+
+
+def json_ready(obj):
+    """A copy safe for a JSON file: NaN and infinity become None (JSON has no NaN; Python's json
+    would write the invalid word NaN), numpy numbers become plain numbers. Write the result with
+    json.dump(..., allow_nan=False), so nothing can slip through."""
+    if isinstance(obj, dict):
+        return {str(k): json_ready(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [json_ready(v) for v in obj]
+    if isinstance(obj, np.ndarray):
+        return [json_ready(v) for v in obj.tolist()]
+    if isinstance(obj, (bool, np.bool_)):
+        return bool(obj)
+    if isinstance(obj, (int, np.integer)):
+        return int(obj)
+    if isinstance(obj, (float, np.floating)):
+        v = float(obj)
+        return v if np.isfinite(v) else None
+    return obj
+
+
+def near_centre_verdict(n_groups, noise_share, rho, boot_rhos):
+    """Whether the near-centre mirror is measured well enough to use. n_groups: bursts used;
+    noise_share: share of the burst power near the centre that is noise (NaN if unknown); rho:
+    the near-centre mirror ratio; boot_rhos: its bootstrap values (None without a bootstrap).
+    Returns (reasons it is NOT measured (empty = measured), expected error / mirror size)."""
+    reasons, rel = [], float("nan")
+    if n_groups < MIN_GROUPS:
+        reasons.append(f"too few bursts to judge the error ({n_groups} < {MIN_GROUPS})")
+    if noise_share == noise_share and noise_share > MAX_NOISE_SHARE:
+        reasons.append(f"mostly noise near the centre ({noise_share:.0%} of the burst power)")
+    if rho != rho:
+        reasons.append("no signal left near the centre after the noise")
+    elif boot_rhos is not None:
+        d = np.asarray(boot_rhos)
+        d = d[np.isfinite(d)]
+        err = float(np.sqrt(np.mean(np.abs(d - rho) ** 2))) if len(d) else float("nan")
+        rel = err / abs(rho) if abs(rho) > 0 else float("inf")
+        if not (err == err and (rel <= NEAR_MAX_ERROR or err <= 10 ** (-NEGLIGIBLE_DB / 20))):
+            reasons.append(f"expected error {rel:.0%} of the mirror (limit {NEAR_MAX_ERROR:.0%}, "
+                           f"or under -{NEGLIGIBLE_DB:.0f} dB)")
+    return reasons, float(rel)
+
+
+def measure_receiver_flaws(iq, mask, fs, band_mask=None, checked_mask=None, seed=0):
+    """The receiver's flaws: I/Q imbalance (the mirror) and the band-edge shape.
+
+    I/Q imbalance, convention (the Level 1 noise model's and the receiver step's): I stays, Q
+    becomes q_gain * (Q cos(phi) + I sin(phi)), phi = iq_phase_deg. It leaves a faint mirror of
+    every signal at the opposite frequency, image_rejection_db weaker. Measured with ONE formula,
+    rho = sum Y(f) Y(-f) / sum (|Y(f)|^2 + |Y(-f)|^2) over pieces of 256 samples, on the real
+    BURSTS (mask on: the signal path our messages imitate; the team's keys come from here) and,
+    separately, on the clean NOISE (measure_floor's clean time). Pieces with a sample near the
+    clip level are left out when the recording clips (clipping makes its own mirror).
+
+    The mirror changes with frequency, and our messages sit within about +-2 MHz, so the MAIN
+    keys (q_gain, iq_phase_deg, image_rejection_db) are measured near the centre
+    (flaws_range_mhz: from past the DC offset to 5 MHz); the same over the whole band up to the
+    filter's edge are the _wide keys (flaws_range_wide_mhz).
+
+    Noise in the bursts: each burst piece also holds receiver noise, whose own mirror (much
+    larger in our recordings: noise added after the I/Q split) would pull the result. Its share
+    is measured on the clean noise and taken out (see _rho_of); noise_correction_share says how
+    much that changed the near-centre value.
+
+    Near-centre values count as measured (flaws_near_centre_measurable) only when: there are
+    enough bursts to judge the error (>= MIN_GROUPS); at most half of the burst power in the
+    range is noise; and the expected error (bootstrap over the bursts and the quiet stretches,
+    near_centre_error_est = RMS distance / the mirror's size) is at most half the mirror, or the
+    error itself is >= 45 dB below the signal. Otherwise the main keys are NaN (null in the file:
+    use json_ready) and flaws_not_measurable_reason says why; nothing is filled in from
+    elsewhere (the _wide and _noise values stay, under their own names).
+
+    methods_agree: the bursts' and the noise's near-centre 95% intervals of q_gain and of
+    iq_phase overlap; if they do not, part of the noise enters after the I/Q split and the noise
+    does not show the receiver's mirror.
+
+    Band edge: from the noise spectrum (measure_floor's, per frequency): filter_shape_db, the
+    receiver's shape in 64 steps relative to its flat part (1-14 MHz), with filter_shape_mhz,
+    and filter_edge_db, the drop at 20-25 MHz (positive = lower at the edge).
+
+    Returns those keys, their 95% intervals (_ci, [low, high]), image_rejection_by_freq (per band
+    of frequency: bursts and noise, each with its interval), burst_ms_used, noise_ms_used,
+    clipped_share (share of burst pieces left out for clipping), near_centre_noise_share,
+    flaws_source ("bursts" or None)."""
+    iq = np.asarray(iq)
+    n = len(iq)
+    mask = np.asarray(mask, bool)[:n]
+    rng = np.random.default_rng(seed)
+    nan = float("nan")
+    near_r, wide_r = flaw_ranges(fs)
+    keys = ("q_gain", "iq_phase_deg", "image_rejection_db")
+    out = {}
+    for tag in ("", "_wide", "_noise", "_noise_wide"):
+        for k in keys:
+            out[k + tag] = nan
+            out[k + tag + "_ci"] = None
+    out.update({"flaws_range_mhz": [round(near_r[0], 2), round(near_r[1], 2)],
+                "flaws_range_wide_mhz": [round(wide_r[0], 2), round(wide_r[1], 2)],
+                "flaws_near_centre_measurable": False, "flaws_not_measurable_reason": None,
+                "near_centre_error_est": nan, "near_centre_noise_share": nan,
+                "noise_correction_share": nan, "methods_agree": None,
+                "image_rejection_by_freq": [], "filter_edge_db": nan, "filter_shape_db": [],
+                "filter_shape_mhz": [], "burst_ms_used": 0.0, "noise_ms_used": 0.0,
+                "clipped_share": 0.0, "flaws_source": None})
+
+    # the two sets of pieces
+    st, gr, n_all = burst_pieces(iq, mask) if n else (np.zeros(0, int), np.zeros(0, int), 0)
+    bsum = _group_sums(iq, st, gr, fs) if len(st) >= MIN_PIECES else None
+    if bsum is not None:
         out["burst_ms_used"] = round(len(st) * NFFT / fs * 1e3, 1)
         out["clipped_share"] = round(1 - len(st) / max(n_all, 1), 4)
-    # noise: the clean time of measure_floor, one piece at the start of each window
     w = max(NFFT, int(round(FLOOR_WIN_US * 1e-6 * fs)))
-    nst, nrun = _clean_windows(n, mask, fs, band_mask, checked_mask, w)
-    noise = _mirror(iq, nst, nrun, fs, rng) if len(nst) >= 100 else None
+    nst, nrun = _clean_windows(n, mask, fs, band_mask, checked_mask, w) if n else ([], [])
+    nst, nrun = np.asarray(nst, int), np.asarray(nrun, int)
+    nsum = _group_sums(iq, nst, nrun, fs) if len(nst) >= MIN_PIECES else None
     out["noise_ms_used"] = round(len(nst) * NFFT / fs * 1e3, 1)
-    keys = ("q_gain", "iq_phase_deg", "image_rejection_db")
-    for tag, res in (("", burst), ("_noise", noise)):
-        if res is None:
-            continue
-        for k, v in zip(keys, imbalance_from_rho(res["rho"])):
-            out[k + tag] = round(v, 5 if k == "q_gain" else 3)
-        if res["ci"] is not None:
-            for k, (lo, hi) in zip(keys, res["ci"]):
-                out[k + tag + "_ci"] = [round(float(lo), 5), round(float(hi), 5)]
-    out["flaws_source"] = "bursts" if burst is not None else ("noise" if noise is not None else None)
-    if burst is None and noise is not None:                         # no usable bursts
-        for k in keys:
-            out[k] = out[k + "_noise"]
-            out[k + "_ci"] = out[k + "_noise_ci"]
-    if burst is not None and noise is not None and burst["ci"] is not None and noise["ci"] is not None:
-        out["methods_agree"] = bool(all(
-            max(burst["ci"][j][0], noise["ci"][j][0]) <= min(burst["ci"][j][1], noise["ci"][j][1])
-            for j in (0, 1)))
-    rows = []
-    for j, (lo, hi) in enumerate(zip(FLAW_BANDS_MHZ[:-1], FLAW_BANDS_MHZ[1:])):
-        row = {"low_mhz": lo, "high_mhz": hi}
-        for tag, res in (("bursts", burst), ("noise", noise)):
-            r = res["bands"][j][2] if res is not None else np.nan
-            row[f"image_rejection_db_{tag}"] = (round(float(-20 * np.log10(max(abs(r), 1e-12))), 2)
-                                                if r == r else None)
-            c = res["band_ci"][j] if res is not None else None
-            row[f"image_rejection_db_{tag}_ci"] = ([round(float(c[0]), 2), round(float(c[1]), 2)]
-                                                   if c is not None else None)
-        rows.append(row)
-    out["image_rejection_by_freq"] = rows
+    some = bsum if bsum is not None else nsum
+    reasons = []
+    if some is not None:
+        f = some[3]
+        near = (f >= near_r[0]) & (f <= near_r[1])
+        wide = (f >= wide_r[0]) & (f <= wide_r[1])
+        bands = [(lo, hi) for lo, hi in zip(FLAW_BANDS_MHZ[:-1], FLAW_BANDS_MHZ[1:]) if lo < wide_r[1]]
+        sels = [near, wide] + [(f >= lo) & (f < hi) for lo, hi in bands]
+        total = lambda s: (s[0].sum(0), s[1].sum(0), s[2].sum())       # noqa: E731
+        noise_tot = total(nsum) if nsum is not None else None
+        res = {}                                         # tag -> (rho per sel, intervals source)
+        if bsum is not None:
+            rho, share, raw = _rho_of(*total(bsum), noise_tot, sels)
+            res["b"] = rho
+            res["b_share"] = share
+            if share is not None:
+                out["near_centre_noise_share"] = round(float(share[0]), 4)
+                if rho[0] == rho[0] and abs(rho[0]) > 0:
+                    out["noise_correction_share"] = round(float(abs(rho[0] - raw[0]) / abs(rho[0])), 4)
+        if nsum is not None:
+            res["n"] = [noise_tot[0][s].sum() / noise_tot[1][s].sum() for s in sels]
+        # bootstrap: the bursts and the quiet stretches resampled independently
+        boot = {}
+        Gb = len(bsum[2]) if bsum is not None else 0
+        Gn = len(nsum[2]) if nsum is not None else 0
+        if Gn >= MIN_GROUPS:
+            nb_ = _boot_sums(nsum, rng.integers(0, Gn, (FLAW_BOOT, Gn)))
+            boot["n"] = [nb_[0][:, s].sum(-1) / nb_[1][:, s].sum(-1) for s in sels]
+        else:
+            nb_ = None
+        if Gb >= MIN_GROUPS:
+            bb = _boot_sums(bsum, rng.integers(0, Gb, (FLAW_BOOT, Gb)))
+            boot["b"] = _rho_of(*bb, nb_ if nb_ is not None else noise_tot, sels)[0]
+        # the values
+        for src, tags in (("b", ("", "_wide")), ("n", ("_noise", "_noise_wide"))):
+            if src not in res:
+                continue
+            for j, tag in enumerate(tags):
+                r = res[src][j]
+                if r != r:
+                    continue
+                for k, v in zip(keys, imbalance_from_rho(r)):
+                    out[k + tag] = round(v, 5 if k == "q_gain" else 3)
+                if src in boot:
+                    vals = np.array([imbalance_from_rho(x) if x == x else (nan,) * 3 for x in boot[src][j]])
+                    lo, hi = _ci(vals)
+                    for i, k in enumerate(keys):
+                        out[k + tag + "_ci"] = [round(float(lo[i]), 5), round(float(hi[i]), 5)]
+        # are the near-centre values measured well enough?
+        if bsum is None:
+            reasons.append("no usable bursts")
+        else:
+            out["flaws_source"] = "bursts"
+            reasons, rel = near_centre_verdict(Gb, out["near_centre_noise_share"], res["b"][0],
+                                               boot["b"][0] if "b" in boot else None)
+            out["near_centre_error_est"] = round(rel, 4) if np.isfinite(rel) else nan
+        if reasons:
+            for k in keys:
+                out[k] = nan
+                out[k + "_ci"] = None
+            out["flaws_not_measurable_reason"] = "; ".join(reasons)
+        else:
+            out["flaws_near_centre_measurable"] = True
+        bc, nc = out["q_gain_ci"], out["q_gain_noise_ci"]
+        if bc is not None and nc is not None:
+            out["methods_agree"] = bool(all(
+                max(out[k + "_ci"][0], out[k + "_noise_ci"][0]) <= min(out[k + "_ci"][1], out[k + "_noise_ci"][1])
+                for k in ("q_gain", "iq_phase_deg")))
+        # per band of frequency
+        rows = []
+        for j, (lo, hi) in enumerate(bands):
+            row = {"low_mhz": lo, "high_mhz": hi}
+            for src, tag in (("b", "bursts"), ("n", "noise")):
+                r = res[src][2 + j] if src in res else nan
+                if src == "b" and res.get("b_share") is not None and res["b_share"][2 + j] > MAX_NOISE_SHARE:
+                    r = nan                                  # mostly noise in this band: not measured
+                row[f"image_rejection_db_{tag}"] = (round(float(-20 * np.log10(max(abs(r), 1e-12))), 2)
+                                                    if r == r else None)
+                c = None
+                if src in boot and r == r:
+                    v = np.asarray(boot[src][2 + j])
+                    v = v[np.isfinite(v)]
+                    if len(v):
+                        lo_, hi_ = _ci(-20 * np.log10(np.maximum(np.abs(v), 1e-12)))
+                        c = [round(float(lo_), 2), round(float(hi_), 2)]
+                row[f"image_rejection_db_{tag}_ci"] = c
+            rows.append(row)
+        out["image_rejection_by_freq"] = rows
+    else:
+        out["flaws_not_measurable_reason"] = "no usable bursts"
     # band edge, from the noise spectrum
-    _, psd, f = _floor_core(iq, mask, band_mask, fs, checked_mask)
-    if psd is not None:
-        flat = (np.abs(f) >= DENSITY_MHZ[0]) & (np.abs(f) <= DENSITY_MHZ[1])
-        ref = psd[flat].mean()
-        per = NFFT // SHAPE_BINS
-        out["filter_shape_db"] = [round(float(v), 2) for v in
-                                  10 * np.log10(psd.reshape(SHAPE_BINS, per).mean(axis=1) / ref)]
-        out["filter_shape_mhz"] = [round(float(v), 3) for v in f.reshape(SHAPE_BINS, per).mean(axis=1)]
-        edge = (np.abs(f) >= EDGE_MHZ_RANGE[0]) & (np.abs(f) <= EDGE_MHZ_RANGE[1])
-        out["filter_edge_db"] = round(float(-10 * np.log10(psd[edge].mean() / ref)), 2)
+    if n:
+        _, psd, f = _floor_core(iq, mask, band_mask, fs, checked_mask)
+        if psd is not None:
+            flat = (np.abs(f) >= DENSITY_MHZ[0]) & (np.abs(f) <= DENSITY_MHZ[1])
+            ref = psd[flat].mean()
+            per = NFFT // SHAPE_BINS
+            out["filter_shape_db"] = [round(float(v), 2) for v in
+                                      10 * np.log10(psd.reshape(SHAPE_BINS, per).mean(axis=1) / ref)]
+            out["filter_shape_mhz"] = [round(float(v), 3) for v in f.reshape(SHAPE_BINS, per).mean(axis=1)]
+            edge = (np.abs(f) >= EDGE_MHZ_RANGE[0]) & (np.abs(f) <= EDGE_MHZ_RANGE[1])
+            if edge.any():
+                out["filter_edge_db"] = round(float(-10 * np.log10(psd[edge].mean() / ref)), 2)
     return out

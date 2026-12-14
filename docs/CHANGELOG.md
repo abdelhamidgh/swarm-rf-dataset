@@ -1,3 +1,64 @@
+# 2026-12-14 — measure_receiver_flaws: main keys near the centre (review of PR #36, Member 1)
+
+The mirror changes with frequency and our messages sit within about +-2 MHz, so the main keys
+now come from near the centre. Every limit comes from what the values are for or from the
+sample rate, not from our 12 recordings, so new recordings are handled the same way.
+
+1. **Main keys near the centre.** `q_gain`, `iq_phase_deg`, `image_rejection_db` (and `_ci`)
+   are measured from past the DC offset to 5 MHz (`flaws_range_mhz`). The low edge is the DC
+   bin plus the Hann window's spread (2.5 bins: 0.59 MHz at 60 MS/s, and it moves with the
+   sample rate). The 0.6-27 MHz values stay as `q_gain_wide`, `iq_phase_deg_wide`,
+   `image_rejection_db_wide` (`flaws_range_wide_mhz`); the wide edge never passes 0.45 x the
+   sample rate. The noise method has the same pair (`_noise`, `_noise_wide`); `methods_agree`
+   compares the near-centre values.
+2. **Noise taken out of the bursts.** Each burst piece also holds receiver noise, whose own
+   mirror (much larger in our recordings: noise added after the I/Q split) pulls the result.
+   Its sums are measured on the clean noise and subtracted (signal and noise are unrelated, so
+   the sums simply add). `near_centre_noise_share` (share of the burst power near the centre
+   that is noise) and `noise_correction_share` (how much the correction changed the value).
+   Per band of frequency, a band that is mostly noise in the bursts is not given (null).
+3. **Measurable or not.** The near-centre values count only when: >= 10 bursts (to judge the
+   error); at most half the burst power near the centre is noise; and the expected error
+   (bootstrap over bursts and quiet stretches, `near_centre_error_est` = RMS distance / mirror
+   size; 100% = no better than assuming no mirror) is at most 50%, or the error itself is at
+   least 45 dB below the signal (the "no flaw" level of the checks: a tiny mirror measured
+   precisely still counts). Otherwise `flaws_near_centre_measurable` is false, the main keys
+   are null, and `flaws_not_measurable_reason` says why. Nothing is filled in from elsewhere.
+4. **No fallback to the noise.** Without usable bursts the main keys used to come from the
+   noise. In our recordings the noise's mirror is not the receiver's (noise after the I/Q
+   split), so they are now null ("no usable bursts"); the `_noise` keys stay.
+5. **`json_ready`**: NaN and infinity become null, numpy numbers plain numbers. The measurement
+   script (next step) writes with it and `allow_nan=False`, so no `NaN` can reach a file (Python's json
+   would write the invalid word NaN). `check_measurements` accepts a null `q_gain`.
+6. **Checks.** `tests/test_measure.py`: a mirror that changes with frequency (near and wide
+   each within 1 dB of their truth, and different); weak bursts (6 dB) under noise with its own
+   large mirror (the correction recovers the burst flaw); no signal near the centre (null + the
+   reason, wide values kept, the JSON round trip passes `check_measurements`); too few bursts;
+   another sample rate (the ranges move); the measurable rule on both sides of each limit; the
+   error estimate against the real error over repeated recordings; `json_ready`. The known-flaw
+   test now follows its written rule (image rejection within 1 dB up to 40 dB); the hard-clip
+   test checks the truth inside the 95% intervals (only ~3% of its pieces survive).
+   `scripts/check_flaws.py` part D: the reviewer's held-out test (200 random half-splits of the
+   bursts, seed 2026; target the near-centre mirror 0.6-2.2 MHz of the other half; ranges
+   0.6-2.2 / 3 / 5 / 27 MHz, and 0.6-5 MHz with the noise correction), next to the function's own
+   error estimate. Part A also checks the _wide keys.
+7. **Results on the 12 recordings** (check_flaws). Known extra flaw: all 35 cases pass (near
+   centre, wide and noise; AIR_0010_00 wide and noise only). Held-out test (11 recordings,
+   median of each recording's share / median error over median mirror size): 0.6-2.2 MHz
+   26.7% / 19.1%, 0.6-3 MHz 25.7% / 17.6%, 0.6-5 MHz 25.6% / 16.8%, 0.6-27 MHz 82.1% / 78.2%
+   (the reviewer: about 27 / 26 / 26 / 82% and 19 / 18 / 17 / 78%). No gain in MIN (its mirror
+   is flat), and DIS_0010_01 is slightly better wide-band (45% vs 49%), as the reviewer found.
+   Near-centre values: q_gain 0.994-1.004, iq_phase 0.58-1.21 deg, image rejection 39.5-45.4
+   dB (wide: q_gain 0.996-1.014, the outer frequencies had pulled it up); the two recordings
+   of a drone agree closely (INS 0.9994 / 0.9988, MA1 1.0002 / 1.0000, MAV 0.9966 / 0.9944, MIN
+   0.9965 / 0.9966). AIR_0010_00 is not measurable near the centre: 79% of its burst power
+   there is noise (about 1 dB of signal), and its expected error is 53% of the mirror; its
+   main keys are null. The noise correction changes the other eleven by at most 2% (their
+   bursts are strong near the centre); it matters for weak bursts. The function's own error
+   estimate (bootstrap, whole recording) is 2-3.5 x smaller than the held-out errors, as
+   expected: those use half the data, include the target's own noise and compare 0.6-5 with
+   0.6-2.2 MHz. The values in the entry below are the 0.6-27 MHz ones, now the `_wide` keys.
+
 # 2026-12-14 — Phase A step A0: measure_receiver_flaws (Member 1)
 
 `realism.measure.measure_receiver_flaws(iq, mask, fs, band_mask=None, checked_mask=None)` gives

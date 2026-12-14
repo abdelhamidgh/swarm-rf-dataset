@@ -443,7 +443,12 @@ def test_floor_with_a_drifting_dc_offset():
 # 40 dB); no flaw: image rejection > 45 dB; the two methods' intervals overlap when both see
 # the same flaw; filter edge and shape within 0.3 dB
 # ---------------------------------------------------------------------------
-from swarmrf.realism.measure import imbalance_from_rho, measure_receiver_flaws  # noqa: E402
+import json  # noqa: E402
+
+from swarmrf.realism.measure import (MAX_NOISE_SHARE, NEAR_MAX_ERROR, NFFT,  # noqa: E402
+                                     flaw_ranges, imbalance_from_rho, json_ready,
+                                     measure_receiver_flaws, near_centre_verdict)
+from swarmrf.realism.params import MEASUREMENT_KEYS, check_measurements  # noqa: E402
 
 
 def _true_irr(g, ph):
@@ -477,7 +482,11 @@ def test_known_imbalance_from_bursts_and_noise(g, ph, low, high):
     for tag in ("", "_noise"):
         assert r["q_gain" + tag] == pytest.approx(g, abs=0.005)
         assert r["iq_phase_deg" + tag] == pytest.approx(ph, abs=0.2)
-        assert r["image_rejection_db" + tag] == pytest.approx(_true_irr(g, ph), abs=1.0)
+        if _true_irr(g, ph) <= 40:                                   # the rule: within 1 dB up to 40 dB
+            assert r["image_rejection_db" + tag] == pytest.approx(_true_irr(g, ph), abs=1.0)
+        else:
+            assert r["image_rejection_db" + tag] > 40
+    assert r["flaws_near_centre_measurable"] is True
     assert r["methods_agree"] is True
     lo, hi = r["q_gain_ci"]
     assert lo <= g <= hi
@@ -502,7 +511,9 @@ def test_mirror_that_depends_on_frequency():
     for band in r["image_rejection_by_freq"]:
         mid = (band["low_mhz"] + band["high_mhz"]) / 2
         want = -20 * np.log10(abs(rho(mid)))
-        for tag in ("bursts", "noise"):
+        if band["low_mhz"] >= 20:                                    # no bursts there: not measured
+            assert band["image_rejection_db_bursts"] is None
+        for tag in (("bursts", "noise") if band["high_mhz"] <= 21 else ("noise",)):
             assert band[f"image_rejection_db_{tag}"] == pytest.approx(want, abs=1.5)
             lo, hi = band[f"image_rejection_db_{tag}_ci"]
             assert lo < band[f"image_rejection_db_{tag}"] < hi
@@ -529,18 +540,29 @@ def test_clipped_bursts_are_left_out():
     x = (np.clip(x.real, -top, top) + 1j * np.clip(x.imag, -top, top)).astype(np.complex64)
     r = measure_receiver_flaws(x, mask, FS)
     assert r["clipped_share"] > 0.05
+    # so hard a clip leaves few pieces (about 3% here): the values must still be right within
+    # their 95% intervals, and the error estimate must show the loss of data
     assert r["q_gain"] == pytest.approx(1.02, abs=0.005)
-    assert r["iq_phase_deg"] == pytest.approx(1.0, abs=0.2)
+    for k, want in (("q_gain", 1.02), ("iq_phase_deg", 1.0)):
+        lo, hi = r[k + "_ci"]
+        assert lo <= want <= hi
+    assert r["q_gain_wide"] == pytest.approx(1.02, abs=0.005)
+    assert r["iq_phase_deg_wide"] == pytest.approx(1.0, abs=0.2)
 
 
-def test_only_noise_gives_the_flaws_from_the_noise():
+def test_only_noise_leaves_the_main_keys_empty():
     rng = np.random.default_rng(6)
     n = int(0.2 * FS)
     x = ts.apply_iq_imbalance(ts.receiver_noise(n, FS, rng), 1.02, -1.0)
     r = measure_receiver_flaws(x, np.zeros(n, bool), FS)
-    assert r["flaws_source"] == "noise"
-    assert r["q_gain"] == pytest.approx(1.02, abs=0.005)
-    assert r["iq_phase_deg"] == pytest.approx(-1.0, abs=0.2)
+    # no bursts: the main keys are not filled in from the noise (in real recordings the noise's
+    # mirror is not the receiver's: noise added after the I/Q split); the noise's own keys stay
+    assert r["flaws_source"] is None
+    assert np.isnan(r["q_gain"]) and r["q_gain_ci"] is None
+    assert r["flaws_near_centre_measurable"] is False
+    assert r["flaws_not_measurable_reason"] == "no usable bursts"
+    assert r["q_gain_noise"] == pytest.approx(1.02, abs=0.005)
+    assert r["iq_phase_deg_noise"] == pytest.approx(-1.0, abs=0.2)
 
 
 def test_filter_edge_and_shape():
@@ -563,3 +585,142 @@ def test_filter_edge_and_shape():
 def test_flaws_with_too_little_data_are_nan():
     r = measure_receiver_flaws(np.zeros(10, np.complex64), np.zeros(10, bool), FS)
     assert np.isnan(r["q_gain"]) and r["flaws_source"] is None
+
+
+# near centre vs wide band (the main keys come from near the centre, where our messages sit);
+# every rule is tested as a rule, not on particular recordings
+def _rho_mean(rho, fs, lo, hi):
+    """The mirror a flat signal over the bins lo..hi MHz gives: rho averaged over those bins."""
+    f = np.fft.fftfreq(NFFT, 1 / fs) / 1e6
+    f = f[(f >= lo) & (f <= hi)]
+    return np.mean(rho(f))
+
+
+def test_near_and_wide_follow_a_mirror_that_changes_with_frequency():
+    x, mask, _, _ = _bursty(8, -20, 20, n=int(0.4 * FS))
+
+    def rho(f_mhz):                                                  # 40 dB near 0 Hz, 28 dB at 27 MHz
+        return (0.006 + 0.034 * f_mhz / 27) * np.exp(0.5j)
+
+    r = measure_receiver_flaws(ts.apply_mirror_profile(x, FS, rho), mask, FS)
+    (lo, near), _ = flaw_ranges(FS)
+    want_near = -20 * np.log10(abs(_rho_mean(rho, FS, lo, near)))
+    want_wide = -20 * np.log10(abs(_rho_mean(rho, FS, lo, 20)))     # the bursts reach 20 MHz
+    assert r["flaws_range_mhz"] == [0.59, 5.0] and r["flaws_range_wide_mhz"] == [0.59, 27.0]
+    assert r["flaws_near_centre_measurable"] is True
+    assert r["image_rejection_db"] == pytest.approx(want_near, abs=1.0)
+    assert r["image_rejection_db_wide"] == pytest.approx(want_wide, abs=1.0)
+    assert r["image_rejection_db"] - r["image_rejection_db_wide"] > 3   # the two really differ
+
+
+def test_noise_with_its_own_mirror_is_taken_out_of_weak_bursts():
+    # as in our recordings: the bursts carry the receiver's mirror, the noise (added after the
+    # I/Q split) a much larger one of its own; the bursts only 6 dB above it. Without the
+    # correction the noise pulls the result towards its own mirror
+    rng = np.random.default_rng(9)
+    n = int(0.4 * FS)
+    mask = ts.burst_mask(n, FS, rng=rng)
+    bursts = ts.apply_iq_imbalance(ts.random_bursts(n, FS, mask, -10, 10, 6, rng), 1.03, 2.0)
+    noise = ts.apply_iq_imbalance(ts.receiver_noise(n, FS, rng), 1.15, 0.0)
+    r = measure_receiver_flaws(bursts + noise, mask, FS)
+    assert 0.1 < r["near_centre_noise_share"] < MAX_NOISE_SHARE
+    assert r["noise_correction_share"] > 0.3                         # the correction matters here
+    assert r["q_gain"] == pytest.approx(1.03, abs=0.005)
+    assert r["iq_phase_deg"] == pytest.approx(2.0, abs=0.2)
+    assert r["q_gain_noise"] == pytest.approx(1.15, abs=0.005)
+    assert r["flaws_near_centre_measurable"] is True
+    assert r["methods_agree"] is False
+
+
+def test_no_signal_near_the_centre_is_not_measured_and_writes_null():
+    # like a drone with almost nothing near the centre: the main keys empty, with the reason;
+    # the wide-band values stay under their own names
+    x, mask, _, _ = _bursty(10, 8, 20)
+    r = measure_receiver_flaws(ts.apply_iq_imbalance(x, 1.02, 1.0), mask, FS)
+    assert r["flaws_near_centre_measurable"] is False
+    assert "mostly noise near the centre" in r["flaws_not_measurable_reason"]
+    assert np.isnan(r["q_gain"]) and r["q_gain_ci"] is None
+    assert r["q_gain_wide"] == pytest.approx(1.02, abs=0.005)
+    # in the measurement file: null, never NaN, and the team's check accepts it
+    m = {k: r.get(k) for k in MEASUREMENT_KEYS}
+    m.update(floor_power=1.0, band_low_mhz=None, band_high_mhz=None, band_on_frac=None)
+    text = json.dumps(json_ready({**r, **m}), allow_nan=False)
+    back = json.loads(text)
+    assert back["q_gain"] is None and back["flaws_near_centre_measurable"] is False
+    check_measurements(back)
+
+
+def test_too_few_bursts_are_not_measured():
+    rng = np.random.default_rng(11)
+    n = int(0.03 * FS)
+    mask = ts.burst_mask(n, FS, burst_ms=1.0, gap_ms=5.0, rng=rng)
+    x = ts.receiver_noise(n, FS, rng) + ts.random_bursts(n, FS, mask, -10, 10, 20, rng)
+    r = measure_receiver_flaws(ts.apply_iq_imbalance(x, 1.02, 1.0), mask, FS)
+    assert r["flaws_near_centre_measurable"] is False
+    assert "too few bursts" in r["flaws_not_measurable_reason"]
+    assert np.isnan(r["q_gain"])
+
+
+def test_another_sample_rate_moves_the_ranges():
+    fs = 30e6
+    rng = np.random.default_rng(12)
+    n = int(0.4 * fs)
+    mask = ts.burst_mask(n, fs, rng=rng)
+    x = ts.receiver_noise(n, fs, rng, edge_mhz=13.0) + ts.random_bursts(n, fs, mask, -6, 6, 20, rng)
+    r = measure_receiver_flaws(ts.apply_iq_imbalance(x, 1.02, 1.0), mask, fs)
+    lo = 2.5 * fs / NFFT / 1e6                                       # past DC and the window's spread
+    assert r["flaws_range_mhz"] == [round(lo, 2), 5.0]
+    assert r["flaws_range_wide_mhz"] == [round(lo, 2), 13.5]         # 0.45 x the sample rate
+    assert r["q_gain"] == pytest.approx(1.02, abs=0.005)
+    assert r["iq_phase_deg"] == pytest.approx(1.0, abs=0.2)
+    assert all(b["low_mhz"] < 13.5 for b in r["image_rejection_by_freq"])
+
+
+def test_near_centre_verdict_limits():
+    rho = 0.05 * np.exp(0.3j)                                       # 26 dB: errors near half of it
+    rng = np.random.default_rng(13)                                  # are far above -45 dB
+    unit = rng.standard_normal(400) + 1j * rng.standard_normal(400)
+    unit /= np.sqrt(np.mean(np.abs(unit) ** 2))                      # RMS 1
+    # expected error just under / just over half the mirror
+    ok, rel = near_centre_verdict(50, 0.1, rho, rho + 0.49 * abs(rho) * unit)
+    assert ok == [] and rel == pytest.approx(0.49, abs=1e-6)
+    bad, rel = near_centre_verdict(50, 0.1, rho, rho + 0.51 * abs(rho) * unit)
+    assert len(bad) == 1 and "expected error" in bad[0] and rel > NEAR_MAX_ERROR
+    # a tiny mirror measured to within -45 dB counts, however large relative to itself
+    tiny = 1e-4
+    ok, rel = near_centre_verdict(50, 0.1, tiny, tiny + 0.005 * unit)
+    assert ok == [] and rel > 1
+    bad, _ = near_centre_verdict(50, 0.1, tiny, tiny + 0.006 * unit)
+    assert bad
+    # noise share and the number of bursts
+    assert near_centre_verdict(50, 0.49, rho, None)[0] == []
+    assert "mostly noise" in near_centre_verdict(50, 0.51, rho, None)[0][0]
+    assert "too few bursts" in near_centre_verdict(9, 0.1, rho, None)[0][0]
+    assert near_centre_verdict(10, 0.1, rho, None)[0] == []
+    assert "no signal left" in near_centre_verdict(50, 0.1, complex("nan"), None)[0][0]
+
+
+def test_error_estimate_is_honest():
+    # the expected error the rule uses must match the real error, over repeated recordings
+    est, err = [], []
+    for seed in range(8):
+        rng = np.random.default_rng(100 + seed)
+        n = int(0.1 * FS)
+        mask = ts.burst_mask(n, FS, rng=rng)
+        x = ts.receiver_noise(n, FS, rng) + ts.random_bursts(n, FS, mask, -10, 10, 3, rng)
+        r = measure_receiver_flaws(ts.apply_iq_imbalance(x, 1.02, 1.0), mask, FS, seed=seed)
+        b = 1.02 * np.exp(-1j * np.radians(1.0))
+        true = (1 - b) / (1 + b)
+        b2 = r["q_gain"] * np.exp(-1j * np.radians(r["iq_phase_deg"]))
+        err.append(abs((1 - b2) / (1 + b2) - true) / abs(true))
+        est.append(r["near_centre_error_est"])
+    real = np.sqrt(np.mean(np.square(err)))
+    assert 0.5 < np.mean(est) / real < 2.0
+
+
+def test_json_ready():
+    d = {"a": float("nan"), "b": [1.0, float("inf"), np.float32(2.5)], "c": np.int64(3),
+         "d": np.bool_(True), "e": None, "f": {"g": np.array([1.0, np.nan])}}
+    back = json.loads(json.dumps(json_ready(d), allow_nan=False))
+    assert back == {"a": None, "b": [1.0, None, 2.5], "c": 3, "d": True, "e": None,
+                    "f": {"g": [1.0, None]}}
