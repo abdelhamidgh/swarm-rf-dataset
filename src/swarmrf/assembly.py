@@ -14,6 +14,10 @@ from .io import load_conditioned, read_catalog
 from .noise import add_noise
 from .noise_model import FittedNoise, model_file_name, recording_model_names
 from .overlay import overlap_overlay
+from .realism import MessageChain
+from .realism.background import build_background
+from .realism.params import load_measurements, pair_floor_power
+from .realism.receiver import quantize
 from .synthesis import synthesize_and_insert
 from .traffic import simulate_traffic
 from .protocol.messages import BROADCAST_ID, GCS_ID
@@ -168,6 +172,33 @@ def pair_noise_model_names(cfg, name_a=None, name_b=None):
     return [os.path.splitext(os.path.basename(cfg.noise_model_path))[0]]
 
 
+def background_mode_of(cfg):
+    """The background mode in use: background_mode, or both_real for the old
+    setting background: recorded."""
+    return "both_real" if cfg.background == "recorded" else cfg.background_mode
+
+
+def _snr_label(counted_packets):
+    """`msg_snr_db` label: the SNR of each counted message (';'-joined), 'none' when no
+    message is counted, 'unknown' when the noise floor is not known."""
+    if not counted_packets:
+        return "none"
+    vals = [p.get("msg_snr_db") for p in counted_packets]
+    if any(v is None or v != v for v in vals):     # None or NaN
+        return "unknown"
+    return ";".join(f"{v:.1f}" for v in vals)
+
+
+def _band_label(counted_packets):
+    """`overlaps_band` label: True / False, None while the band times are unknown."""
+    vals = [p.get("overlaps_band") for p in counted_packets]
+    if not vals:
+        return False
+    if any(v is None for v in vals):
+        return None
+    return any(vals)
+
+
 def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
                        example_len_s, iq_dir, pair_id, cfg, noise_models=None,
                        noise_model_names=None):
@@ -220,6 +251,7 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
         names = [d for d, f in ((drones[0], fa), (drones[1], fb)) if f >= cfg.min_active_frac]
 
         counted, links, best_frac, partial = [], [], 0.0, False   # message types / sender->receiver inside
+        counted_pkts = []                                           # the counted packets themselves
         for p in packets:
             ov = min(end, p["pkt_end"]) - max(start, p["pkt_start"])
             if ov <= 0:
@@ -228,6 +260,7 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
             best_frac = max(best_frac, frac)
             if frac >= cfg.min_packet_overlap:
                 counted.append(p.get("msg_type", "UNKNOWN"))
+                counted_pkts.append(p)
                 if "src_id" in p:                    # drone ids 1/2 -> drone names
                     links.append(f"{node_name(p['src_id'], drones)}->{node_name(p['dst_id'], drones)}")
             else:
@@ -254,6 +287,8 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
                      "interdrone_links": ";".join(links) if links else "none",
                      "interdrone_overlap_frac": best_frac,
                      "interdrone_partial": partial and not counted,
+                     "msg_snr_db": _snr_label(counted_pkts),
+                     "overlaps_band": _band_label(counted_pkts),
                      **noise_cols,
                      "noise_model": noise_model_names[k] if noise_rng is not None else "none"})
     return rows
@@ -294,16 +329,29 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
 
         # recordings stay as recorded and may overlap (no turns for them)
         combined, gap_list, meta = overlap_overlay(iq1, m1, meta1, iq2, m2, meta2, cfg)
-        if cfg.background == "recorded":
-            # keep each recording's natural background instead of exact silence
-            n = len(combined)
-            combined = (iq1[:n] + iq2[:n]).astype(np.complex64)
+        # Phase A background (realism.background): zero / both_real / one_real.
+        # The old setting background: recorded means both_real.
+        mode = background_mode_of(cfg)
+        meas_a = meas_b = None                  # per-recording measurement files (realism.params)
+        if cfg.receiver_flaws_dir:
+            meas_a = load_measurements(cfg.receiver_flaws_dir, model_names[i])
+            meas_b = load_measurements(cfg.receiver_flaws_dir, model_names[j])
+        combined = build_background(iq1, iq2, m1, m2, mode, zeroed=combined,
+                                    floor_x=meas_a and meas_a["floor_power"],
+                                    floor_y=meas_b and meas_b["floor_power"])
         fs = meta["fs_hz"]
         rng = np.random.default_rng(pair_seed(pair_id, cfg.seed))
+        # Phase A message chain (realism.chain), with its own random stream so it never
+        # changes which messages are sent or where
+        chain = MessageChain(cfg, fs, rng=np.random.default_rng([pair_seed(pair_id, cfg.seed), 2]),
+                             floor_power=pair_floor_power(mode, meas_a, meas_b), flaws=meas_a)
         if cfg.traffic_mode == "simulated":     # timers, events, ACKs, TDMA/CSMA
-            injected, insertions = simulate_traffic(combined, gap_list, cfg, rng, fs)
+            injected, insertions = simulate_traffic(combined, gap_list, cfg, rng, fs, chain=chain)
         else:                                   # one message in some gaps (coin flip)
-            injected, insertions = synthesize_and_insert(combined, gap_list, cfg, rng, fs)
+            injected, insertions = synthesize_and_insert(combined, gap_list, cfg, rng, fs,
+                                                         chain=chain)
+        # the receiver's ADC rounds the TOTAL once (adc_bits 0 = off)
+        injected = quantize(injected, cfg.adc_bits, cfg.adc_full_scale)
 
         models = pair_noise_models(cfg, fs, model_names[i], model_names[j])
         rows = cut_and_label_pair(injected, insertions, m1, m2, fs,

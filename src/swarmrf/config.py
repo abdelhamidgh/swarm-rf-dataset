@@ -7,6 +7,9 @@ from dataclasses import dataclass, asdict, field
 
 from .noise import NOISE_TYPES
 
+BACKGROUND_MODES = ("zero", "both_real", "one_real")
+SNR_MODES = ("fixed", "floor")
+
 
 @dataclass
 class Config:
@@ -61,6 +64,22 @@ class Config:
                                      # A relative path counts from the folder you RUN from: fit and build
                                      # from the same folder (e.g. src), or give the full path.
 
+    # --- Phase A realism (see docs/PHASE_A_PLAN.md, src/swarmrf/realism/) ---
+    # Every default below is OFF, so the output stays exactly as before.
+    background_mode: str = "zero"    # "zero" = gaps exact zero (Level 0) | "both_real" = both
+                                     # recordings' real background (same as background: recorded)
+                                     # | "one_real" = ONE real noise at ONE level: B scaled to A's floor,
+                                     #   A kept everywhere, B's samples where only B transmits (Member 4)
+    snr_mode: str = "fixed"          # "fixed" = every message at msg_power | "floor" = message power
+                                     # set from the recording's noise floor and msg_snr_db (Member 3)
+    msg_snr_db: float = 20.0         # target message SNR vs the noise floor (snr_mode: floor only)
+    freq_shift_ppm: float = 0.0      # transmitter frequency offset per drone, +-ppm (0 = off, Member 2)
+    receiver_flaws_dir: str = ""     # folder of per-recording measurement JSON files ("" = off);
+                                     # used for floor_power and receiver flaws (Members 1 + 2)
+    apply_receiver_flaws: bool = False   # apply the measured I/Q imbalance + filter edge to messages
+    adc_bits: int = 0                # 0 = no rounding | 12 = round the total to 12-bit steps (Member 2)
+    adc_full_scale: float = 1.0      # value of the largest ADC step (12-bit data: 2047/2048)
+
     # --- assembly + labeling (Stage 5) ---
     example_ms: float = 5.0          # length of each labeled example (swarm patterns need
                                      # hundreds of ms; team decision pending, see TRAFFIC_SPEC)
@@ -74,6 +93,16 @@ class Config:
     seed: int = 7
 
     def __post_init__(self):
+        if self.background_mode not in BACKGROUND_MODES:
+            raise ValueError(f"background_mode must be one of {BACKGROUND_MODES}, "
+                             f"got {self.background_mode!r}")
+        if self.snr_mode not in SNR_MODES:
+            raise ValueError(f"snr_mode must be one of {SNR_MODES}, got {self.snr_mode!r}")
+        if self.adc_bits < 0:
+            raise ValueError("adc_bits must be 0 (off) or the number of ADC bits, e.g. 12")
+        if self.snr_mode == "floor" and not self.receiver_flaws_dir:
+            raise ValueError("snr_mode 'floor' needs receiver_flaws_dir (the measurement files "
+                             "that hold each recording's floor_power)")
         if self.noise_type not in NOISE_TYPES:
             raise ValueError(f"noise_type must be one of {NOISE_TYPES}, got {self.noise_type!r}")
         if self.noise_type == "fitted" and not self.noise_model_path:

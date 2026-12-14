@@ -31,7 +31,7 @@ sys.path.insert(0, os.getcwd())
 
 from swarmrf.io import load_conditioned, read_catalog                          # noqa: E402
 from swarmrf.noise_model import (FittedNoise, model_file_name,                  # noqa: E402
-                                 recording_model_names, remove_events, remove_band_signals)
+                                 recording_model_names, clean_like_fit)
 from diagnose_amplitude import unseen_quiet, capped, kurt                       # noqa: E402
 
 
@@ -98,7 +98,7 @@ def main(argv=None):
         fs = float(meta["fs_hz"])
         raw = unseen_quiet(iq, mask, fs, a.skip_ms)
         del iq, mask
-        clean, _ = remove_events(remove_band_signals(raw, fs)[0], fs)
+        clean, _, _, _ = clean_like_fit(raw, fs, model)          # cleaned as this model was fitted
         del raw
         clean = capped([p for p in clean if len(p) >= 4096], int(a.max_ms * 1e-3 * fs))
         if sum(map(len, clean)) < 100_000:

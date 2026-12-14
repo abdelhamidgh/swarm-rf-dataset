@@ -1,0 +1,12 @@
+{
+  "dummy": true,
+  "note": "EXAMPLE VALUES ONLY, so everyone can build before Member 1's real measurements exist. Never use for results.",
+  "floor_power": 0.0005,
+  "band_low_mhz": null,
+  "band_high_mhz": null,
+  "band_on_frac": 0.0,
+  "q_gain": 1.0,
+  "iq_phase_deg": 0.0,
+  "image_rejection_db": 30.0,
+  "filter_edge_db": 3.0
+}

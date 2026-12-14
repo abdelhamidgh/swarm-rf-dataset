@@ -41,7 +41,7 @@ sys.path.insert(0, os.getcwd())
 
 from swarmrf.io import load_conditioned, read_catalog                          # noqa: E402
 from swarmrf.noise_model import (FittedNoise, model_file_name, quiet_segments,  # noqa: E402
-                                 recording_model_names, remove_events, remove_band_signals)
+                                 recording_model_names, clean_like_fit)
 
 NFFT = 4096          # line search resolution (14.6 kHz at 60 MS/s)
 N_SUB = 16           # sub-bands for step 5
@@ -197,9 +197,8 @@ def main(argv=None):
         fs = float(meta["fs_hz"])
         raw = unseen_quiet(iq, mask, fs, a.skip_ms)
         del iq, mask
-        no_band, _ = remove_band_signals(raw, fs)
-        clean, _ = remove_events(no_band, fs)
-        del raw, no_band
+        clean, _, _, _ = clean_like_fit(raw, fs, model)          # cleaned as this model was fitted
+        del raw
         clean = capped([p for p in clean if len(p) >= NFFT], int(a.max_ms * 1e-3 * fs))
         if sum(map(len, clean)) < 20 * NFFT:
             print(f"  {name}: too little clean unseen quiet time, skipped")
