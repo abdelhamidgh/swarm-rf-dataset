@@ -741,10 +741,175 @@ def _fine_timing(iq, stretches, fs, bands, checked, join):
             "_w_used": w, "_n_events": events})
 
 
-def measure_floor(iq, mask, band_mask=None):
-    """Mean power of the receiver noise: quiet samples (mask False) where the band is
-    OFF (band_mask False). Returns a float (same units as iq power)."""
-    not_built("measure_floor", "Member 1")
+# measuring the noise floor
+FLOOR_WIN_US = 8.0        # power in windows of 8 us of clean noise (about 480 values each) ...
+FLOOR_MARGIN_US = 16.0    # ... at least this far from any moment a band is on
+FLOOR_DROP_SPREADS = 6.0  # the whole-window check leaves out windows this many spreads above
+                          # the typical window
+DENSITY_MHZ = (1.0, 14.0)  # floor_density: power per MHz over this part (both sides), where the
+                          # receiver is flat in all recordings (its filter edge differs)
+FLOOR_CHUNK = 4096        # windows per batch (memory)
+DC_MIN_DB = -60.0         # a DC offset below this (relative to the floor) reads as this
+FLOOR_MAX_SPECTRA = 60000  # the per-frequency medians use at most this many windows (evenly)
+
+
+def _clean_windows(n, mask, fs, band_mask, checked_mask, w):
+    """Start samples of the clean windows: quiet time (checked_mask, or the quiet stretches of
+    noise_model.quiet_segments) at least FLOOR_MARGIN_US from any moment band_mask is on, cut
+    into whole windows of w samples. Returns (starts, run): run = which clean stretch each
+    window is in."""
+    clean = np.zeros(n, bool)
+    if checked_mask is not None:
+        clean[:] = np.asarray(checked_mask, bool)[:n]
+    else:
+        for s, e in quiet_segments(np.asarray(mask, bool)[:n], fs):
+            clean[s:e] = True
+    if band_mask is not None:
+        m = int(round(FLOOR_MARGIN_US * 1e-6 * fs))
+        for s, e in _runs(np.asarray(band_mask, bool)[:n]):
+            clean[max(0, s - m):min(n, e + m)] = False
+    starts, runs = [], []
+    for r, (a, b) in enumerate(_runs(clean)):
+        k = (b - a) // w
+        if k:
+            starts.append(a + w * np.arange(k))
+            runs.append(np.full(k, r))
+    if not starts:
+        return np.zeros(0, np.int64), np.zeros(0, np.int64)
+    return np.concatenate(starts).astype(np.int64), np.concatenate(runs)
+
+
+def _window_batches(iq, starts, w):
+    for i in range(0, len(starts), FLOOR_CHUNK):
+        st = starts[i:i + FLOOR_CHUNK]
+        yield i, iq[st[:, None] + np.arange(w)[None, :]]
+
+
+def floor_details(iq, mask, band_mask=None, fs=60e6, checked_mask=None):
+    """The receiver noise floor of a recording, with the values that go with it.
+
+    Clean samples: quiet time (`checked_mask` from find_band, or the quiet stretches) at least
+    16 us from any moment `band_mask` is on (find_band's band_on_mask: every band, the short
+    packets of other radios included), cut into windows of 8 us.
+
+    The floor is taken frequency by frequency: in each of the 256 frequency bins, the median of
+    the windows' power, divided by ln 2 (for receiver noise, Gaussian, a bin's power over one
+    piece is exponential: its mean is its median / ln 2). Something that nothing flagged, such
+    as another radio's packets, is narrow and short, so it reaches any one bin in only a few of
+    the windows and does not move the median, even when such packets are dense (they would be
+    in almost every window, and a floor from whole windows would follow them). The spectra are
+    taken without the DC offset (a constant, not noise); summed over all bins they give
+    floor_power_no_dc, and with the DC offset's power added floor_power; over the receiver's
+    flat part, floor_density.
+
+    Returns
+      floor_power         noise power (same scale as iq)
+      floor_density       noise power per MHz, the mean over 1-14 MHz on both sides (the
+                          receiver is flat there in all our recordings, while its filter edge
+                          differs): floor_power depends on the filter edge, this does not
+      floor_power_no_dc   floor_power without the receiver's DC offset
+      dc_offset_db        the DC offset's power relative to floor_power (dB); the offset drifts,
+                          so it is taken per clean stretch (and its size changes along a
+                          recording: dc_first_half_db, dc_second_half_db); -60 dB means too
+                          small to measure
+      floor_clean_ms      clean time the floor is measured on
+      floor_first_half, floor_second_half   the floor in each half of the recording
+      floor_window_based  a check: the mean power of whole windows, after leaving out windows
+                          more than 6 spreads above the typical one (the spread taken below
+                          it, where other signals cannot reach); agrees with floor_power when
+                          other signals are rare
+      floor_dropped_share the share of windows the check left out
+      floor_plain_mean    the mean power of all clean windows (nothing left out)
+      n_windows, window_us
+    Too little clean time: the values are NaN."""
+    iq = np.asarray(iq)
+    n = len(iq)
+    w = max(NFFT, int(round(FLOOR_WIN_US * 1e-6 * fs)))
+    starts, run = _clean_windows(n, mask, fs, band_mask, checked_mask, w)
+    nan = float("nan")
+    out = {k: nan for k in ("floor_power", "floor_density", "floor_power_no_dc", "dc_offset_db",
+                            "dc_first_half_db", "dc_second_half_db",
+                            "floor_clean_ms", "floor_first_half", "floor_second_half",
+                            "floor_window_based", "floor_dropped_share", "floor_plain_mean")}
+    out.update(n_windows=int(len(starts)), window_us=round(w / fs * 1e6, 2))
+    if len(starts) < 20:
+        return out
+    hann = np.hanning(NFFT)
+    norm = fs * (hann ** 2).sum()                                   # |FFT|^2 -> power per Hz
+    k = max(1, len(starts) // FLOOR_MAX_SPECTRA)                    # windows used for the medians
+    p = np.empty(len(starts))
+    wsum = np.empty(len(starts), complex)
+    for i, x in _window_batches(iq, starts, w):
+        p[i:i + len(x)] = np.mean(np.abs(x) ** 2, axis=1)
+        wsum[i:i + len(x)] = x.sum(axis=1)
+    # the DC offset drifts (over a whole recording it partly cancels), so it is taken per
+    # clean stretch, where it is nearly constant
+    nrun = int(run.max()) + 1
+    run_len = np.bincount(run, minlength=nrun) * w
+    dc_run = (np.bincount(run, wsum.real, nrun) + 1j * np.bincount(run, wsum.imag, nrun)) / np.maximum(run_len, 1)
+    # the DC offset is not noise (at 0 Hz the median / ln 2 rule does not hold): the spectra
+    # are taken without it, and its power is added back to floor_power
+    spec = []
+    for i, x in _window_batches(iq, starts[::k], w):
+        r = run[::k][i:i + len(x)]
+        spec.append((np.abs(np.fft.fft((x[:, :NFFT] - dc_run[r][:, None]) * hann, axis=1)) ** 2)
+                    .astype(np.float32))
+    spec = np.concatenate(spec)
+
+    def floor_of(rows):
+        psd = np.fft.fftshift(np.median(spec[rows], axis=0)) / np.log(2) / norm
+        return psd, float(psd.sum() * fs / NFFT)
+
+    psd, floor_no_dc = floor_of(np.ones(len(spec), bool))
+    # the DC offset's power: each stretch's |mean|^2, less the noise's own share of it (the
+    # mean of L noise samples has power floor / L), weighted by the stretch's length
+    def dc_of(sel):
+        if not sel.any():
+            return nan
+        L = run_len[sel]
+        return float(max(0.0, (L * (np.abs(dc_run[sel]) ** 2 - floor_no_dc / np.maximum(L, 1))).sum()
+                         / L.sum()))
+
+    run_first = np.zeros(nrun, bool)
+    run_first[run[starts < n // 2]] = True
+    dc_power = dc_of(np.ones(nrun, bool))
+    floor = floor_no_dc + dc_power
+
+    def dc_db(v):                                                   # -60 dB: too small to measure
+        return max(float(10 * np.log10(max(v, 1e-300) / floor)), DC_MIN_DB) if v == v else nan
+    f = np.fft.fftshift(np.fft.fftfreq(NFFT, 1 / fs)) / 1e6
+    flat = (np.abs(f) >= DENSITY_MHZ[0]) & (np.abs(f) <= DENSITY_MHZ[1])
+    first = (starts[::k][:len(spec)] < n // 2)
+    # the check from whole windows
+    lp = np.log(p + 1e-300)
+    med = float(np.median(lp))
+    spread = max(1.4826 * float(np.median(med - lp[lp <= med])), 1e-3)
+    keep = lp <= med + FLOOR_DROP_SPREADS * spread
+    out.update({
+        "floor_power": floor,
+        "floor_density": float(psd[flat].mean() * 1e6),
+        "floor_power_no_dc": floor_no_dc,
+        "dc_offset_db": dc_db(dc_power),
+        "dc_first_half_db": dc_db(dc_of(run_first)),
+        "dc_second_half_db": dc_db(dc_of(~run_first)),
+        "floor_clean_ms": round(len(starts) * w / fs * 1e3, 1),
+        "floor_first_half": floor_of(first)[1] + dc_power if first.sum() >= 20 else nan,
+        "floor_second_half": floor_of(~first)[1] + dc_power if (~first).sum() >= 20 else nan,
+        "floor_window_based": float(p[keep].mean()),
+        "floor_dropped_share": round(float(1 - keep.mean()), 5),
+        "floor_plain_mean": float(p.mean()),
+    })
+    return out
+
+
+def measure_floor(iq, mask, band_mask=None, fs=60e6, checked_mask=None):
+    """Mean power of the receiver noise: quiet samples (mask False) where the bands are OFF
+    (band_mask False, with a 16 us margin), in 8 us windows, taken frequency by frequency
+    (median / ln 2 per bin, so other radios' packets nothing flagged do not lift it). Returns a
+    float (same units as iq power). `fs` (sample rate) and
+    `checked_mask` (find_band's band_checked_mask: exactly the time it judged) are optional.
+    The other values for the measurement file come from floor_details."""
+    return floor_details(iq, mask, band_mask, fs, checked_mask)["floor_power"]
 
 
 def measure_receiver_flaws(iq, mask, fs):

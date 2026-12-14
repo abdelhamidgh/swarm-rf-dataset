@@ -333,3 +333,105 @@ def test_forward_backward_matches_a_plain_loop():
         g1, x1, l1 = _forward_backward(loge, T, pi, start, piece)
         g2, x2, l2 = plain(loge, T, pi, st2)
         assert np.abs(g1 - g2).max() < 1e-10 and np.abs(x1 - x2).max() < 1e-8 and abs(l1 - l2) < 1e-6
+
+
+# ---------------------------------------------------------------------------
+# measure_floor (V1: known truth; pass rule: floor error <= 0.2 dB)
+# ---------------------------------------------------------------------------
+from swarmrf.realism.measure import floor_details, measure_floor  # noqa: E402
+
+
+def _db(a, b):
+    return abs(10 * np.log10(a / b))
+
+
+def _noise_with_bursts(seed, n=N, sloped=False):
+    """Receiver-like noise of power 1 (or sloped by about +-8 dB), strong bursts where the mask
+    is on. Returns (iq, mask, noise alone, true density per MHz over 1-14 MHz)."""
+    rng = np.random.default_rng(seed)
+    noise = ts.receiver_noise(n, FS, rng)
+    if sloped:
+        f = np.fft.fftfreq(n, 1 / FS) / 1e6
+        tilt = 10 ** ((0.25 * f + 1.5 * np.sin(f / 3)) / 10)
+        noise = np.fft.ifft(np.fft.fft(noise) * np.sqrt(tilt)).astype(np.complex64)
+    mask = ts.burst_mask(n, FS, rng=rng)
+    x = noise + (10 * ts.receiver_noise(n, FS, rng)) * mask
+    f = np.fft.fftfreq(n, 1 / FS) / 1e6
+    sel = (np.abs(f) >= 1) & (np.abs(f) <= 14)
+    density = float(np.mean(np.abs(np.fft.fft(noise)[sel]) ** 2) / (n * FS) * 1e6)
+    return x, mask, noise, density
+
+
+@pytest.mark.parametrize("sloped", [False, True])
+def test_floor_of_noise_of_known_power(sloped):
+    x, mask, noise, density = _noise_with_bursts(1, sloped=sloped)
+    d = floor_details(x, mask, fs=FS)
+    truth = float(np.mean(np.abs(noise) ** 2))
+    assert _db(d["floor_power"], truth) <= 0.2
+    assert _db(d["floor_density"], density) <= 0.2
+    assert _db(d["floor_window_based"], d["floor_power"]) <= 0.1        # the two ways agree
+    assert _db(d["floor_first_half"], d["floor_second_half"]) <= 0.2
+    assert d["floor_dropped_share"] < 0.01
+    assert measure_floor(x, mask, fs=FS) == d["floor_power"]
+
+
+@pytest.mark.parametrize("low,high,level,frac", [(2, 12, 10, 0.6), (2, 12, 6, 0.9), (-17, -15, 8, 0.3),
+                                                 (-17, -15, 0, 0.3)])
+def test_floor_with_switching_bands_uses_only_band_off_time(low, high, level, frac):
+    x, mask, noise, _ = _noise_with_bursts(2)
+    x, _ = ts.add_band(x, FS, low, high, level, frac, np.random.default_rng(3), noise_density=1.0 / FS)
+    r = find_band(x, mask, FS)
+    d = floor_details(x, mask, r["band_on_mask"], FS, r["band_checked_mask"])
+    assert _db(d["floor_power"], float(np.mean(np.abs(noise) ** 2))) <= 0.2
+    # without the band mask a band on most of the time lifts the floor (the per-frequency
+    # median shrugs off a band on less than half of the time by itself)
+    if level >= 6 and frac >= 0.6:
+        assert floor_details(x, mask, fs=FS)["floor_power"] > d["floor_power"] * 10 ** 0.02
+
+
+@pytest.mark.parametrize("seed,per_ms,level", [(4, 0.5, 15), (9, 2.0, 12), (11, 0.2, 25)])
+def test_floor_with_other_radios_packets(seed, per_ms, level):
+    # packets nothing flagged: a plain mean of the clean windows reads up to 1.9 dB high here
+    x, mask, noise, _ = _noise_with_bursts(seed)
+    x = x + ts.hopping_packets(N, FS, np.random.default_rng(seed + 1), per_ms=per_ms, level_db=level)
+    r = find_band(x, mask, FS)
+    d = floor_details(x, mask, r["band_on_mask"], FS, r["band_checked_mask"])
+    assert _db(d["floor_power"], float(np.mean(np.abs(noise) ** 2))) <= 0.2
+
+
+@pytest.mark.parametrize("dc", [0.3 + 0.2j, 0.06 + 0.055j])            # -9 and -22 dB
+def test_floor_without_the_dc_offset(dc):
+    x, mask, noise, _ = _noise_with_bursts(6)
+    d = floor_details(x + dc, mask, fs=FS)
+    truth = float(np.mean(np.abs(noise) ** 2))
+    assert _db(d["floor_power_no_dc"], truth) <= 0.2
+    assert _db(d["floor_power"], truth + abs(dc) ** 2) <= 0.2
+    assert d["dc_offset_db"] == pytest.approx(10 * np.log10(abs(dc) ** 2 / d["floor_power"]), abs=0.2)
+    assert _db(d["floor_density"], floor_details(x, mask, fs=FS)["floor_density"]) <= 0.2  # DC not in it
+
+
+def test_floor_scales_with_the_recording():
+    # the floor is on the recording's own scale: twice the amplitude, four times the floor
+    x, mask, _, _ = _noise_with_bursts(7)
+    a = measure_floor(x, mask, fs=FS)
+    assert measure_floor(2 * x, mask, fs=FS) == pytest.approx(4 * a, rel=1e-6)
+
+
+def test_floor_with_too_little_clean_time_is_nan():
+    for n in (0, 10):
+        d = floor_details(np.zeros(n, np.complex64), np.zeros(n, bool), fs=FS)
+        assert np.isnan(d["floor_power"]) and d["n_windows"] == 0
+    x, mask, _, _ = _noise_with_bursts(8)
+    assert np.isnan(measure_floor(x, mask, np.ones(N, bool), FS))           # band always on
+
+
+def test_floor_with_a_drifting_dc_offset():
+    # the receiver's DC offset drifts; a mean over the whole recording would partly cancel it
+    x, mask, noise, _ = _noise_with_bursts(6)
+    t = np.arange(N) / FS
+    dc = (0.08 * np.exp(2j * np.pi * 30 * t)).astype(np.complex64)     # -22 dB, turning
+    d = floor_details(x + dc, mask, fs=FS)
+    truth = float(np.mean(np.abs(noise) ** 2))
+    assert _db(d["floor_power_no_dc"], truth) <= 0.2
+    assert d["dc_offset_db"] == pytest.approx(10 * np.log10(0.0064 / (truth + 0.0064)), abs=0.5)
+    assert d["dc_first_half_db"] == pytest.approx(d["dc_second_half_db"], abs=1.0)

@@ -1,3 +1,46 @@
+# 2026-12-14 — Phase A step A0: measure_floor (Member 1)
+
+`realism.measure.measure_floor(iq, mask, band_mask=None, fs=60e6, checked_mask=None)` gives the
+receiver noise floor of a recording (one number, as the skeleton's contract), and
+`floor_details(...)` the values for the measurement file.
+
+1. **Two new optional arguments**: `fs` (needed for the quiet stretches and the windows) and
+   `checked_mask` (find_band's band_checked_mask: exactly the time it judged). Old calls work.
+2. **Clean time only**: quiet samples where find_band says every band is off (the short
+   packets of other radios included), at least 16 us from any moment a band is on, in 8 us
+   windows.
+3. **Frequency by frequency.** The floor is the median, in each of 256 frequency bins, of the
+   windows' power, divided by ln 2 (receiver noise is Gaussian: a bin's power over one piece is
+   exponential, its mean = median / ln 2), summed over the bins. Another radio's packet that
+   nothing flagged is narrow and short, so it reaches any one bin in only a few windows. A
+   floor from whole windows (leaving out windows far above the typical one) works only while
+   such packets are rare: with 2-4 packets per ms they are in almost every window, and it read
+   +0.8 and +5.7 dB; frequency by frequency +0.1 and +0.3 dB (the plain mean: +0.8 and +5.7).
+   The whole-window floor stays in the file as a check (`floor_window_based`).
+4. **Two floors, for the two meanings of SNR.** `floor_power`: the noise power over the whole
+   band (60 MHz), on the recording's own scale (each recording is normalised to an average power
+   of 1, bursts included). `floor_density`: the noise power per MHz over the receiver's flat
+   part (1-14 MHz on both sides). A message's SNR against the whole band and against the noise
+   in its own bandwidth differ by 10*log10(60 MHz / message bandwidth) (about 18 dB for 1 MHz);
+   the loudness step (M3) can use either. floor_density also does not depend on the receiver's
+   filter edge, which differs between recordings.
+5. **DC offset.** Taken per clean stretch (it drifts: over a whole recording a turning offset
+   partly cancels) less the noise's own share, and left out of the spectra (a constant, not
+   noise: at 0 Hz the median / ln 2 rule does not hold); `floor_power` = `floor_power_no_dc` +
+   its power. `dc_offset_db` and per half (`dc_first_half_db`, `dc_second_half_db`): its size
+   changes along a recording (DIS_0010_00: -20 dB at the start, -32 dB in the middle).
+6. **Also in the file**: `floor_clean_ms`, `floor_first_half` / `floor_second_half`,
+   `floor_window_based`, `floor_dropped_share`, `floor_plain_mean`, `n_windows`, `window_us`.
+   Too little clean time: NaN.
+7. **Checks** (the plan's rule: floor error <= 0.2 dB). `tests/test_measure.py`: noise of known
+   power (flat, sloped), switching bands with find_band's mask, other radios' packets, a fixed
+   and a drifting DC offset, the scale, too little clean time; all within 0.02 dB except dense
+   packets (0.04-0.12 dB). `scripts/check_floor.py`: fake bands in DIS_0010_00's real noise
+   (on two 0.3 s stretches of it, the floor within 0.06 dB and the density within 0.08 dB of
+   those measured with nothing added), all recordings (floor, density, DC offset and the Level 1 noise model's, each half, the other
+   ways of taking the floor), and the two recordings of each drone.
+8. `tests/test_realism_skeleton.py`: measure_floor out of the "not built yet" list.
+
 # 2026-12-13 — Phase A step A0: find_band (Member 1)
 
 `realism.measure.find_band(iq, mask, fs)` finds switching band signals (such as a video link)
