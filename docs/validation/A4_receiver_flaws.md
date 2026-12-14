@@ -32,7 +32,7 @@ filter and with a steep one (20 dB down at 20-25 MHz, centre 1.7 dB below the 1-
 squares of the output on the clean message and on its complex conjugate, both passed through a separate copy of the
 filter written in the script. Their ratio gives the mirror, and from it the two numbers. Seed 2027.
 
-**V1b.** Tones at 0, ±2, ±5, ±10, ±20 and ±25 MHz, no mirror, both filters; measured on the middle half of 12,000 samples.
+**V1b.** Tones at 0, ±2, ±5, ±10, ±20 and ±25 MHz, no mirror, with the flat, the steep and a lopsided filter; measured on the middle half of 12,000 samples.
 
 **V1c.** The V1a messages, with values in the range seen in the real recordings (`q_gain` 0.99-1.01, phase 0-1.5°).
 
@@ -43,7 +43,7 @@ filter written in the script. Their ratio gives the mirror, and from it the two 
 4. length is unchanged and the output is complex64.
 
 **V1e.** The real pipeline (`assembly.run_batch`) on the team's 12 recordings, `freq_shift_ppm: 20`, `background_mode:
-both_real`, `traffic_mode: simulated`, built twice with the same seed: step on and step off. Every recording gets its
+both_real`, `traffic_mode: simulated`, built twice with the same seed (12): step on and step off. Every recording gets its
 own made-up values, at least 0.005 or 0.25° apart, so a mix-up is visible. The message inside the final signal is
 (stream with the step on) − (stream with the step off) + (the message sent with the step off).
 
@@ -65,6 +65,11 @@ miss it.
   official run.
 - The fast unit tests (`tests/test_receiver_flaws.py`) use these same limits and were run, and passed, while the code was
   written, before Member 1's check. They are not the official run.
+- The script has a `--practice` mode for trying it out: other random numbers, fewer cases, no evidence file. Practice
+  results never count.
+- **Open point for Member 1's check (found in practice, 14 Dec): the 0.1 dB loudness limit is tight.** With the made-up
+  steep filter and `q_gain` near 1.01 the true change is 0.08-0.10 dB, so a correct function could fail in a rare case. Unlike
+  the mirror limits, the 0.1 dB was not derived from anything. The loudness step (A2) allows ±0.5 dB. Not changed yet.
 - Member 1 checks the limits before the official run.
 - After that the limits do not change. If the function fails, the function is fixed.
 

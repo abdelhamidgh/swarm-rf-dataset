@@ -106,6 +106,9 @@ class Config:
         if self.snr_mode == "floor" and not self.receiver_flaws_dir:
             raise ValueError("snr_mode 'floor' needs receiver_flaws_dir (the measurement files "
                              "that hold each recording's floor_power)")
+        if self.apply_receiver_flaws and not self.receiver_flaws_dir:
+            raise ValueError("apply_receiver_flaws needs receiver_flaws_dir (the measurement files "
+                             "that hold each recording's flaws); without it no flaws would be applied")
         if self.noise_type not in NOISE_TYPES:
             raise ValueError(f"noise_type must be one of {NOISE_TYPES}, got {self.noise_type!r}")
         if self.noise_type == "fitted" and not self.noise_model_path:

@@ -156,10 +156,16 @@ def test_the_chain_applies_the_flaws_only_when_switched_on():
     x = _message(MsgType.BEACON)
     flaws = _flaws(0.98, 2.0, "steep")
     off, _ = MessageChain(Config(), FS, flaws=flaws).apply(x, 1)
-    on, _ = MessageChain(Config(apply_receiver_flaws=True), FS, flaws=flaws).apply(x, 1)
+    cfg = Config(apply_receiver_flaws=True, receiver_flaws_dir="any")
+    on, _ = MessageChain(cfg, FS, flaws=flaws).apply(x, 1)
     assert np.array_equal(off, x)
     got_gain, got_phase = _measured_mirror(x, on, "steep")
     assert abs(got_gain - 0.98) < 0.001 and abs(got_phase - 2.0) < 0.05
+
+
+def test_the_step_switched_on_without_measurement_files_is_refused():
+    with pytest.raises(ValueError, match="receiver_flaws_dir"):
+        Config(apply_receiver_flaws=True)
 
 
 def test_the_pipeline_uses_recording_a_s_flaws(tmp_path, monkeypatch):
