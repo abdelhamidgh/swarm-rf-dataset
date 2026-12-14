@@ -63,6 +63,8 @@ miss it.
 - The draft's results do not count. The official run uses the final code, new random messages and new mirror values.
 - The V1a estimator was improved after the draft (the filter is now taken into account). This was decided before any
   official run.
+- The fast unit tests (`tests/test_receiver_flaws.py`) use these same limits and were run, and passed, while the code was
+  written, before Member 1's check. They are not the official run.
 - Member 1 checks the limits before the official run.
 - After that the limits do not change. If the function fails, the function is fixed.
 
