@@ -123,3 +123,45 @@ def hopping_packets(n, fs, rng, per_ms=0.5, len_ms=0.4, width_mhz=1.0, level_db=
 def block_truth(on, starts, blk):
     """The true on/off of each judged block: on for more than half of the block."""
     return np.array([on[s:s + blk].mean() > 0.5 for s in starts])
+
+
+# ---------------------------------------------------------------------------
+# receiver flaws with known values (V1 for measure_receiver_flaws; also for the receiver step)
+# ---------------------------------------------------------------------------
+def apply_iq_imbalance(x, q_gain, iq_phase_deg):
+    """The I/Q imbalance convention of the measurement files: I stays, Q becomes
+    q_gain * (Q cos(phi) + I sin(phi)), phi = iq_phase_deg."""
+    phi = np.radians(iq_phase_deg)
+    i, q = x.real, x.imag
+    return (i + 1j * q_gain * (q * np.cos(phi) + i * np.sin(phi))).astype(np.complex64)
+
+
+def apply_mirror_profile(x, fs, rho_of_abs_mhz):
+    """A mirror that depends on frequency: Y(f) = X(f) + rho(|f|) conj(X(-f)), rho a function
+    of |f| in MHz (complex). measure_receiver_flaws reads rho back per band of frequency."""
+    n = len(x)
+    X = np.fft.fft(x)
+    f = np.fft.fftfreq(n, 1 / fs) / 1e6
+    mirror = np.conj(X[(-np.arange(n)) % n])
+    return np.fft.ifft(X + rho_of_abs_mhz(np.abs(f)) * mirror).astype(np.complex64)
+
+
+def apply_filter(x, fs, f_mhz, gain_db):
+    """The receiver's band-edge shape: gain_db (power, dB) at f_mhz, in between linear, applied
+    in frequency."""
+    n = len(x)
+    f = np.fft.fftfreq(n, 1 / fs) / 1e6
+    g = np.interp(f, f_mhz, gain_db)
+    return np.fft.ifft(np.fft.fft(x) * 10 ** (g / 20)).astype(np.complex64)
+
+
+def random_bursts(n, fs, mask, low_mhz, high_mhz, level_db, rng, noise_power=1.0):
+    """A random-looking (circular, like an OFDM link) signal filling low..high MHz where `mask`
+    is on, its power per Hz `level_db` above that of noise of `noise_power` spread over fs."""
+    x = (rng.standard_normal(n) + 1j * rng.standard_normal(n)) / np.sqrt(2)
+    f = np.fft.fftfreq(n, 1 / fs) / 1e6
+    keep = (f >= low_mhz) & (f < high_mhz)
+    y = np.fft.ifft(np.fft.fft(x) * keep)
+    want = noise_power / fs * 10 ** (level_db / 10) * (high_mhz - low_mhz) * 1e6
+    y *= np.sqrt(want / np.mean(np.abs(y) ** 2))
+    return (y * mask).astype(np.complex64)

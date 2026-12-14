@@ -1,3 +1,51 @@
+# 2026-12-14 — Phase A step A0: measure_receiver_flaws (Member 1)
+
+`realism.measure.measure_receiver_flaws(iq, mask, fs, band_mask=None, checked_mask=None)` gives
+the receiver's flaws: I/Q imbalance (the mirror image) and the band-edge shape.
+
+1. **Convention** (the Level 1 noise model's; the receiver step, M2, must use the same): I
+   stays, Q becomes q_gain * (Q cos(phi) + I sin(phi)), phi = iq_phase_deg. Every signal then
+   leaves a faint mirror at the opposite frequency; image_rejection_db = how much weaker it is.
+   `realism/testsignals.py` has `apply_iq_imbalance` with exactly this, for M2's check.
+2. **One formula, two independent sets of data.** For random-looking signals (the drones'
+   digital links, noise) the content at +f and -f is unrelated; only the mirror ties them, so
+   the mirror ratio rho = sum Y(f) Y(-f) / sum (|Y(f)|^2 + |Y(-f)|^2), whatever is on either
+   side. From rho exactly: q_gain and iq_phase (b = (1 - rho) / (1 + rho) = q_gain e^{-j phi})
+   and image_rejection_db = -20 log10 |rho|. Measured on the real BURSTS (the signal path our
+   messages imitate: the team's keys) and on the clean NOISE (measure_floor's clean time), each
+   with a 95% interval (bootstrap over bursts / quiet stretches); `methods_agree` when the
+   intervals of q_gain and of iq_phase overlap. Per band of frequency too
+   (`image_rejection_by_freq`, each band with its own interval).
+3. **Clipping.** A recording clips when many samples sit at the top value (AIR_0010_00: about
+   290 000; the others 1-2); burst pieces near the clip level are then left out (clipping makes
+   its own mirror), `clipped_share` (AIR_0010_00: 40%).
+4. **Band edge** from the noise spectrum (measure_floor's, per frequency): `filter_shape_db`
+   (64 steps, relative to the flat part 1-14 MHz, with `filter_shape_mhz`) and
+   `filter_edge_db` (the drop at 20-25 MHz, positive = lower at the edge).
+5. **Checks** (rules: q_gain within 0.005, iq_phase within 0.2 deg, image rejection within 1 dB
+   up to 40 dB, no flaw > 45 dB, filter within 0.3 dB). `tests/test_measure.py`: known flaws on
+   fake bursts on one side and on both sides of the centre, and on noise; no flaw (79 / 70 dB);
+   a mirror that grows with frequency (per band within 1.5 dB, the truth inside the band's 95%
+   interval in 85 of 90 cases); noise added after the I/Q split (the methods must disagree,
+   the bursts still right); clipped bursts; a known filter. `scripts/check_flaws.py`: a known
+   extra flaw put on each REAL recording must come back as the measured flaw with the extra one
+   stacked on it, exactly (on 0.4 s slices: within 0.0016 in q_gain and 0.021 deg), all
+   recordings with both methods and the Level 1 model, and the two recordings of each drone.
+6. **Results on the 12 recordings.** A known extra flaw on each real recording came back as
+   predicted in all 24 cases (12 recordings x 2 methods). From the bursts (the team's keys):
+   q_gain 0.997-1.014, iq_phase 0.50-1.16 deg, image rejection 38.5-44.2 dB; the two recordings
+   of a drone agree closely (INS 1.0139 / 1.0126, MA1 1.0124 / 1.0133, MAV 1.0096 / 1.0085, MIN
+   0.9967 / 0.9968), less so for AIR (1.0141 / 1.0087) and DIS (phase 0.58 / 1.13 deg): the flaw
+   belongs to the recording, so the receiver step should use each recording's own values. From
+   the noise it is different in all 12 (methods_agree False): q_gain 0.975-1.005 in DIS and AIR,
+   1.11-1.23 in the other eight (the Q side's noise up to ~50% stronger; image rejection
+   19.7-25.4 dB), close to the Level 1 noise model's q_gain. That noise enters after the I/Q
+   split (each path's own electronics), so it is not the mixer's flaw, and our messages get the
+   bursts' values. Band edge: 20.5 / 21.3 dB (AIR_0010_00, DIS_0010_00), 10.7 / 11.2 dB
+   (AIR_0010_01, DIS_0010_01), 1.1-1.2 dB in the other eight, as found with find_band and
+   measure_floor. AIR_0010_00 clips: 42% of its burst pieces were left out.
+7. `tests/test_realism_skeleton.py`: measure_receiver_flaws out of the "not built yet" list.
+
 # 2026-12-14 — Phase A step A0: measure_floor (Member 1)
 
 `realism.measure.measure_floor(iq, mask, band_mask=None, fs=60e6, checked_mask=None)` gives the

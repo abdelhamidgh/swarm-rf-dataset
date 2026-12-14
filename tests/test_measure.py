@@ -435,3 +435,131 @@ def test_floor_with_a_drifting_dc_offset():
     assert _db(d["floor_power_no_dc"], truth) <= 0.2
     assert d["dc_offset_db"] == pytest.approx(10 * np.log10(0.0064 / (truth + 0.0064)), abs=0.5)
     assert d["dc_first_half_db"] == pytest.approx(d["dc_second_half_db"], abs=1.0)
+
+
+# ---------------------------------------------------------------------------
+# measure_receiver_flaws (V1: known flaws applied, measured back)
+# pass rules: q_gain within 0.005, iq_phase within 0.2 deg, image rejection within 1 dB (up to
+# 40 dB); no flaw: image rejection > 45 dB; the two methods' intervals overlap when both see
+# the same flaw; filter edge and shape within 0.3 dB
+# ---------------------------------------------------------------------------
+from swarmrf.realism.measure import imbalance_from_rho, measure_receiver_flaws  # noqa: E402
+
+
+def _true_irr(g, ph):
+    k1 = (1 + g * np.exp(1j * np.radians(ph))) / 2
+    k2 = (1 - g * np.exp(-1j * np.radians(ph))) / 2
+    return 10 * np.log10(abs(k1) ** 2 / abs(k2) ** 2)
+
+
+def _bursty(seed, low=3, high=18, n=int(0.2 * FS)):
+    rng = np.random.default_rng(seed)
+    noise = ts.receiver_noise(n, FS, rng)
+    mask = ts.burst_mask(n, FS, rng=rng)
+    return noise + ts.random_bursts(n, FS, mask, low, high, 20, rng), mask, noise, rng
+
+
+def test_convention_round_trip():
+    for g, ph in [(1.0, 0.0), (1.02, 1.0), (0.95, -4.0)]:
+        b = g * np.exp(-1j * np.radians(ph))
+        q, p, irr = imbalance_from_rho((1 - b) / (1 + b))
+        assert q == pytest.approx(g, abs=1e-9) and p == pytest.approx(ph, abs=1e-9)
+        if g != 1.0:
+            assert irr == pytest.approx(_true_irr(g, ph), abs=1e-6)
+
+
+@pytest.mark.parametrize("g,ph", [(1.02, 1.0), (0.97, -2.0), (1.05, 3.0), (1.005, 0.3)])
+@pytest.mark.parametrize("low,high", [(3, 18), (-10, 10)])           # one side; both sides
+def test_known_imbalance_from_bursts_and_noise(g, ph, low, high):
+    x, mask, _, _ = _bursty(1, low, high)
+    r = measure_receiver_flaws(ts.apply_iq_imbalance(x, g, ph), mask, FS)
+    assert r["flaws_source"] == "bursts"
+    for tag in ("", "_noise"):
+        assert r["q_gain" + tag] == pytest.approx(g, abs=0.005)
+        assert r["iq_phase_deg" + tag] == pytest.approx(ph, abs=0.2)
+        assert r["image_rejection_db" + tag] == pytest.approx(_true_irr(g, ph), abs=1.0)
+    assert r["methods_agree"] is True
+    lo, hi = r["q_gain_ci"]
+    assert lo <= g <= hi
+
+
+def test_no_imbalance_gives_no_mirror():
+    x, mask, _, _ = _bursty(2)
+    r = measure_receiver_flaws(x, mask, FS)
+    assert r["image_rejection_db"] > 45 and r["image_rejection_db_noise"] > 45
+
+
+def test_mirror_that_depends_on_frequency():
+    # the I and Q filters slightly different: the mirror grows towards the band edge. Each band
+    # holds about a ninth of the data, so the rule per band is 1.5 dB (each comes with its own
+    # 95% interval)
+    x, mask, _, _ = _bursty(3, -20, 20, n=int(0.4 * FS))
+
+    def rho(f_mhz):                                                  # 38 dB near 0 Hz, 28 dB at the edge
+        return (0.0126 + 0.027 * f_mhz / 27) * np.exp(0.5j)
+
+    r = measure_receiver_flaws(ts.apply_mirror_profile(x, FS, rho), mask, FS)
+    for band in r["image_rejection_by_freq"]:
+        mid = (band["low_mhz"] + band["high_mhz"]) / 2
+        want = -20 * np.log10(abs(rho(mid)))
+        for tag in ("bursts", "noise"):
+            assert band[f"image_rejection_db_{tag}"] == pytest.approx(want, abs=1.5)
+            lo, hi = band[f"image_rejection_db_{tag}_ci"]
+            assert lo < band[f"image_rejection_db_{tag}"] < hi
+
+
+def test_noise_added_after_the_iq_split_makes_the_methods_disagree():
+    # the bursts carry the mirror, but the noise is added after the I/Q split (each path's own
+    # noise): the noise shows no mirror, the bursts still give the right one, methods_agree False
+    rng = np.random.default_rng(4)
+    n = int(0.2 * FS)
+    mask = ts.burst_mask(n, FS, rng=rng)
+    bursts = ts.apply_iq_imbalance(ts.random_bursts(n, FS, mask, 3, 18, 20, rng), 1.03, 2.0)
+    r = measure_receiver_flaws(bursts + ts.receiver_noise(n, FS, rng), mask, FS)
+    assert r["q_gain"] == pytest.approx(1.03, abs=0.005)
+    assert r["iq_phase_deg"] == pytest.approx(2.0, abs=0.2)
+    assert r["image_rejection_db_noise"] > 45
+    assert r["methods_agree"] is False
+
+
+def test_clipped_bursts_are_left_out():
+    x, mask, _, _ = _bursty(5)
+    x = ts.apply_iq_imbalance(x, 1.02, 1.0)
+    top = 0.5 * np.abs(x.real).max()
+    x = (np.clip(x.real, -top, top) + 1j * np.clip(x.imag, -top, top)).astype(np.complex64)
+    r = measure_receiver_flaws(x, mask, FS)
+    assert r["clipped_share"] > 0.05
+    assert r["q_gain"] == pytest.approx(1.02, abs=0.005)
+    assert r["iq_phase_deg"] == pytest.approx(1.0, abs=0.2)
+
+
+def test_only_noise_gives_the_flaws_from_the_noise():
+    rng = np.random.default_rng(6)
+    n = int(0.2 * FS)
+    x = ts.apply_iq_imbalance(ts.receiver_noise(n, FS, rng), 1.02, -1.0)
+    r = measure_receiver_flaws(x, np.zeros(n, bool), FS)
+    assert r["flaws_source"] == "noise"
+    assert r["q_gain"] == pytest.approx(1.02, abs=0.005)
+    assert r["iq_phase_deg"] == pytest.approx(-1.0, abs=0.2)
+
+
+def test_filter_edge_and_shape():
+    rng = np.random.default_rng(7)
+    n = int(0.2 * FS)
+    f_pts = [-30, -25, -20, -18, 18, 20, 25, 30]
+    g_pts = [-14, -12, -6, 0, 0, -6, -12, -14]
+    noise = ts.apply_filter(ts.receiver_noise(n, FS, rng), FS, f_pts, g_pts)
+    mask = ts.burst_mask(n, FS, rng=rng)
+    r = measure_receiver_flaws(noise, mask, FS)
+    f = np.linspace(20, 25, 200)
+    want_edge = -10 * np.log10(np.mean(10 ** (np.interp(f, f_pts, g_pts) / 10)))
+    assert r["filter_edge_db"] == pytest.approx(want_edge, abs=0.3)
+    shape_f = np.array(r["filter_shape_mhz"])
+    inside = np.abs(shape_f) <= 26                                   # receiver_noise rolls off past 27
+    want = np.interp(shape_f, f_pts, g_pts)
+    assert np.abs(np.array(r["filter_shape_db"])[inside] - want[inside]).max() <= 0.3
+
+
+def test_flaws_with_too_little_data_are_nan():
+    r = measure_receiver_flaws(np.zeros(10, np.complex64), np.zeros(10, bool), FS)
+    assert np.isnan(r["q_gain"]) and r["flaws_source"] is None
