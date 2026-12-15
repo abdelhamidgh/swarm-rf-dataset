@@ -63,7 +63,7 @@ class MessageChain:
             x = self.amp * x
             power = float(self.cfg.msg_power)
             snr = float(10 * np.log10(power / self.floor_power)) if self.floor_power else None
-        x = apply_receiver_flaws(x, self.flaws if self.cfg.apply_receiver_flaws else None)
+        x = apply_receiver_flaws(x, self.flaws if self.cfg.apply_receiver_flaws else None, self.fs)
         info = {"msg_power": power, "freq_shift_hz": shift}
         if self.cfg.freq_shift_ppm != 0:
             info["start_phase_rad"] = phase

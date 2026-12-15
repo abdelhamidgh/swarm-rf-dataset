@@ -52,8 +52,9 @@ msg_snr_db: 20.0         # target SNR vs the noise floor (snr_mode: floor only)
 freq_shift_ppm: 0.0      # transmitter frequency offset per drone, +-ppm (0 = off)
 receiver_flaws_dir: ""   # folder of per-recording measurement JSON files ("" = off)
 apply_receiver_flaws: false   # apply the measured I/Q imbalance + filter edge to our messages
-adc_bits: 0              # 0 = no rounding | 12 = round the total to 12-bit steps
-adc_full_scale: 1.0      # value of the largest ADC step
+adc_bits: 0              # 0 = no rounding | 12 = round our messages as recording A's 12-bit receiver does
+adc_converter_dir: ""    # adc_bits > 0: folder of converter files (scripts/measure_converter.py)
+adc_full_scale: 1.0      # not used (limits come from the converter files); kept for older configs
 
 # assembly + labeling (Stage 5)
 example_ms: 5.0
