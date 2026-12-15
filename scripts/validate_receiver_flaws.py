@@ -36,15 +36,20 @@ from swarmrf.config import Config  # noqa: E402
 from swarmrf.io import read_catalog, save_conditioned, write_catalog  # noqa: E402
 from swarmrf.noise_model import model_file_name, recording_model_names  # noqa: E402
 from swarmrf.protocol.messages import MsgType, make_random_message  # noqa: E402
+from swarmrf.realism import MessageChain  # noqa: E402
 from swarmrf.realism import chain as chain_module  # noqa: E402
 from swarmrf.realism import receiver as receiver_module  # noqa: E402
+from swarmrf.realism.params import load_measurements  # noqa: E402
 from swarmrf.realism.receiver import apply_receiver_flaws  # noqa: E402
 from swarmrf.realism.transmit import apply_freq_shift  # noqa: E402
 from swarmrf.synthesis import _qpsk_shape  # noqa: E402
 
 # the pass limits (gate report, section 1)
 MAX_GAIN, MAX_PHASE_DEG = 0.001, 0.05       # mirror (V1a, V1e)
+RHO_SHARE, RHO_FLOOR = 0.1, 0.0005          # mirror ratio: within max(10% of its size, 0.0005) (V1a, V1e)
 MAX_FILTER_DB, MAX_LOUDNESS_DB = 0.1, 0.2   # V1b, V1c
+MAX_PREDICTION_DB = 0.05                    # V1c2
+MAX_REFERENCE_DIFF = 1e-6                   # V1d rule 6, share of the message's peak
 
 FS = float(Config().fs_hz)
 PPM = 20.0
@@ -100,14 +105,38 @@ def own_filter(x, shape):
 
 
 def measured_mirror(x, y, shape):
-    """(q_gain, iq_phase_deg) of y against its clean copy x: least squares of y on the filtered x
-    and the filtered conj(x). Their ratio is the mirror, and the two values follow from it."""
+    """(q_gain, iq_phase_deg, rho) of y against its clean copy x: least squares of y on the filtered x
+    and the filtered conj(x). Their ratio is the mirror ratio rho, and the two values follow from it."""
     a, b = own_filter(x, shape), own_filter(np.conj(x), shape)
     A = np.array([[np.vdot(a, a), np.vdot(a, b)], [np.vdot(b, a), np.vdot(b, b)]])
     k1, k2 = np.linalg.solve(A, np.array([np.vdot(a, y), np.vdot(b, y)]))
     rho = k2 / np.conj(k1)
     r = (1 - rho) / (1 + rho)
-    return float(abs(r)), float(-np.degrees(np.angle(r)))
+    return float(abs(r)), float(-np.degrees(np.angle(r))), complex(rho)
+
+
+def rho_of(q_gain, phase_deg):
+    """Member 1's mirror ratio (measure.imbalance_from_rho, the other way round):
+    rho = (1 - b) / (1 + b), b = q_gain e^(-j phi)."""
+    b = q_gain * np.exp(-1j * np.radians(phase_deg))
+    return complex((1 - b) / (1 + b))
+
+
+def mirror_errors(x, y, shape, q_gain, phase_deg):
+    """(q_gain error, phase error, rho error, rho limit) of one case."""
+    got_g, got_p, got_rho = measured_mirror(x, y, shape)
+    want = rho_of(q_gain, phase_deg)
+    return abs(got_g - q_gain), abs(got_p - phase_deg), abs(got_rho - want), max(RHO_SHARE * abs(want), RHO_FLOOR)
+
+
+def judge_mirror(err):
+    """err: rows of mirror_errors. Every row must pass all three limits."""
+    err = np.asarray(err, dtype=float)
+    good = (err[:, 0] < MAX_GAIN) & (err[:, 1] < MAX_PHASE_DEG) & (err[:, 2] <= err[:, 3])
+    return good, {"share_within_limits": float(good.mean()),
+                  "worst_q_gain_error": float(err[:, 0].max()), "worst_phase_error_deg": float(err[:, 1].max()),
+                  "worst_rho_error": float(err[:, 2].max()),
+                  "worst_rho_error_vs_its_limit": float((err[:, 2] / err[:, 3]).max())}
 
 
 def change_db(y, x):
@@ -115,22 +144,44 @@ def change_db(y, x):
     return float(10 * np.log10(power[0] / power[1]))
 
 
+def predicted_change_db(x, q_gain, phase_deg, shape):
+    """(total, filter part) of the predicted loudness change (gate report, V1c2): the filter shape over the
+    message's own spectrum, and the mirror's power |K1|^2 X(f) + |K2|^2 X(-f). Written apart from the code."""
+    n = 4 * len(x)
+    X2 = np.abs(np.fft.fft(np.asarray(x, dtype=np.complex128), n)) ** 2
+    X2_mirror = X2[(-np.arange(n)) % n]
+    if SHAPES[shape] is None:
+        H2 = np.ones(n)
+    else:
+        f = np.fft.fftfreq(n, 1 / FS) / 1e6
+        H2 = 10 ** ((np.interp(f, MHZ, SHAPES[shape]) - np.interp(0, MHZ, SHAPES[shape])) / 10)
+    phi = np.radians(phase_deg)
+    k1 = abs((1 + q_gain * np.exp(1j * phi)) / 2) ** 2
+    k2 = abs((1 - q_gain * np.exp(-1j * phi)) / 2) ** 2
+    total = np.sum(H2 * (k1 * X2 + k2 * X2_mirror)) / np.sum(X2)
+    return float(10 * np.log10(total)), float(10 * np.log10(np.sum(H2 * X2) / np.sum(X2)))
+
+
+def reference_iq_imbalance(x, q_gain, iq_phase_deg):
+    """COPY of Member 1's testsignals.apply_iq_imbalance (PR 36, branch member1/measure), kept here until PR 36
+    is in phaseA; then it is imported instead. The convention of the measurement files."""
+    phi = np.radians(iq_phase_deg)
+    i, q = x.real, x.imag
+    return (i + 1j * q_gain * (q * np.cos(phi) + i * np.sin(phi))).astype(np.complex64)
+
+
 # --- V1a, V1b, V1c, V1d: synthetic ----------------------------------------------------------
 def v1a(n, seed, apply=apply_receiver_flaws):
     rng = np.random.default_rng(seed)
-    gain_err, phase_err = [], []
+    err = []
     for _ in range(n):
         g, p = rng.uniform(0.98, 1.02), rng.uniform(-2, 2)
         for mt in MsgType:
             x = message(mt, rng)
             for shape in ("off", "flat", "steep"):
-                got_g, got_p = measured_mirror(x, apply(x, flaws_of(g, p, shape), FS), shape)
-                gain_err.append(abs(got_g - g))
-                phase_err.append(abs(got_p - p))
-    gain_err, phase_err = np.array(gain_err), np.array(phase_err)
-    good = (gain_err < MAX_GAIN) & (phase_err < MAX_PHASE_DEG)
-    return {"pass": bool(good.all()), "cases": len(good), "share_within_limits": float(good.mean()),
-            "worst_q_gain_error": float(gain_err.max()), "worst_phase_error_deg": float(phase_err.max())}
+                err.append(mirror_errors(x, apply(x, flaws_of(g, p, shape), FS), shape, g, p))
+    good, summary = judge_mirror(err)
+    return {"pass": bool(good.all()), "cases": len(good), **summary}
 
 
 def v1b(apply=apply_receiver_flaws):
@@ -158,7 +209,57 @@ def v1c(n, seed, apply=apply_receiver_flaws):
             "change_db_min_max": [float(change.min()), float(change.max())]}
 
 
-def v1d(seed):
+def v1c2(n, seed, apply=apply_receiver_flaws):
+    """The same cases as V1c (same random numbers): measured change vs the predicted one."""
+    rng, rows = np.random.default_rng(seed + 1), []
+    for _ in range(n):
+        g, p = rng.uniform(0.99, 1.01), rng.uniform(0, 1.5)
+        for mt in MsgType:
+            x = message(mt, rng)
+            for shape in ("off", "flat", "steep"):
+                total, filt = predicted_change_db(x, g, p, shape)
+                rows.append((change_db(apply(x, flaws_of(g, p, shape), FS), x), total, filt))
+    got, want, filt = np.array(rows).T
+    err = np.abs(got - want)
+    return {"pass": bool(err.max() < MAX_PREDICTION_DB), "cases": len(err),
+            "worst_error_db": float(err.max()), "median_error_db": float(np.median(err)),
+            "filter_part_db_min_max": [float(filt.min()), float(filt.max())],
+            "mirror_part_db_min_max": [float((want - filt).min()), float((want - filt).max())]}
+
+
+def v1d_reference(n, seed, apply=apply_receiver_flaws):
+    """V1d rule 6: filter off, the output vs Member 1's reference formula, sample by sample."""
+    rng, worst = np.random.default_rng(seed + 6), 0.0
+    for _ in range(n):
+        g, p = rng.uniform(0.98, 1.02), rng.uniform(-2, 2)
+        for mt in MsgType:
+            x = message(mt, rng)
+            diff = np.abs(apply(x, flaws_of(g, p, "off"), FS).astype(np.complex128)
+                          - reference_iq_imbalance(x, g, p)).max() / np.abs(x).max()
+            worst = max(worst, float(diff))
+    return {"pass": bool(worst <= MAX_REFERENCE_DIFF), "cases": n * len(MsgType),
+            "worst_difference_share_of_peak": worst}
+
+
+def null_file_stops(x):
+    """V1d rule 5: a measurement file on disk with a null mirror value, loaded as the pipeline loads it."""
+    out = {}
+    for key in ("q_gain", "iq_phase_deg"):
+        with tempfile.TemporaryDirectory(prefix="a4_null_") as folder:
+            own = {"floor_power": 1e-3, "band_low_mhz": None, "band_high_mhz": None, "band_on_frac": 0.0,
+                   "image_rejection_db": None, "filter_edge_db": 0.0, **flaws_of(1.0, 0.0, "steep"), key: None}
+            with open(os.path.join(folder, model_file_name("AIR_0010_00")), "w", encoding="utf-8") as f:
+                json.dump(own, f)
+            cfg = Config(apply_receiver_flaws=True, receiver_flaws_dir=folder)
+            try:
+                MessageChain(cfg, FS, flaws=load_measurements(folder, "AIR_0010_00")).apply(x, 1)
+                out[key] = False
+            except ValueError:
+                out[key] = True
+    return all(out.values())
+
+
+def v1d(seed, n):
     x = message(MsgType.TASK_ASSIGN, np.random.default_rng(seed + 2))
     good = flaws_of(0.995, 1.0, "steep")
 
@@ -185,7 +286,10 @@ def v1d(seed):
     rules["3_a_dummy_file_may_leave_the_shape_out"] = bool(np.allclose(dummy, x, atol=1e-6))
     y = apply_receiver_flaws(x, good, FS)
     rules["4_length_and_type_kept"] = len(y) == len(x) and y.dtype == np.complex64
-    return {"pass": all(rules.values()), "rules": rules}
+    rules["5_a_file_with_null_mirror_values_stops"] = null_file_stops(x)
+    reference = v1d_reference(n, seed)
+    rules["6_filter_off_equals_the_reference_formula"] = reference["pass"]
+    return {"pass": all(rules.values()), "rules": rules, "rule_6": reference}
 
 
 # --- V1e: the real pipeline -----------------------------------------------------------------
@@ -269,8 +373,8 @@ def judge_pipeline(on, off, truth, seed):
         _, g, p, shape = truth[rec_a]
         # the message in the finished stream: what the step changed, on top of what was sent without it
         y = on[key]["stream"].astype(np.complex128) - off[key]["stream"] + off[key]["sent"]
-        got_g, got_p = measured_mirror(off[key]["sent"], y, shape)
-        blocks.setdefault(rec_a, {}).setdefault((key[0], on[key]["src"]), []).append((abs(got_g - g), abs(got_p - p)))
+        blocks.setdefault(rec_a, {}).setdefault((key[0], on[key]["src"]), []).append(
+            mirror_errors(off[key]["sent"], y, shape, g, p))
     rng, rows, every = np.random.default_rng(seed), {}, []
     for rec_a, own in blocks.items():
         own = [np.array(b) for b in own.values()]               # a block = one sender in one pair
@@ -280,22 +384,17 @@ def judge_pipeline(on, off, truth, seed):
                          for _ in range(N_BOOT)])
         low, high = np.percentile(boot, [2.5, 97.5], axis=0)
         rows[truth[rec_a][0]] = {
-            "messages": len(err), "blocks": len(own),
-            "share_within_limits": float(np.mean((err[:, 0] < MAX_GAIN) & (err[:, 1] < MAX_PHASE_DEG))),
-            "worst_q_gain_error": float(err[:, 0].max()), "worst_phase_error_deg": float(err[:, 1].max()),
+            "messages": len(err), "blocks": len(own), **judge_mirror(err)[1],
             "median_q_gain_error": float(np.median(err[:, 0])), "median_q_gain_error_95": [float(low[0]), float(high[0])],
             "median_phase_error_deg": float(np.median(err[:, 1])), "median_phase_error_deg_95": [float(low[1]), float(high[1])]}
     if not every:
         return {"pass": None, "messages": 0}                     # nothing to judge is never a pass
-    err = np.concatenate(every)
-    good = (err[:, 0] < MAX_GAIN) & (err[:, 1] < MAX_PHASE_DEG)
-    return {"pass": bool(good.all() and same), "messages": len(err), "same_messages_in_both_builds": same,
-            "pairs": len({k[0] for k in on}), "share_within_limits": float(good.mean()),
-            "worst_q_gain_error": float(err[:, 0].max()), "worst_phase_error_deg": float(err[:, 1].max()),
-            "per_recording_a": rows}
+    good, summary = judge_mirror(np.concatenate(every))
+    return {"pass": bool(good.all() and same), "messages": len(good), "same_messages_in_both_builds": same,
+            "pairs": len({k[0] for k in on}), **summary, "per_recording_a": rows}
 
 
-# --- the five broken versions (patched here only, never in src) -------------------------------
+# --- the six broken versions (patched here only, never in src) -------------------------------
 def broken_synthetic(s):
     real = apply_receiver_flaws
 
@@ -317,10 +416,17 @@ def broken_synthetic(s):
         finally:
             receiver_module._filter_shape = original
 
+    def no_filter(m, flaws, fs):
+        kept = {k: v for k, v in flaws.items() if k not in ("filter_shape_db", "filter_shape_mhz")}
+        return real(m, {**kept, "dummy": True}, fs)
+
     n, seed = s["broken_pairs"], s["seed"] + 3
-    out = {"a_no_mirror": {"V1a": v1a(n, seed, no_mirror)}, "b_wrong_sign": {"V1a": v1a(n, seed, wrong_sign)},
+    out = {"a_no_mirror": {"V1a": v1a(n, seed, no_mirror)},
+           "b_wrong_sign": {"V1a": v1a(n, seed, wrong_sign), "V1d_rule_6": v1d_reference(n, seed, wrong_sign)},
            "d_filter_flipped": {"V1b": v1b(flipped)},
-           "e_centre_not_zero": {"V1b": v1b(centre_not_zero), "V1c": v1c(n, seed, centre_not_zero)}}
+           "e_centre_not_zero": {"V1b": v1b(centre_not_zero), "V1c": v1c(n, seed, centre_not_zero),
+                                 "V1c2": v1c2(n, seed, centre_not_zero)},
+           "f_no_filter": {"V1b": v1b(no_filter)}}
     for checks in out.values():
         for r in checks.values():
             r.pop("rows", None)
@@ -352,7 +458,7 @@ def git(*args):
 
 def run_all_checks(recordings, work, s):
     res = {"V1a": v1a(s["value_pairs"], s["seed"]), "V1b": v1b(), "V1c": v1c(s["value_pairs"], s["seed"]),
-           "V1d": v1d(s["seed"])}
+           "V1c2": v1c2(s["value_pairs"], s["seed"]), "V1d": v1d(s["seed"], s["value_pairs"])}
     versions = broken_synthetic(s)
     print("synthetic checks done", flush=True)
     catalog, folder, truth = prepare(recordings, work, s["seed"] + 4)
@@ -384,8 +490,9 @@ def main():
         raise SystemExit(f"the official run needs committed code and pass rules; not committed:\n{changed}")
     t0, s = time.time(), settings(a.practice)
     res = {"step": "A4 receiver flaws", "official": not a.practice, "commit": git("rev-parse", "HEAD"),
-           "limits": {"q_gain": MAX_GAIN, "iq_phase_deg": MAX_PHASE_DEG, "filter_db": MAX_FILTER_DB,
-                      "loudness_db": MAX_LOUDNESS_DB},
+           "limits": {"q_gain": MAX_GAIN, "iq_phase_deg": MAX_PHASE_DEG, "rho_share": RHO_SHARE,
+                      "rho_floor": RHO_FLOOR, "filter_db": MAX_FILTER_DB, "loudness_db": MAX_LOUDNESS_DB,
+                      "loudness_prediction_db": MAX_PREDICTION_DB, "reference_difference": MAX_REFERENCE_DIFF},
            "settings": {**s, "freq_shift_ppm": PPM, "background_mode": "both_real", "traffic_mode": "simulated"},
            "versions": {"python": platform.python_version(), "numpy": np.__version__, "scipy": scipy.__version__},
            "recordings": list(RECORDINGS)}
@@ -395,10 +502,11 @@ def main():
         res.update(run_all_checks(a.recordings, work, s))
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    checks = ("V1a", "V1b", "V1c", "V1d", "V1e", "broken_versions")
+    checks = ("V1a", "V1b", "V1c", "V1c2", "V1d", "V1e", "broken_versions")
     res["all_pass"] = all(res[k]["pass"] is True for k in checks)
     for k in checks:
-        short = {m: v for m, v in res[k].items() if m not in ("rows", "per_recording_a", "values_given", "versions")}
+        short = {m: v for m, v in res[k].items()
+                 if m not in ("rows", "per_recording_a", "values_given", "versions", "rule_6")}
         print(f"{k}: {'PASS' if res[k]['pass'] is True else 'NOT PASSED'}  {short}")
     for name, v in res["broken_versions"]["versions"].items():
         print(f"  {name}: {'caught' if v['caught'] else 'NOT CAUGHT'}")

@@ -49,12 +49,23 @@ def _own_filter(x, shape):
     return np.fft.ifft(np.fft.fft(x.astype(complex), 4 * n) * np.exp(db * np.log(10) / 20))[:n]
 
 
-def _measured_mirror(x, y, shape="flat"):
-    """(q_gain, iq_phase_deg) of y against its clean copy x: how much of x and of its mirror is in y."""
+def _measured_rho(x, y, shape="flat"):
+    """The mirror ratio of y against its clean copy x: how much of x and of its mirror is in y."""
     a, b = np.linalg.lstsq(np.c_[_own_filter(x, shape), _own_filter(np.conj(x), shape)], y, rcond=None)[0]
-    rho = b / np.conj(a)
+    return b / np.conj(a)
+
+
+def _measured_mirror(x, y, shape="flat"):
+    """(q_gain, iq_phase_deg) of y against its clean copy x."""
+    rho = _measured_rho(x, y, shape)
     r = (1 - rho) / (1 + rho)
     return abs(r), -np.degrees(np.angle(r))
+
+
+def _rho(q_gain, phase):
+    """Member 1's mirror ratio: rho = (1 - b) / (1 + b), b = q_gain e^(-j phi)."""
+    b = q_gain * np.exp(-1j * np.radians(phase))
+    return (1 - b) / (1 + b)
 
 
 def _db(y, x):
@@ -70,6 +81,56 @@ def test_measured_mirror_equals_the_set_values(msg_type, q_gain, phase, shape):
     got_gain, got_phase = _measured_mirror(x, y, shape)
     assert abs(got_gain - q_gain) < 0.001
     assert abs(got_phase - phase) < 0.05                     # sign included
+    want = _rho(q_gain, phase)                               # one complex number, limit follows its size
+    assert abs(_measured_rho(x, y, shape) - want) <= max(0.1 * abs(want), 0.0005)
+
+
+def _reference_iq_imbalance(x, q_gain, iq_phase_deg):
+    """COPY of Member 1's testsignals.apply_iq_imbalance (PR 36) until PR 36 is in phaseA."""
+    phi = np.radians(iq_phase_deg)
+    i, q = x.real, x.imag
+    return (i + 1j * q_gain * (q * np.cos(phi) + i * np.sin(phi))).astype(np.complex64)
+
+
+@pytest.mark.parametrize("msg_type", list(MsgType))
+@pytest.mark.parametrize("q_gain,phase", MIRRORS)
+def test_without_a_filter_the_output_equals_member_1s_formula(msg_type, q_gain, phase):
+    x = _message(msg_type)
+    flaws = {"q_gain": q_gain, "iq_phase_deg": phase, "dummy": True}
+    diff = np.abs(apply_receiver_flaws(x, flaws, FS).astype(complex) - _reference_iq_imbalance(x, q_gain, phase))
+    assert diff.max() <= 1e-6 * np.abs(x).max()
+
+
+def _predicted_db(x, q_gain, phase, shape):
+    """Loudness change predicted from the filter over the message's spectrum and the mirror's own power."""
+    n = 4 * len(x)
+    X2 = np.abs(np.fft.fft(x.astype(complex), n)) ** 2
+    f = np.fft.fftfreq(n, 1 / FS) / 1e6
+    H2 = 10 ** ((np.interp(f, MHZ, SHAPES[shape]) - np.interp(0, MHZ, SHAPES[shape])) / 10)
+    phi = np.radians(phase)
+    k1, k2 = abs((1 + q_gain * np.exp(1j * phi)) / 2) ** 2, abs((1 - q_gain * np.exp(-1j * phi)) / 2) ** 2
+    return 10 * np.log10(np.sum(H2 * (k1 * X2 + k2 * X2[(-np.arange(n)) % n])) / np.sum(X2))
+
+
+@pytest.mark.parametrize("shape", ["flat", "steep"])
+@pytest.mark.parametrize("msg_type", list(MsgType))
+@pytest.mark.parametrize("q_gain,phase", [(0.99, 1.5), (1.01, 0.5), (0.994, 0.53)])
+def test_the_loudness_change_is_the_predicted_one(msg_type, q_gain, phase, shape):
+    x = _message(msg_type)
+    y = apply_receiver_flaws(x, _flaws(q_gain, phase, shape), FS)
+    assert _db(y, x) == pytest.approx(_predicted_db(x, q_gain, phase, shape), abs=0.05)
+
+
+@pytest.mark.parametrize("key", ["q_gain", "iq_phase_deg"])
+def test_a_measurement_file_with_a_null_mirror_value_stops_the_chain(tmp_path, key):
+    from swarmrf.noise_model import model_file_name
+    own = {**load_measurements(os.path.join(ROOT, "configs", "realism", "dummy"), "ANY"),
+           **_flaws(1.0, 0.0, "steep"), "dummy": False, key: None}
+    (tmp_path / model_file_name("AIR_0010_00")).write_text(json.dumps(own))
+    cfg = Config(apply_receiver_flaws=True, receiver_flaws_dir=str(tmp_path))
+    chain = MessageChain(cfg, FS, flaws=load_measurements(str(tmp_path), "AIR_0010_00"))
+    with pytest.raises(ValueError, match=key):
+        chain.apply(_message(MsgType.ACK), 1)
 
 
 def test_the_mirror_lands_at_the_opposite_frequency_with_the_expected_strength():
