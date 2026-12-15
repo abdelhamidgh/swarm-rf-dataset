@@ -58,7 +58,6 @@ NOT_BUILT = {
     "block_bootstrap (Member 1)": lambda: gates.block_bootstrap([1, 2, 3], 1),
     "write_gate_report (Member 1)": lambda: gates.write_gate_report("A1", {}),
     "apply_receiver_flaws (Member 2)": lambda: receiver.apply_receiver_flaws(_pkt(), {"q_gain": 1}),
-    "quantize (Member 2)": lambda: receiver.quantize(_pkt(), 12),
     "scale_to_snr (Member 3)": lambda: loudness.scale_to_snr(_pkt(), 1e-3, 20.0),
     "build_background one_real (Member 4)":
         lambda: background.build_background(_pkt(), _pkt(), None, None, "one_real",
@@ -86,7 +85,8 @@ def test_off_values_pass_through_unchanged():
 
 # --- 3. settings ----------------------------------------------------------------------
 PHASE_A_FIELDS = ("background_mode", "snr_mode", "msg_snr_db", "freq_shift_ppm",
-                  "receiver_flaws_dir", "apply_receiver_flaws", "adc_bits", "adc_full_scale")
+                  "receiver_flaws_dir", "apply_receiver_flaws", "adc_bits", "adc_converter_dir",
+                  "adc_full_scale")
 
 
 def test_yaml_defaults_match_config_for_the_phase_a_fields():
@@ -102,6 +102,10 @@ def test_bad_settings_are_refused():
         Config(snr_mode="loud")
     with pytest.raises(ValueError):
         Config(adc_bits=-1)
+    with pytest.raises(ValueError):                      # rounding needs the converter files
+        Config(adc_bits=12)
+    with pytest.raises(ValueError):                      # noise added after the rounding
+        Config(adc_bits=12, adc_converter_dir="x", noise_type="awgn")
     with pytest.raises(ValueError):                      # floor mode needs the measurements
         Config(snr_mode="floor")
 

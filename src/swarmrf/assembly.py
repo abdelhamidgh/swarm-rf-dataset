@@ -17,6 +17,7 @@ from .overlay import overlap_overlay
 from .realism import MessageChain
 from .realism.background import build_background
 from .realism.params import load_measurements, pair_floor_power
+from .realism.converter import load_converter
 from .realism.receiver import quantize
 from .synthesis import synthesize_and_insert
 from .traffic import simulate_traffic
@@ -350,8 +351,13 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
         else:                                   # one message in some gaps (coin flip)
             injected, insertions = synthesize_and_insert(combined, gap_list, cfg, rng, fs,
                                                          chain=chain)
-        # the receiver's ADC rounds the TOTAL once (adc_bits 0 = off)
-        injected = quantize(injected, cfg.adc_bits, cfg.adc_full_scale)
+        # the receiver's ADC rounds the TOTAL once (adc_bits 0 = off): only where our messages
+        # were added, on recording A's own codes; every real sample stays as recorded
+        if cfg.adc_bits:
+            injected = quantize(injected, cfg.adc_bits,
+                                load_converter(cfg.adc_converter_dir, model_names[i]),
+                                before=combined,
+                                rng=np.random.default_rng([pair_seed(pair_id, cfg.seed), 3]))
 
         models = pair_noise_models(cfg, fs, model_names[i], model_names[j])
         rows = cut_and_label_pair(injected, insertions, m1, m2, fs,
