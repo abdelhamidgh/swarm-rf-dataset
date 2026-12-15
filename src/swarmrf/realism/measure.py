@@ -139,7 +139,8 @@ def _block_spectra(iq, starts, blk, fpb):
 
 def _no_band(n, checked):
     return {"band_low_mhz": None, "band_high_mhz": None, "band_on_frac": 0.0,
-            "band_on_mask": np.zeros(n, bool), "band_checked_mask": checked, "bands": []}
+            "band_on_mask": np.zeros(n, bool), "band_checked_mask": checked, "bands": [],
+            "band_on_runs": []}
 
 
 def _bridge_gap(flags, use, f):
@@ -214,6 +215,8 @@ def find_band(iq, mask, fs):
       band_on_mask        bool per sample: True where any band is on
       band_checked_mask   bool per sample: True where bands were judged (False in bursts,
                           the trimmed edges and leftovers shorter than a block)
+      band_on_runs        per band (same order as `bands`): its on-times, an (k, 2) array of
+                          [start, end) sample indices
       bands               every band: low_mhz, high_mhz, on_frac (of the checked time),
                           band_db (power in the band when on vs off), checked_ms, on_ms,
                           off_ms, n_switches (separate on runs), on_run_ms (median on run),
@@ -355,6 +358,7 @@ def find_band(iq, mask, fs):
         return _no_band(n, checked)
     on_mask = np.zeros(n, bool)
     for d in bands:
+        d["_runs"] = np.array(_runs(d["_on_mask"]), dtype=np.int64).reshape(-1, 2)
         on_mask |= d.pop("_on_mask")
         d["band_db"] = d.pop("band_db_windows")                     # from the final windows
         short = (d["high_mhz"] - d["low_mhz"] <= PACKET_MAX_MHZ and d["on_run_ms"] is not None
@@ -364,13 +368,15 @@ def find_band(iq, mask, fs):
              "timing_error_est", "on_run_ms", "n_switches", "separation_db", "separation_spreads",
              "n_levels", "checked_ms", "on_ms", "off_ms", "timing_window_us", "found_by",
              "on_frac_blocks"]
-    bands = [{k: d[k] for k in order} for d in bands]
+    pairs = [({k: d[k] for k in order}, d["_runs"]) for d in bands]
     # the biggest (width x on-time) first; "band" before "short packets"
-    bands.sort(key=lambda d: (d["kind"] != "band", -(d["high_mhz"] - d["low_mhz"]) * d["on_frac"]))
+    pairs.sort(key=lambda p: (p[0]["kind"] != "band", -(p[0]["high_mhz"] - p[0]["low_mhz"]) * p[0]["on_frac"]))
+    bands = [p[0] for p in pairs]
     big = bands[0]
     return {"band_low_mhz": big["low_mhz"], "band_high_mhz": big["high_mhz"],
             "band_on_frac": big["on_frac"], "band_on_mask": on_mask,
-            "band_checked_mask": checked, "bands": bands}
+            "band_checked_mask": checked, "bands": bands,
+            "band_on_runs": [p[1] for p in pairs]}
 
 
 def _edges(rise, lo, hi, f_fine, use_fine, per):

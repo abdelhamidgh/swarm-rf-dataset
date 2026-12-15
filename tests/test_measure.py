@@ -724,3 +724,25 @@ def test_json_ready():
     back = json.loads(json.dumps(json_ready(d), allow_nan=False))
     assert back == {"a": None, "b": [1.0, None, 2.5], "c": 3, "d": True, "e": None,
                     "f": {"g": [1.0, None]}}
+
+
+def test_band_on_runs_rebuild_the_on_mask():
+    # each band's own on-times (for the band-times file): together exactly band_on_mask, and
+    # each band's share of the checked time is its on_frac
+    rng = np.random.default_rng(14)
+    n = int(0.3 * FS)
+    noise = ts.receiver_noise(n, FS, rng)
+    x, _ = ts.add_band(noise, FS, -12, -4, 8, 0.4, rng)
+    x, _ = ts.add_band(x, FS, 6, 14, 8, 0.6, rng)
+    mask = np.zeros(n, bool)
+    r = find_band(x, mask, FS)
+    assert len(r["band_on_runs"]) == len(r["bands"]) >= 2
+    rebuilt = np.zeros(n, bool)
+    for b, runs in zip(r["bands"], r["band_on_runs"]):
+        own = np.zeros(n, bool)
+        for a, e in runs:
+            own[a:e] = True
+        assert own.sum() / r["band_checked_mask"].sum() == pytest.approx(b["on_frac"], abs=1e-3)
+        rebuilt |= own
+    assert np.array_equal(rebuilt, r["band_on_mask"])
+    assert find_band(noise, mask, FS)["band_on_runs"] == []

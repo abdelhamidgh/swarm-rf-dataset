@@ -1,3 +1,67 @@
+# 2026-12-15 — Phase A step A0: the measurement files (Member 1)
+
+`scripts/measure_recordings.py` measures every recording of the catalog and writes the files
+the pipeline reads (`receiver_flaws_dir`). Run from src:
+`python ../scripts/measure_recordings.py --catalog corpus_catalog.csv --out ../configs/realism/measured`
+(`--only NAME ...` for some recordings).
+
+1. **`<name>.json`** per recording, named as `load_measurements` looks it up. The team's 8
+   keys: `floor_power`; `band_low_mhz` / `band_high_mhz` / `band_on_frac` from the biggest band
+   that is not another radio's short packets (null / null / 0.0 when there is none);
+   `q_gain` / `iq_phase_deg` / `image_rejection_db` near the centre (null when not measurable,
+   with `flaws_not_measurable_reason`); `filter_edge_db`. Also everything else measured:
+   `filter_shape_db` / `filter_shape_mhz` (asked for in PR #36), the `_wide` and `_noise` flaw
+   values, the per-frequency mirror, all bands, the floor's details (density, DC offset,
+   halves), the converter grid (`adc_step`, offsets of I and Q, the clip level when it
+   clips: for rounding our messages onto the same grid), the bursts' loudness above the floor
+   (`burst_db_above_floor_p10/p50/p90`: for realistic message SNRs), and provenance (format
+   version, date, git commit and whether the measuring code (src/swarmrf and this script)
+   had uncommitted or new files, sample rate, the
+   source file by its file name only). Written with `json_ready` and `allow_nan=False`: null,
+   never NaN. No folder paths in any file. No `default.json` is written (a recording without
+   its own file then fails loudly instead of borrowing another's values).
+2. **`<name>_band_times.csv`**: every on-time of every band (start / end in samples and
+   seconds, the band's edges and kind), and the stretches that were judged (band state unknown
+   elsewhere, e.g. in bursts). For the `overlaps_band` label.
+3. **Always-on check**: a band on (nearly) all the time cannot be found inside one recording,
+   so each recording's noise spectrum (`filter_shape_db`) is compared with the median of the
+   others of the same sample rate (`noise_model.spectrum_blocks`, inside +-14 MHz, the
+   receivers' flat part), using every measurement file in the folder (so `--only` still
+   compares with the rest). The result is `always_on_check` (checked, compared_with,
+   flagged_mhz, corrected, patched_mhz, not_corrected_reason). Such a band also sits in that
+   recording's floor and filter shape (find_band cannot see it), so it is corrected: the noise
+   under the band is taken as the other recordings' shape at this recording's own level beside
+   it, and `floor_power`, `floor_power_no_dc`, `floor_density`, `filter_shape_db`,
+   `filter_edge_db` and the bursts' loudness are worked out again; the measured values stay
+   with `_uncorrected`. Always computed from the measured values, so a second run (e.g.
+   `--only` another recording) gives the same files. Not corrected: the floor's halves and
+   other-way values, and the noise method of the flaws. It cannot find a band in every
+   recording at once, one outside +-14 MHz, or anything with fewer than 4 recordings of a
+   sample rate (`checked: false`). On a fake recording with a band on all the time (6 dB, -12
+   to -6 MHz): the floor read 1.45 dB too high before the correction, 0.003 dB after; the
+   filter shape 4.05 dB off before, within 0.08 dB after.
+4. **summary.md / summary.csv**: one row per recording.
+5. **`find_band`** also returns `band_on_runs`: each band's own on-times (same order as
+   `bands`). Nothing else changes.
+6. **Checks.** `tests/test_measure_recordings.py`: a fake catalog of four recordings (a
+   switching band on a converter grid; nothing; no signal near the centre; a band on all the
+   time) run end to end. Every file passes `check_measurements` and loads with
+   `load_measurements`; no NaN and no paths in any file; the band (edges within 0.5 MHz,
+   on-time within 0.05), the flaw (q_gain within 0.005, phase within 0.2 deg) and the grid
+   step (within 1%) come back; the band-times file rebuilds find_band's masks exactly; the
+   near-centre flaw is null with the reason where the bursts have no signal there; the
+   always-on band is flagged only in its recording, and corrected (floor and density within
+   0.2 dB of the same recording without the band, filter shape and edge within 0.3 dB, bursts'
+   loudness within 0.2 dB); a second run gives the same files; the correction on known spectra;
+   the values equal the functions called directly. `tests/test_measure.py`: the per-band
+   on-times rebuild the on-mask.
+7. **Results on the 12 recordings**: every value equals the check reports (floors, bands,
+   flaws); AIR_0010_00's near-centre flaw keys are null with the reason; nothing flagged by the
+   always-on check (compared with 11 others each); no NaN and no paths in any file. The
+   bursts' median loudness above the floor is 12.8 dB (DIS_0010_00) to 38.0 dB (AIR_0010_01),
+   23-35 dB in the others; a converter grid is found in every recording, from 0.025
+   (DIS_0010_00) to 0.57 (MIN_0010_01) noise rms per step; AIR_0010_00 clips at about 4.0.
+
 # 2026-12-14 — measure_receiver_flaws: main keys near the centre (review of PR #36, Member 1)
 
 The mirror changes with frequency and our messages sit within about +-2 MHz, so the main keys
