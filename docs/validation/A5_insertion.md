@@ -35,10 +35,24 @@ Owner: Abdelhamid Ghannam (Member 3) · Pass rules written: 2026-12-15, **before
 - V2: the team's 12 CLEAN flying recordings with Member 1's band times, once `one_real` exists.
 
 ## 3. Results
-(to be filled after the run; the pass rules above are not changed)
+Run 15 Dec, `tests/test_a5_insertion.py` (17 tests) + full suite (829 pass) + real-data regression.
+
+| Check | Result | Rule | Verdict |
+|---|---|---|---|
+| V1a order | worst SNR error < 0.01 dB over 11 usable measurement files × 6 targets × 5 message types, with the frequency shift and the flaws on (AIR_0010_00 has no near-centre flaw value and is left out, as `apply_receiver_flaws` refuses it) | ±0.01 dB | PASS |
+| V4a old order | worst error **0.040 dB** (MAV_0010_01; 0.008–0.040 dB over the 11 files) | must FAIL ±0.01 dB | FAIL as required |
+| V1b labels | every label of every example recomputed from the insertion log alone: 0 differences, both traffic modes (demo, 3 pairs) | 100% | PASS |
+| V4b shifted log | log moved by one example: differences found | must FAIL | FAIL as required |
+| V1c overlap | 7 known cases (band on/off, same/other frequencies, touching edges, outside the checked time, shifted message) + the 3 background modes + the message width (±2.025 MHz): all equal to the known answer | 100% | PASS |
+| V4c time only | a band at other frequencies: time-only says True, the rule says False | must differ | PASS (differs) |
+| V1d placement | every message inside a gap (0.1 ms margin), inside its sender's slot, never two at once; both traffic modes | 100% | PASS |
+| V1e nothing else changes | default builds on our 2 local recordings, both traffic modes: labels identical except `overlaps_band` (now False instead of unknown: the gaps are zero), insertion log identical except the 2 new columns, all 400 IQ files bit-identical; Member 4's audit PASS on the demo build | identical | PASS |
+| V2 real data | not run yet: needs `one_real` (Member 4) and the 12 recordings | reported | open |
+
+Effect size of the order fix: up to 0.04 dB on the measured flaws (small, but the SNR is now exact).
 
 ## 4. Verdict
-(pending)
+**V1 PASS, V4 controls behave as required.** V2 open (after `one_real`).
 
 ## 5. Measured vs assumed
 - Measured: band on-times and frequencies (Member 1).
