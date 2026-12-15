@@ -1,3 +1,49 @@
+# 2026-12-15 — Phase A: the validation toolkit (gates.py) and the A0 gate report (Member 1)
+
+`realism/gates.py`: the shared tools for the V1-V5 checks of every step (docs/validation/README.md).
+The four skeleton functions keep their names and arguments (optional ones added).
+
+1. **`block_bootstrap(values, block)`**: the 95% interval of a time series' mean, resampling
+   blocks of consecutive values (moving blocks). `block=None` picks the length from the data
+   (`suggest_block`: twice the lag where the values stop being related). Fewer than 10 blocks:
+   no interval, with the reason. Any statistic (`stat=`).
+2. **`real_vs_real_margin(metric, recordings)`**: "close enough", from the data: recordings
+   grouped by drone (and flight mode); the differences between runs of the same group; margin
+   = 1.96 x their RMS (uses every difference, so it works with few groups; the largest
+   difference is reported next to it). Recordings can be passed as loaders (one in memory at a
+   time); ones without a value are skipped and listed.
+3. **`held_out_check(metric, ours, real)`** (difference and its 95% interval, block bootstrap of
+   both series) and **`leave_one_out(build, metric, recordings)`** (each recording compared with
+   our result built WITHOUT it: V2 as the plan defines it).
+4. **`equivalent(result, margin)`**: PASS only when the whole 95% interval of the difference lies
+   inside +-margin; the effect size is the difference as a share of the margin.
+5. **Rules first, enforced**: `write_pass_rules(step, rules)` writes section 1 of
+   docs/validation/<step>.md with a fingerprint of the rules (commit it before the run);
+   `write_gate_report(step, results)` refuses rules that differ from it, or a step without a
+   rules file. The verdict is automatic (PASS only if every row is as required; a negative
+   control, V4, is as required when it FAILS). Commit, date, config and seed recorded; no paths.
+6. **`calibrate(metric, recordings, shift)`**: the toolkit's own check: real vs real must PASS,
+   AWGN of the same power must FAIL, a known-shifted copy must FAIL.
+7. **Checks** (`tests/test_gates.py`, 18 tests): on series whose neighbours are related
+   (AR(1) 0 / 0.5 / 0.9, 300 repeats) the block bootstrap's interval holds the true mean in
+   95 / 93 / 90% of them, single values only in 95 / 75 / 38%; the margin within 10% of a known
+   spread; equivalence at its edges; leave-one-out never trains on the held-out recording; the
+   reports' rules-first rule; calibration on fake drones (real pairs at 0.4-0.6 of the margin,
+   AWGN at 15-23 x, a 3 dB louder band at 2.3-4.3 x).
+8. **`scripts/gate_a0.py`**: the A0 gate report (`docs/validation/A0_measurements.md`), from
+   what the check scripts already wrote (band_check, floor_check, flaws_check) and the
+   measurement files: V1 (find_band, floor, flaws), V2 (the held-out flaws test), V3 (new:
+   the real-vs-real margins of the measured values, also in `A0_margins.json` for the later
+   steps), V4 (nothing added: no band; the flaws check without the extra flaw fails), V5 (the
+   floor without the band mask; the mirror over 0.6-27 MHz). Two steps: `--write-rules` first
+   (commit), then the report. The rules of the earlier checks are quoted as written before
+   their runs; the two V5 rules were set after their numbers were known and are marked so.
+   A trial run on our check outputs: PASS (55 rows); the margins between two runs of a drone:
+   q_gain +-0.0030, iq_phase +-0.17 deg, image rejection +-1.5 dB (5 drones), filter edge
+   +-11.4 dB (AIR and DIS changed their filter between runs), floor +-9.0 dB (mostly the
+   normalisation, not the receiver).
+9. `tests/test_realism_skeleton.py`: the gates functions out of the "not built yet" list.
+
 # 2026-12-15 — Phase A step A0: the measurement files (Member 1)
 
 `scripts/measure_recordings.py` measures every recording of the catalog and writes the files

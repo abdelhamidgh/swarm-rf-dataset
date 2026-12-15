@@ -16,7 +16,7 @@ import pytest
 
 from swarmrf.config import Config
 from swarmrf.realism import MessageChain
-from swarmrf.realism import background, gates, loudness, receiver, transmit
+from swarmrf.realism import background, loudness, receiver, transmit
 from swarmrf.realism.params import (MEASUREMENT_KEYS, check_measurements, load_measurements,
                                     pair_floor_power)
 
@@ -49,10 +49,6 @@ def test_known_floor_only_adds_the_snr_to_the_log():
 
 # --- 2. switched on but not built yet -> NotImplementedError with the owner ---------
 NOT_BUILT = {
-    "real_vs_real_margin (Member 1)": lambda: gates.real_vs_real_margin(None, []),
-    "held_out_check (Member 1)": lambda: gates.held_out_check(None, None, None),
-    "block_bootstrap (Member 1)": lambda: gates.block_bootstrap([1, 2, 3], 1),
-    "write_gate_report (Member 1)": lambda: gates.write_gate_report("A1", {}),
     "apply_freq_shift (Member 2)": lambda: transmit.apply_freq_shift(_pkt(), 60e6, 1e4),
     "apply_receiver_flaws (Member 2)": lambda: receiver.apply_receiver_flaws(_pkt(), {"q_gain": 1}),
     "quantize (Member 2)": lambda: receiver.quantize(_pkt(), 12),
