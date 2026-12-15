@@ -235,7 +235,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.write_rules:
         p = gates.write_pass_rules(STEP, RULES, a.out, owner="Member 1 (Mohammad Maali)", title=TITLE)
-        print(f"Rules written: {os.path.basename(p)}. Commit it before running step 2.")
+        print(f"Rules written: {os.path.basename(p)}. Commit this file, then run this script again "
+              "without --write-rules to write the report.")
         return None
 
     b1, bt = v1_find_band(a.band_check)

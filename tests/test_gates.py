@@ -233,6 +233,13 @@ def test_calibration_real_passes_awgn_and_shifted_fail():
     cal = gates.calibrate(_band_share_db, recs, louder_band, rng=np.random.default_rng(7), n_boot=300)
     assert cal["calibrated"] is True and cal["as_expected"] == 1.0
     assert len(cal["rows"]) == 9
+    # each drone judged with the margin of the OTHER two drones
+    vals = {g: [float(np.mean(np.asarray(_band_share_db(*r), np.float64))) for r in items]
+            for g, items in recs.items()}
+    for g in recs:
+        d = [v[1] - v[0] for h, v in vals.items() if h != g]
+        assert cal["margins"][g] == pytest.approx(gates.Z95 * np.sqrt(np.mean(np.square(d))))
+    assert all(r["margin"] == cal["margins"][r["group"]] for r in cal["rows"])
     for r in cal["rows"]:
         if r["case"] == "real vs real":
             assert r["share_of_margin"] < 1
@@ -314,3 +321,15 @@ def test_gate_a0_fails_on_a_failed_check_and_refuses_new_rules(tmp_path):
     g.RULES = g.RULES[:-1]                                           # a rule dropped after the run
     with pytest.raises(ValueError, match="cannot change"):
         g.main(args)
+
+
+def test_calibration_needs_two_groups_and_takes_a_fixed_margin():
+    one = {"D1": [_drone(6.0, 1), _drone(6.4, 2)]}
+    with pytest.raises(ValueError, match="two groups"):
+        gates.calibrate(_band_share_db, one, lambda x: x)
+    def louder_band(iq):
+        return ts.apply_filter(iq, FS, [-30, 0.99, 1, 5, 5.01, 30], [0, 0, 3, 3, 0, 0])
+
+    cal = gates.calibrate(_band_share_db, one, louder_band, margin=0.5, n_boot=200)
+    assert cal["margins"] == {"D1": 0.5}
+    assert [r["result"] for r in cal["rows"]] == ["PASS", "FAIL", "FAIL"]

@@ -259,15 +259,31 @@ def calibrate(metric, recordings, shift, margin=None, rng=None, **kw):
       AWGN of the same power vs real     expected FAIL (awgn_like replaces iq)
       shift(iq) vs real                  expected FAIL (a known-shifted copy; the step owner
                                          chooses the shift, it depends on the metric)
-    margin: default real_vs_real_margin(metric, recordings). Returns {"margin", "rows" (one per
-    pair and case: group, case, expected, result, share_of_margin), "calibrated" (every row as
-    expected), "as_expected" (share of rows)}."""
+    The margin a group is judged with comes from the OTHER groups only (leave one group out):
+    a margin built from the very pair it then judges would let that pair pass partly by
+    construction. Needs at least two groups with two recordings. margin: a fixed margin
+    instead (a number or a real_vs_real_margin result), used for every group.
+    Returns {"margins" ({group: the margin used}), "rows" (one per pair and case: group, case,
+    expected, result, share_of_margin, margin), "calibrated" (every row as expected),
+    "as_expected" (share of rows)}."""
     rng = rng if rng is not None else np.random.default_rng(0)
-    mg = margin if margin is not None else real_vs_real_margin(metric, recordings)
+    pairs = {g: items for g, items in recordings.items() if len(items) >= 2}
+    if margin is None:
+        # the metric once per recording; each group's margin from the others' values
+        means = {g: [(None if (v := _metric_values(metric, it)) is None else float(v.mean()),)
+                     for it in items] for g, items in pairs.items()}
+        margins = {}
+        for g in pairs:
+            others = {h: v for h, v in means.items() if h != g}
+            if not others:
+                raise ValueError("calibrate needs at least two groups with two recordings "
+                                 "(each group is judged with the others' margin)")
+            margins[g] = real_vs_real_margin(lambda x: x, others)["margin"]
+    else:
+        m = float(margin["margin"] if isinstance(margin, dict) else margin)
+        margins = {g: m for g in pairs}
     rows = []
-    for group, items in recordings.items():
-        if len(items) < 2:
-            continue
+    for group, items in pairs.items():
         for a in range(len(items)):
             for b in range(a + 1, len(items)):
                 ra, rb = _args(items[a]), _args(items[b])
@@ -275,12 +291,12 @@ def calibrate(metric, recordings, shift, margin=None, rng=None, **kw):
                          ("AWGN vs real", (awgn_like(ra[0], rng),) + ra[1:], "FAIL"),
                          ("shifted vs real", (shift(ra[0]),) + ra[1:], "FAIL"))
                 for case, ours, expected in cases:
-                    eq = equivalent(held_out_check(metric, ours, rb, rng=rng, **kw), mg)
+                    eq = equivalent(held_out_check(metric, ours, rb, rng=rng, **kw), margins[group])
                     rows.append({"group": group, "case": case, "expected": expected,
                                  "result": "PASS" if eq["pass"] else "FAIL",
-                                 "share_of_margin": eq["share_of_margin"]})
+                                 "share_of_margin": eq["share_of_margin"], "margin": margins[group]})
     ok = [r["result"] == r["expected"] for r in rows]
-    return {"margin": mg, "rows": rows, "calibrated": bool(ok) and all(ok),
+    return {"margins": margins, "rows": rows, "calibrated": bool(ok) and all(ok),
             "as_expected": float(np.mean(ok)) if ok else 0.0}
 
 

@@ -1,3 +1,21 @@
+# 2026-12-15 — gates.calibrate: each group judged with the others' margin (Member 1)
+
+1. **`calibrate`** judged each pair of real recordings with a margin built from all pairs,
+   that pair included, so "real vs real PASS" was partly true by construction. Now each group
+   (drone) is judged with the margin of the OTHER groups only (leave one group out); the metric
+   still runs once per recording. Needs at least two groups with two recordings (else a clear
+   error); `margin=` still sets one fixed margin for all. Returns `margins` (per group) in
+   place of `margin`, and each row its margin. On the fake drones of the test: margins
+   0.37-0.44 dB; real pairs at 0.38-0.63 of their margin (PASS), AWGN at 17-21 x and the 3 dB
+   louder band at 2.2-4.7 x (FAIL). Tests: the per-group margins equal the hand formula; a
+   single group is refused; a fixed margin.
+2. `scripts/gate_a0.py --write-rules` now says plainly what comes next (commit the file, then
+   run again without `--write-rules`).
+3. A check of everything built so far (code on the branch = the tested code; the 12
+   measurement files, their band times and the summary against each other and against
+   hand-computed values; the A0 report's margins recomputed by hand; all 55 rows) found no
+   other problem.
+
 # 2026-12-15 — Phase A: the validation toolkit (gates.py) and the A0 gate report (Member 1)
 
 `realism/gates.py`: the shared tools for the V1-V5 checks of every step (docs/validation/README.md).
