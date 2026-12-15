@@ -1,7 +1,9 @@
 # Gate report: A4 receiver flaws
 
 Owner: Mohammad Ghabboun (Member 2) · Pass rules written: 2026-12-14, before the final code and before any official
-run · Limits checked by Mohammad Maali (Member 1): **not yet** · Result: **not run yet**
+run; changed on 2026-12-15 after Member 1's review, still before any official run · Limits checked by Mohammad Maali
+(Member 1): **reviewed on 14 Dec; all his requested changes added on 15 Dec; he has not confirmed the final wording**
+(see 1b) · Result: **not run yet**
 
 **The step.** The real drone signals went through a real receiver, which leaves small marks on them. Our messages are
 added afterwards, so they lack these marks. `apply_receiver_flaws` adds two of them to our messages only:
@@ -18,13 +20,20 @@ our messages (they reach about ±2 MHz), because it changes with frequency.
 ## 1. Pass rules (written BEFORE running)
 | Check | Metric | Pass rule |
 |---|---|---|
-| V1a mirror | set vs measured `q_gain` and `iq_phase_deg` | within 0.001 and 0.05°, every case |
+| V1a mirror | set vs measured mirror, per case | all three below, every case |
+| | – mirror ratio `rho` (one complex number) | `abs(rho_measured − rho_set) <= max(0.1 × abs(rho_set), 0.0005)` |
+| | – `q_gain` and `iq_phase_deg` | within 0.001 and 0.05° |
 | V1b filter | drop of single tones vs the recipe | within 0.1 dB, every tone |
-| V1c loudness | message power before vs after | changes by less than 0.2 dB, every case |
-| V1d safety | step off, missing or wrong values | rules below |
+| V1c loudness | message power before vs after | changes by less than 0.2 dB, every case (outer limit) |
+| V1c2 loudness explained | measured change vs the change predicted from the filter shape, the message's spectrum and the mirror | within 0.05 dB, every case |
+| V1d safety | step off, missing or wrong values, reference formula | rules below |
 | V1e real pipeline | flaws on every inserted message vs recording A's values | V1a limits, every message |
-| V1 broken versions | the V1 checks on five deliberately broken versions | each must FAIL |
-| V2-V5 real recordings | mirror of our messages vs real bursts of the other recording | section 1c (second PR) |
+| V1 broken versions | the V1 checks on six deliberately broken versions | each must FAIL |
+| V2-V5 real recordings | mirror of our messages vs real bursts of the other recording | section 1c (run by Member 1) |
+
+**The mirror ratio** `rho` is Member 1's (`measure.imbalance_from_rho`): `rho = (1 − b) / (1 + b)` with
+`b = q_gain × exp(−j × iq_phase_deg)`. Its size is how strong the mirror is next to the signal; `image_rejection_db =
+−20 log10(abs(rho))`. The measured one is the ratio of the two least-squares weights below (`k2 / conj(k1)`).
 
 **V1a.** All 5 message types, each with a random frequency shift (±48.75 kHz) and start phase, as step A3 gives them.
 Values: 1,000 random pairs, `q_gain` from U(0.98, 1.02) and phase from U(−2°, +2°), each with the filter off, with a flat
@@ -36,11 +45,26 @@ filter written in the script. Their ratio gives the mirror, and from it the two 
 
 **V1c.** The V1a messages, with values in the range seen in the real recordings (`q_gain` 0.99-1.01, phase 0-1.5°).
 
+**V1c2.** The same cases as V1c. The predicted power ratio is
+`sum_f |H(f)|^2 × (|K1|^2 |X(f)|^2 + |K2|^2 |X(−f)|^2) / sum_f |X(f)|^2`, with `X` the spectrum of the clean message,
+`H` the filter shape with the centre at 0 dB (1 with the filter off), `K1 = (1 + q_gain e^(j phi)) / 2` and
+`K2 = (1 − q_gain e^(−j phi)) / 2`. The first part is the filter, the second the mirror's own power. The term that
+mixes `X(f)` with `X(−f)` is left out: it is near zero for our messages, and the 0.05 dB allows for it. The 0.05 dB is
+Member 1's suggestion; it was not tried on any data before it was written. The report also shows the filter's share
+and the mirror's share of the change.
+
 **V1d.** PASS if:
 1. flaws `None` returns the very same object;
 2. a missing, empty (`null`), NaN or impossible `q_gain` or `iq_phase_deg` stops with a clear error;
 3. a missing or broken filter shape stops with a clear error, except for the dummy file (marked `"dummy": true`);
-4. length is unchanged and the output is complex64.
+4. length is unchanged and the output is complex64;
+5. a measurement file on disk whose `q_gain` or `iq_phase_deg` is `null` (as `AIR_0010_00` in PR 36), loaded the way
+   the pipeline loads it (`params.load_measurements`, then `MessageChain.apply` with the step on), stops with an error.
+   It is never skipped or filled in;
+6. with the filter off, the output equals Member 1's reference formula `testsignals.apply_iq_imbalance` sample by
+   sample (largest difference at most 1e-6 of the message's peak), on all 5 message types and the V1a values. It catches
+   a sign error in the phase that a check written with the same convention could miss. Until PR 36 is in `phaseA`, the
+   script holds a copy of that 6-line function, marked as such.
 
 **V1e.** The real pipeline (`assembly.run_batch`) on the team's 12 recordings, `freq_shift_ppm: 20`, `background_mode:
 both_real`, `traffic_mode: simulated`, built twice with the same seed (12): step on and step off. Every recording gets its
@@ -48,8 +72,10 @@ own made-up values, at least 0.005 or 0.25° apart, so a mix-up is visible. The 
 (stream with the step on) − (stream with the step off) + (the message sent with the step off).
 
 **Broken versions**, made inside the validation script only, never in `src`. Each must FAIL the check named here:
-(a) no mirror: V1a; (b) phase with the wrong sign: V1a; (c) recording B's values instead of A's: V1e; (d) filter flipped
-left to right, tested with a lopsided filter: V1b; (e) centre not set to 0 dB: V1b and V1c.
+(a) no mirror: V1a; (b) phase with the wrong sign: V1a and V1d rule 6; (c) recording B's values instead of A's: V1e;
+(d) filter flipped left to right, tested with a lopsided filter: V1b; (e) centre not set to 0 dB: V1b, V1c and V1c2;
+(f) filter not applied at all: V1b. With the lopsided shape a missing filter is already about 0.7 dB off at ±2 MHz,
+where our messages sit, so V1b can catch it on their own frequencies, not only at the band edge.
 
 *Why both numbers are checked:* (b) gives a mirror of exactly the same strength, so `image_rejection_db` alone would
 miss it.
@@ -57,7 +83,23 @@ miss it.
 ## 1b. How we keep it fair
 - **Where the limits come from.** The smallest near-centre mirror measured in the real recordings (Mavic 2) is about
   0.005 of the signal's size. An error of about 10% of it is 0.0005, which is 0.001 in `q_gain` or 0.06° in phase (rounded
-  down to 0.05°). The 10% is a judgement, not a published rule.
+  down to 0.05°).
+- **Why 10% is enough** (Member 1, 14 Dec). Our own near-centre measurement of the mirror already has an expected
+  error of 5-23% of the mirror (bootstrap), and 17-26% in the held-out test. Errors add quadratically, so an extra 10%
+  from applying the flaw turns 17% into about 20% (`sqrt(0.17^2 + 0.10^2) = 0.197`): the step adds little next to the
+  measurement itself.
+- **Why the mirror limit follows each recording** (added 15 Dec, Member 1's review). A limit tied to the smallest mirror
+  among our 12 recordings would judge a new recording with a smaller mirror too loosely. So the mirror ratio must come
+  back within 10% of that case's own mirror, or 0.0005 if that is larger. It is one complex number, the same error as
+  in the held-out test: separate `q_gain` and phase limits can each pass while the combined error does not.
+- **The old `q_gain` and phase limits stay as well.** Dropping them after a draft had been seen would loosen the rules,
+  so they are kept on top of the new one. Nothing was made looser.
+- **Changes made on 15 Dec, before any official run, all asked for by Member 1:** the per-case mirror limit; V1c2
+  (loudness explained, 0.05 dB); V1d rules 5 and 6; broken version (f), and V1d rule 6 and V1c2 added to the checks that
+  versions (b) and (e) must fail. None of them was tried on data before it was written.
+- **Member 1 did not confirm the final wording before the official run.** He wrote on 14 Dec that he would agree to the
+  limits with these changes. Member 2 decided to run without waiting for a second check, to keep to the timeline. Member
+  1 can still check the rules against this report, and the commit history shows they came before the run.
 - **A draft was tested before these limits were written.** On 300 messages it was within 0.0006 and 0.03°. The limits come
   from the calculation above, but the draft's results were known when they were written.
 - The draft's results do not count. The official run uses the final code, new random messages and new mirror values.
@@ -71,11 +113,13 @@ miss it.
   first limit was not derived from anything. With the made-up steep filter and `q_gain` near 1.01, a correct function
   already changes the loudness by 0.08-0.10 dB, so it could have failed for no real reason. The new limit is less than half of
   what the loudness step (A2) allows (±0.5 dB). No other limit was changed.
-- Member 1 checks the limits before the official run.
-- After that the limits do not change. If the function fails, the function is fixed.
+- From the official run on, the limits do not change. If the function fails, the function is fixed.
+- V1 uses only made-up mirror values and filter shapes, so Member 1's fix of `filter_shape_db` in PR 36 (15 Dec, a false
+  bump of up to 2 dB at the centre) does not touch V1. It matters for V2-V5.
 
-## 1c. Comparison with real recordings (V2-V5, second PR)
-Needs Member 1's final measurement files (PR 36). The details are fixed here before that run. Agreed so far:
+## 1c. Comparison with real recordings (V2-V5, run by Member 1)
+Agreed on 15 Dec: Member 1 runs V2-V5 for A4 after this PR is merged into `phaseA`, with his final measurement files
+(PR 36), in his own report `docs/validation/A4_receiver_flaws_heldout.md`. Agreed so far:
 - Our messages get the flaws of one recording and are compared with the real bursts of the **other** recording of the same
   drone, then the two are swapped. Distance = size of the difference between the two mirror ratios (complex numbers).
 - V2/V3: they must be as close as the two real recordings are to each other.

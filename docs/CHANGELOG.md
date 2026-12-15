@@ -1,3 +1,12 @@
+# 2026-12-15 — A4 receiver flaws: pass rules after Member 1's review (Member 2)
+
+- Before any official run, at Member 1's request: the mirror must also come back within 10% of each case's own mirror
+  ratio (or 0.0005), as one complex number. The old `q_gain`/phase limits stay. New checks: the loudness change must
+  match a prediction from the filter shape and the mirror (0.05 dB). A measurement file with `null` mirror values must
+  stop the step. With the filter off, the output must equal `testsignals.apply_iq_imbalance`. A sixth broken version
+  (filter not applied) must be caught. See `docs/validation/A4_receiver_flaws.md`, sections 1 and 1b.
+- V2-V5 for A4 move to Member 1's report (`docs/validation/A4_receiver_flaws_heldout.md`, after the merge).
+
 # 2026-12-14 — Phase A step A4: receiver flaws (Member 2)
 
 - `realism.receiver.apply_receiver_flaws(msg, flaws, fs)` is built. It adds two marks of the real receiver to our messages:
