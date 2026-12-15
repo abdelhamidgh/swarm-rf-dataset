@@ -254,8 +254,8 @@ def null_file_stops(x):
             try:
                 MessageChain(cfg, FS, flaws=load_measurements(folder, "AIR_0010_00")).apply(x, 1)
                 out[key] = False
-            except ValueError:
-                out[key] = True
+            except ValueError as e:
+                out[key] = key in str(e)          # stopped BECAUSE of the null value, not for another reason
     return all(out.values())
 
 

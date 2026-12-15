@@ -165,6 +165,14 @@ A: 26 to 189 messages, 3 to 21 senders.
 code does exactly what it is told, with the measuring done by separate code. It does not show that the result looks
 real (that is V2-V5).
 
+**Changed after the official run: V1d rule 5 made stricter (15 Dec, Member 2's decision).** In the official run, rule 5
+counted any `ValueError` as a stop. So a file that fails for another reason (for example a required field that PR 36 may
+add later) would also have passed, without testing the null value. Now the error must name the null key (`q_gain` or
+`iq_phase_deg`), as the unit test already required. No limit changed. Only this rule was run again, on the same message
+as the official run (seed 2027): it holds. As a check that it can fail, a file that also lacks `floor_power` (so it
+stops for another reason) now fails the rule. The evidence file still shows the official run's code (`eea4006`).
+The thread reviewing PR 37 found this weakness.
+
 ## 4. Verdict
 **V1: PASS.** Every check passed on its first official run, and all six broken versions were caught. The limits were not
 changed after the run. V2-V5 are open (Member 1, `docs/validation/A4_receiver_flaws_heldout.md`, after the merge).
