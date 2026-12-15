@@ -49,7 +49,6 @@ def test_known_floor_only_adds_the_snr_to_the_log():
 
 # --- 2. switched on but not built yet -> NotImplementedError with the owner ---------
 NOT_BUILT = {
-    "apply_freq_shift (Member 2)": lambda: transmit.apply_freq_shift(_pkt(), 60e6, 1e4),
     "apply_receiver_flaws (Member 2)": lambda: receiver.apply_receiver_flaws(_pkt(), {"q_gain": 1}),
     "quantize (Member 2)": lambda: receiver.quantize(_pkt(), 12),
     "scale_to_snr (Member 3)": lambda: loudness.scale_to_snr(_pkt(), 1e-3, 20.0),
