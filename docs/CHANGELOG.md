@@ -1,3 +1,401 @@
+# 2026-12-15 — filter_shape_db: no fake bump at the centre (Member 1)
+
+1. **The problem.** In 8 of the 12 measurement files the two steps of `filter_shape_db` nearest
+   0 Hz stood out (e.g. MIN_0010_00: +0.43 and +2.00 dB against about -0.45 dB beside them).
+   That is what is left of the DC offset where it moves within a quiet stretch (only its
+   average per stretch is taken out): extra noise at 0 Hz, not a gain of the receiver. The
+   receiver step (A4) sets the shape's centre to 0 dB and applies it to our messages (+-2 MHz),
+   so it would have made them about 1-2 dB too quiet, with a fake bump in their spectrum.
+   Reproduced on fake noise: a DC offset turning at 20 kHz gives +1.55 / +0.17 dB there.
+2. **The fix.** Within +-1 MHz (`filter_shape_dc_guard_mhz`, where the flat part used as the
+   0 dB reference starts) the shape is filled in from its neighbours (a straight line in dB)
+   before the 64 steps are formed. `filter_edge_db`, the floor and the always-on check do not
+   use |f| < 1 MHz and do not change. On the fake noise the centre steps now read +0.07 / +0.02
+   dB, also with a stronger DC turning at 100 kHz.
+3. **Check** (`tests/test_measure.py`): a filter tilting through the centre (+-2 dB at +-20 MHz)
+   plus a DC offset turning at 50 kHz: the shape within 0.3 dB of the truth everywhere up to
+   26 MHz.
+4. The measurement files (`configs/realism/measured/`) are made again with this code.
+
+# 2026-12-15 — gates.calibrate: each group judged with the others' margin (Member 1)
+
+1. **`calibrate`** judged each pair of real recordings with a margin built from all pairs,
+   that pair included, so "real vs real PASS" was partly true by construction. Now each group
+   (drone) is judged with the margin of the OTHER groups only (leave one group out); the metric
+   still runs once per recording. Needs at least two groups with two recordings (else a clear
+   error); `margin=` still sets one fixed margin for all. Returns `margins` (per group) in
+   place of `margin`, and each row its margin. On the fake drones of the test: margins
+   0.37-0.44 dB; real pairs at 0.38-0.63 of their margin (PASS), AWGN at 17-21 x and the 3 dB
+   louder band at 2.2-4.7 x (FAIL). Tests: the per-group margins equal the hand formula; a
+   single group is refused; a fixed margin.
+2. `scripts/gate_a0.py --write-rules` now says plainly what comes next (commit the file, then
+   run again without `--write-rules`).
+3. A check of everything built so far (code on the branch = the tested code; the 12
+   measurement files, their band times and the summary against each other and against
+   hand-computed values; the A0 report's margins recomputed by hand; all 55 rows) found no
+   other problem.
+
+# 2026-12-15 — Phase A: the validation toolkit (gates.py) and the A0 gate report (Member 1)
+
+`realism/gates.py`: the shared tools for the V1-V5 checks of every step (docs/validation/README.md).
+The four skeleton functions keep their names and arguments (optional ones added).
+
+1. **`block_bootstrap(values, block)`**: the 95% interval of a time series' mean, resampling
+   blocks of consecutive values (moving blocks). `block=None` picks the length from the data
+   (`suggest_block`: twice the lag where the values stop being related). Fewer than 10 blocks:
+   no interval, with the reason. Any statistic (`stat=`).
+2. **`real_vs_real_margin(metric, recordings)`**: "close enough", from the data: recordings
+   grouped by drone (and flight mode); the differences between runs of the same group; margin
+   = 1.96 x their RMS (uses every difference, so it works with few groups; the largest
+   difference is reported next to it). Recordings can be passed as loaders (one in memory at a
+   time); ones without a value are skipped and listed.
+3. **`held_out_check(metric, ours, real)`** (difference and its 95% interval, block bootstrap of
+   both series) and **`leave_one_out(build, metric, recordings)`** (each recording compared with
+   our result built WITHOUT it: V2 as the plan defines it).
+4. **`equivalent(result, margin)`**: PASS only when the whole 95% interval of the difference lies
+   inside +-margin; the effect size is the difference as a share of the margin.
+5. **Rules first, enforced**: `write_pass_rules(step, rules)` writes section 1 of
+   docs/validation/<step>.md with a fingerprint of the rules (commit it before the run);
+   `write_gate_report(step, results)` refuses rules that differ from it, or a step without a
+   rules file. The verdict is automatic (PASS only if every row is as required; a negative
+   control, V4, is as required when it FAILS). Commit, date, config and seed recorded; no paths.
+6. **`calibrate(metric, recordings, shift)`**: the toolkit's own check: real vs real must PASS,
+   AWGN of the same power must FAIL, a known-shifted copy must FAIL.
+7. **Checks** (`tests/test_gates.py`, 18 tests): on series whose neighbours are related
+   (AR(1) 0 / 0.5 / 0.9, 300 repeats) the block bootstrap's interval holds the true mean in
+   95 / 93 / 90% of them, single values only in 95 / 75 / 38%; the margin within 10% of a known
+   spread; equivalence at its edges; leave-one-out never trains on the held-out recording; the
+   reports' rules-first rule; calibration on fake drones (real pairs at 0.4-0.6 of the margin,
+   AWGN at 15-23 x, a 3 dB louder band at 2.3-4.3 x).
+8. **`scripts/gate_a0.py`**: the A0 gate report (`docs/validation/A0_measurements.md`), from
+   what the check scripts already wrote (band_check, floor_check, flaws_check) and the
+   measurement files: V1 (find_band, floor, flaws), V2 (the held-out flaws test), V3 (new:
+   the real-vs-real margins of the measured values, also in `A0_margins.json` for the later
+   steps), V4 (nothing added: no band; the flaws check without the extra flaw fails), V5 (the
+   floor without the band mask; the mirror over 0.6-27 MHz). Two steps: `--write-rules` first
+   (commit), then the report. The rules of the earlier checks are quoted as written before
+   their runs; the two V5 rules were set after their numbers were known and are marked so.
+   A trial run on our check outputs: PASS (55 rows); the margins between two runs of a drone:
+   q_gain +-0.0030, iq_phase +-0.17 deg, image rejection +-1.5 dB (5 drones), filter edge
+   +-11.4 dB (AIR and DIS changed their filter between runs), floor +-9.0 dB (mostly the
+   normalisation, not the receiver).
+9. `tests/test_realism_skeleton.py`: the gates functions out of the "not built yet" list.
+
+# 2026-12-15 — Phase A step A0: the measurement files (Member 1)
+
+`scripts/measure_recordings.py` measures every recording of the catalog and writes the files
+the pipeline reads (`receiver_flaws_dir`). Run from src:
+`python ../scripts/measure_recordings.py --catalog corpus_catalog.csv --out ../configs/realism/measured`
+(`--only NAME ...` for some recordings).
+
+1. **`<name>.json`** per recording, named as `load_measurements` looks it up. The team's 8
+   keys: `floor_power`; `band_low_mhz` / `band_high_mhz` / `band_on_frac` from the biggest band
+   that is not another radio's short packets (null / null / 0.0 when there is none);
+   `q_gain` / `iq_phase_deg` / `image_rejection_db` near the centre (null when not measurable,
+   with `flaws_not_measurable_reason`); `filter_edge_db`. Also everything else measured:
+   `filter_shape_db` / `filter_shape_mhz` (asked for in PR #36), the `_wide` and `_noise` flaw
+   values, the per-frequency mirror, all bands, the floor's details (density, DC offset,
+   halves), the converter grid (`adc_step`, offsets of I and Q, the clip level when it
+   clips: for rounding our messages onto the same grid), the bursts' loudness above the floor
+   (`burst_db_above_floor_p10/p50/p90`: for realistic message SNRs), and provenance (format
+   version, date, git commit and whether the measuring code (src/swarmrf and this script)
+   had uncommitted or new files, sample rate, the
+   source file by its file name only). Written with `json_ready` and `allow_nan=False`: null,
+   never NaN. No folder paths in any file. No `default.json` is written (a recording without
+   its own file then fails loudly instead of borrowing another's values).
+2. **`<name>_band_times.csv`**: every on-time of every band (start / end in samples and
+   seconds, the band's edges and kind), and the stretches that were judged (band state unknown
+   elsewhere, e.g. in bursts). For the `overlaps_band` label.
+3. **Always-on check**: a band on (nearly) all the time cannot be found inside one recording,
+   so each recording's noise spectrum (`filter_shape_db`) is compared with the median of the
+   others of the same sample rate (`noise_model.spectrum_blocks`, inside +-14 MHz, the
+   receivers' flat part), using every measurement file in the folder (so `--only` still
+   compares with the rest). The result is `always_on_check` (checked, compared_with,
+   flagged_mhz, corrected, patched_mhz, not_corrected_reason). Such a band also sits in that
+   recording's floor and filter shape (find_band cannot see it), so it is corrected: the noise
+   under the band is taken as the other recordings' shape at this recording's own level beside
+   it, and `floor_power`, `floor_power_no_dc`, `floor_density`, `filter_shape_db`,
+   `filter_edge_db` and the bursts' loudness are worked out again; the measured values stay
+   with `_uncorrected`. Always computed from the measured values, so a second run (e.g.
+   `--only` another recording) gives the same files. Not corrected: the floor's halves and
+   other-way values, and the noise method of the flaws. It cannot find a band in every
+   recording at once, one outside +-14 MHz, or anything with fewer than 4 recordings of a
+   sample rate (`checked: false`). On a fake recording with a band on all the time (6 dB, -12
+   to -6 MHz): the floor read 1.45 dB too high before the correction, 0.003 dB after; the
+   filter shape 4.05 dB off before, within 0.08 dB after.
+4. **summary.md / summary.csv**: one row per recording.
+5. **`find_band`** also returns `band_on_runs`: each band's own on-times (same order as
+   `bands`). Nothing else changes.
+6. **Checks.** `tests/test_measure_recordings.py`: a fake catalog of four recordings (a
+   switching band on a converter grid; nothing; no signal near the centre; a band on all the
+   time) run end to end. Every file passes `check_measurements` and loads with
+   `load_measurements`; no NaN and no paths in any file; the band (edges within 0.5 MHz,
+   on-time within 0.05), the flaw (q_gain within 0.005, phase within 0.2 deg) and the grid
+   step (within 1%) come back; the band-times file rebuilds find_band's masks exactly; the
+   near-centre flaw is null with the reason where the bursts have no signal there; the
+   always-on band is flagged only in its recording, and corrected (floor and density within
+   0.2 dB of the same recording without the band, filter shape and edge within 0.3 dB, bursts'
+   loudness within 0.2 dB); a second run gives the same files; the correction on known spectra;
+   the values equal the functions called directly. `tests/test_measure.py`: the per-band
+   on-times rebuild the on-mask.
+7. **Results on the 12 recordings**: every value equals the check reports (floors, bands,
+   flaws); AIR_0010_00's near-centre flaw keys are null with the reason; nothing flagged by the
+   always-on check (compared with 11 others each); no NaN and no paths in any file. The
+   bursts' median loudness above the floor is 12.8 dB (DIS_0010_00) to 38.0 dB (AIR_0010_01),
+   23-35 dB in the others; a converter grid is found in every recording, from 0.025
+   (DIS_0010_00) to 0.57 (MIN_0010_01) noise rms per step; AIR_0010_00 clips at about 4.0.
+
+# 2026-12-14 — measure_receiver_flaws: main keys near the centre (review of PR #36, Member 1)
+
+The mirror changes with frequency and our messages sit within about +-2 MHz, so the main keys
+now come from near the centre. Every limit comes from what the values are for or from the
+sample rate, not from our 12 recordings, so new recordings are handled the same way.
+
+1. **Main keys near the centre.** `q_gain`, `iq_phase_deg`, `image_rejection_db` (and `_ci`)
+   are measured from past the DC offset to 5 MHz (`flaws_range_mhz`). The low edge is the DC
+   bin plus the Hann window's spread (2.5 bins: 0.59 MHz at 60 MS/s, and it moves with the
+   sample rate). The 0.6-27 MHz values stay as `q_gain_wide`, `iq_phase_deg_wide`,
+   `image_rejection_db_wide` (`flaws_range_wide_mhz`); the wide edge never passes 0.45 x the
+   sample rate. The noise method has the same pair (`_noise`, `_noise_wide`); `methods_agree`
+   compares the near-centre values.
+2. **Noise taken out of the bursts.** Each burst piece also holds receiver noise, whose own
+   mirror (much larger in our recordings: noise added after the I/Q split) pulls the result.
+   Its sums are measured on the clean noise and subtracted (signal and noise are unrelated, so
+   the sums simply add). `near_centre_noise_share` (share of the burst power near the centre
+   that is noise) and `noise_correction_share` (how much the correction changed the value).
+   Per band of frequency, a band that is mostly noise in the bursts is not given (null).
+3. **Measurable or not.** The near-centre values count only when: >= 10 bursts (to judge the
+   error); at most half the burst power near the centre is noise; and the expected error
+   (bootstrap over bursts and quiet stretches, `near_centre_error_est` = RMS distance / mirror
+   size; 100% = no better than assuming no mirror) is at most 50%, or the error itself is at
+   least 45 dB below the signal (the "no flaw" level of the checks: a tiny mirror measured
+   precisely still counts). Otherwise `flaws_near_centre_measurable` is false, the main keys
+   are null, and `flaws_not_measurable_reason` says why. Nothing is filled in from elsewhere.
+4. **No fallback to the noise.** Without usable bursts the main keys used to come from the
+   noise. In our recordings the noise's mirror is not the receiver's (noise after the I/Q
+   split), so they are now null ("no usable bursts"); the `_noise` keys stay.
+5. **`json_ready`**: NaN and infinity become null, numpy numbers plain numbers. The measurement
+   script (next step) writes with it and `allow_nan=False`, so no `NaN` can reach a file (Python's json
+   would write the invalid word NaN). `check_measurements` accepts a null `q_gain`.
+6. **Checks.** `tests/test_measure.py`: a mirror that changes with frequency (near and wide
+   each within 1 dB of their truth, and different); weak bursts (6 dB) under noise with its own
+   large mirror (the correction recovers the burst flaw); no signal near the centre (null + the
+   reason, wide values kept, the JSON round trip passes `check_measurements`); too few bursts;
+   another sample rate (the ranges move); the measurable rule on both sides of each limit; the
+   error estimate against the real error over repeated recordings; `json_ready`. The known-flaw
+   test now follows its written rule (image rejection within 1 dB up to 40 dB); the hard-clip
+   test checks the truth inside the 95% intervals (only ~3% of its pieces survive).
+   `scripts/check_flaws.py` part D: the reviewer's held-out test (200 random half-splits of the
+   bursts, seed 2026; target the near-centre mirror 0.6-2.2 MHz of the other half; ranges
+   0.6-2.2 / 3 / 5 / 27 MHz, and 0.6-5 MHz with the noise correction), next to the function's own
+   error estimate. Part A also checks the _wide keys.
+7. **Results on the 12 recordings** (check_flaws). Known extra flaw: all 35 cases pass (near
+   centre, wide and noise; AIR_0010_00 wide and noise only). Held-out test (11 recordings,
+   median of each recording's share / median error over median mirror size): 0.6-2.2 MHz
+   26.7% / 19.1%, 0.6-3 MHz 25.7% / 17.6%, 0.6-5 MHz 25.6% / 16.8%, 0.6-27 MHz 82.1% / 78.2%
+   (the reviewer: about 27 / 26 / 26 / 82% and 19 / 18 / 17 / 78%). No gain in MIN (its mirror
+   is flat), and DIS_0010_01 is slightly better wide-band (45% vs 49%), as the reviewer found.
+   Near-centre values: q_gain 0.994-1.004, iq_phase 0.58-1.21 deg, image rejection 39.5-45.4
+   dB (wide: q_gain 0.996-1.014, the outer frequencies had pulled it up); the two recordings
+   of a drone agree closely (INS 0.9994 / 0.9988, MA1 1.0002 / 1.0000, MAV 0.9966 / 0.9944, MIN
+   0.9965 / 0.9966). AIR_0010_00 is not measurable near the centre: 79% of its burst power
+   there is noise (about 1 dB of signal), and its expected error is 53% of the mirror; its
+   main keys are null. The noise correction changes the other eleven by at most 2% (their
+   bursts are strong near the centre); it matters for weak bursts. The function's own error
+   estimate (bootstrap, whole recording) is 2-3.5 x smaller than the held-out errors, as
+   expected: those use half the data, include the target's own noise and compare 0.6-5 with
+   0.6-2.2 MHz. The values in the entry below are the 0.6-27 MHz ones, now the `_wide` keys.
+
+# 2026-12-14 — Phase A step A0: measure_receiver_flaws (Member 1)
+
+`realism.measure.measure_receiver_flaws(iq, mask, fs, band_mask=None, checked_mask=None)` gives
+the receiver's flaws: I/Q imbalance (the mirror image) and the band-edge shape.
+
+1. **Convention** (the Level 1 noise model's; the receiver step, M2, must use the same): I
+   stays, Q becomes q_gain * (Q cos(phi) + I sin(phi)), phi = iq_phase_deg. Every signal then
+   leaves a faint mirror at the opposite frequency; image_rejection_db = how much weaker it is.
+   `realism/testsignals.py` has `apply_iq_imbalance` with exactly this, for M2's check.
+2. **One formula, two independent sets of data.** For random-looking signals (the drones'
+   digital links, noise) the content at +f and -f is unrelated; only the mirror ties them, so
+   the mirror ratio rho = sum Y(f) Y(-f) / sum (|Y(f)|^2 + |Y(-f)|^2), whatever is on either
+   side. From rho exactly: q_gain and iq_phase (b = (1 - rho) / (1 + rho) = q_gain e^{-j phi})
+   and image_rejection_db = -20 log10 |rho|. Measured on the real BURSTS (the signal path our
+   messages imitate: the team's keys) and on the clean NOISE (measure_floor's clean time), each
+   with a 95% interval (bootstrap over bursts / quiet stretches); `methods_agree` when the
+   intervals of q_gain and of iq_phase overlap. Per band of frequency too
+   (`image_rejection_by_freq`, each band with its own interval).
+3. **Clipping.** A recording clips when many samples sit at the top value (AIR_0010_00: about
+   290 000; the others 1-2); burst pieces near the clip level are then left out (clipping makes
+   its own mirror), `clipped_share` (AIR_0010_00: 40%).
+4. **Band edge** from the noise spectrum (measure_floor's, per frequency): `filter_shape_db`
+   (64 steps, relative to the flat part 1-14 MHz, with `filter_shape_mhz`) and
+   `filter_edge_db` (the drop at 20-25 MHz, positive = lower at the edge).
+5. **Checks** (rules: q_gain within 0.005, iq_phase within 0.2 deg, image rejection within 1 dB
+   up to 40 dB, no flaw > 45 dB, filter within 0.3 dB). `tests/test_measure.py`: known flaws on
+   fake bursts on one side and on both sides of the centre, and on noise; no flaw (79 / 70 dB);
+   a mirror that grows with frequency (per band within 1.5 dB, the truth inside the band's 95%
+   interval in 85 of 90 cases); noise added after the I/Q split (the methods must disagree,
+   the bursts still right); clipped bursts; a known filter. `scripts/check_flaws.py`: a known
+   extra flaw put on each REAL recording must come back as the measured flaw with the extra one
+   stacked on it, exactly (on 0.4 s slices: within 0.0016 in q_gain and 0.021 deg), all
+   recordings with both methods and the Level 1 model, and the two recordings of each drone.
+6. **Results on the 12 recordings.** A known extra flaw on each real recording came back as
+   predicted in all 24 cases (12 recordings x 2 methods). From the bursts (the team's keys):
+   q_gain 0.997-1.014, iq_phase 0.50-1.16 deg, image rejection 38.5-44.2 dB; the two recordings
+   of a drone agree closely (INS 1.0139 / 1.0126, MA1 1.0124 / 1.0133, MAV 1.0096 / 1.0085, MIN
+   0.9967 / 0.9968), less so for AIR (1.0141 / 1.0087) and DIS (phase 0.58 / 1.13 deg): the flaw
+   belongs to the recording, so the receiver step should use each recording's own values. From
+   the noise it is different in all 12 (methods_agree False): q_gain 0.975-1.005 in DIS and AIR,
+   1.11-1.23 in the other eight (the Q side's noise up to ~50% stronger; image rejection
+   19.7-25.4 dB), close to the Level 1 noise model's q_gain. That noise enters after the I/Q
+   split (each path's own electronics), so it is not the mixer's flaw, and our messages get the
+   bursts' values. Band edge: 20.5 / 21.3 dB (AIR_0010_00, DIS_0010_00), 10.7 / 11.2 dB
+   (AIR_0010_01, DIS_0010_01), 1.1-1.2 dB in the other eight, as found with find_band and
+   measure_floor. AIR_0010_00 clips: 42% of its burst pieces were left out.
+7. `tests/test_realism_skeleton.py`: measure_receiver_flaws out of the "not built yet" list.
+
+# 2026-12-14 — Phase A step A0: measure_floor (Member 1)
+
+`realism.measure.measure_floor(iq, mask, band_mask=None, fs=60e6, checked_mask=None)` gives the
+receiver noise floor of a recording (one number, as the skeleton's contract), and
+`floor_details(...)` the values for the measurement file.
+
+1. **Two new optional arguments**: `fs` (needed for the quiet stretches and the windows) and
+   `checked_mask` (find_band's band_checked_mask: exactly the time it judged). Old calls work.
+2. **Clean time only**: quiet samples where find_band says every band is off (the short
+   packets of other radios included), at least 16 us from any moment a band is on, in 8 us
+   windows.
+3. **Frequency by frequency.** The floor is the median, in each of 256 frequency bins, of the
+   windows' power, divided by ln 2 (receiver noise is Gaussian: a bin's power over one piece is
+   exponential, its mean = median / ln 2), summed over the bins. Another radio's packet that
+   nothing flagged is narrow and short, so it reaches any one bin in only a few windows. A
+   floor from whole windows (leaving out windows far above the typical one) works only while
+   such packets are rare: with 2-4 packets per ms they are in almost every window, and it read
+   +0.8 and +5.7 dB; frequency by frequency +0.1 and +0.3 dB (the plain mean: +0.8 and +5.7).
+   The whole-window floor stays in the file as a check (`floor_window_based`).
+4. **Two floors, for the two meanings of SNR.** `floor_power`: the noise power over the whole
+   band (60 MHz), on the recording's own scale (each recording is normalised to an average power
+   of 1, bursts included). `floor_density`: the noise power per MHz over the receiver's flat
+   part (1-14 MHz on both sides). A message's SNR against the whole band and against the noise
+   in its own bandwidth differ by 10*log10(60 MHz / message bandwidth) (about 18 dB for 1 MHz);
+   the loudness step (M3) can use either. floor_density also does not depend on the receiver's
+   filter edge, which differs between recordings.
+5. **DC offset.** Taken per clean stretch (it drifts: over a whole recording a turning offset
+   partly cancels) less the noise's own share, and left out of the spectra (a constant, not
+   noise: at 0 Hz the median / ln 2 rule does not hold); `floor_power` = `floor_power_no_dc` +
+   its power. `dc_offset_db` and per half (`dc_first_half_db`, `dc_second_half_db`): its size
+   changes along a recording (DIS_0010_00: -20 dB at the start, -32 dB in the middle).
+6. **Also in the file**: `floor_clean_ms`, `floor_first_half` / `floor_second_half`,
+   `floor_window_based`, `floor_dropped_share`, `floor_plain_mean`, `n_windows`, `window_us`.
+   Too little clean time: NaN.
+7. **Checks** (the plan's rule: floor error <= 0.2 dB). `tests/test_measure.py`: noise of known
+   power (flat, sloped), switching bands with find_band's mask, other radios' packets, a fixed
+   and a drifting DC offset, the scale, too little clean time; all within 0.02 dB except dense
+   packets (0.04-0.12 dB). `scripts/check_floor.py`: fake bands in DIS_0010_00's real noise
+   (on two 0.3 s stretches of it, the floor within 0.06 dB and the density within 0.08 dB of
+   those measured with nothing added), all recordings (floor, density, DC offset and the Level 1 noise model's, each half, the other
+   ways of taking the floor), and the two recordings of each drone.
+8. `tests/test_realism_skeleton.py`: measure_floor out of the "not built yet" list.
+
+# 2026-12-13 — Phase A step A0: find_band (Member 1)
+
+`realism.measure.find_band(iq, mask, fs)` finds switching band signals (such as a video link)
+in a recording's quiet gaps: where each band is, when it is on (to 1-8 us), how strong it is,
+and how sure that is.
+
+1. **Its own copy of the band finder.** It starts from a copy of the Level 1 noise fit's band
+   finder (`noise_model.remove_band_signals`), so the merged noise model is not touched. A test
+   checks that the two find the same band and, block by block, the same on-time on a plain
+   case, so the copies cannot drift apart unnoticed.
+2. **The whole recording.** Every quiet stretch is checked (the noise fit looked at the first
+   ~1 s), and the result has a mask per sample: `band_on_mask` (on) and `band_checked_mask`
+   (judged). Bursts and the trimmed gap edges are "not checked", never "off".
+3. **Finding bands two ways** (in 0.06 ms blocks). BRIGHT: bins more than 3 dB above the floor
+   together, in many blocks, at least 5x as often as a typical bin, with at least half the band
+   lit when on, and on in at least 0.5% of the blocks (fake bands in DIS_0010_00: 0.1-0.2%;
+   a real 3 dB band in 0.05 ms bursts on 10% of the time: about 1%). MOVES TOGETHER: neighbouring bins whose
+   power is correlated from block to block far above the recording's typical pair (plain noise
+   about 0.07; a 2-3 dB band in 0.05-0.1 ms bursts 0.5-0.7). The second finds weak bands in
+   short bursts that never lift a whole block, and two bands that take turns (one on whenever
+   the other is off: no moment has both off, so the floor holds one of them).
+4. **Timing with a hidden Markov model** in short windows: each band's frequencies filtered
+   out, their power relative to the stretch's median power outside all bands (a mean let other
+   radios' packets shift whole stretches and fake a level). The model has 2 levels (off, on) or
+   3 (off and two on-levels), each a gamma distribution (the exact shape of a noise-like
+   signal's power over a window; a bell curve in dB fits noise badly and invites a fake extra
+   level), chosen by the Bayesian information criterion; a third level counts only when it is
+   >= 1.5 dB from the others, holds >= 0.2% of the windows and lasts >= 3 windows on average
+   (windows a switch cuts through are not a level). On = any level >= 1 dB above off. The
+   levels and the switching are learned from the recording (Baum-Welch); the forward-backward
+   step runs the quiet stretches side by side (checked against a plain loop; 1.4 million
+   windows in about 1 s). Windows are 8 us for the first timing and, in the final timing,
+   shorter (down to 1 us) for a band strong enough to stay clearly apart from the noise.
+   Timing block by block failed for weak bands in short bursts (a 3 dB band on 9.5% of the time
+   in 0.1 ms bursts read 1.3%, 0% at 60% on-time); now within 0.022 of the truth in all 72 test
+   cases (narrow / wide, 3-10 dB, bursts 0.05-1 ms, on 10-60%).
+5. **Several levels, several signals.** On the real recordings two levels were not enough: in
+   MA1_0010_01 the link has two powers (counted as off at the weaker one: 59% instead of 84%);
+   in AIR_0010_00 a much stronger narrow signal next to the band (36 dB, on ~1%) took the "on"
+   level and the band itself was lost. Two on-levels whose lit frequencies hardly overlap are
+   now split into two bands, each keeping as "on" only levels near its own, when their lit
+   frequencies hardly overlap AND lie at least 0.5 MHz apart (two levels lit in touching parts
+   of one band stay one band).
+6. **Kept only when it really switches:** on >= 1% and <= 95% of the time (a band on nearly
+   all the time cannot be told from the noise inside one recording, and a model whose "off" is
+   a rare dip below the noise would call the noise "on"), >= 10 separate switches (runs
+   less than a block apart count as one), on >= 1 dB above off and, after the sharp edges,
+   >= 0.5 MHz wide. Other radios' hopping packets: 0 of 60 test signals (0.2-4 packets per ms,
+   12-20 dB) gave a band.
+7. **Kind.** "short packets" (<= 2.5 MHz wide, on <= 0.5 ms at a time and <= 10% of the time:
+   likely another radio) or "band"; the biggest "band" fills the three main keys. In MAV and MIN
+   short strong packets at -11.8 to -11.1 MHz (2426 MHz: Bluetooth advertising channel 38).
+8. **Sloped noise.** Each block's spectrum is divided by the typical spectrum shape before its
+   extra power is judged: on a sloped spectrum, a narrow band in a LOW part lifted the block's
+   median and made the block look the quietest (bands missed, fake ones found). The noise fit's
+   band cut has the same weakness; on our recordings it agrees with find_band within a few
+   points on the same quiet time, so the merged noise model is left as it is.
+9. **Sharp edges and strength.** Edges from the fine spectra (0.23 MHz) of all windows, each
+   weighted by its chance of each level, where the on/off rise drops to half AND stays down
+   (dips of up to 2 bins inside the band are bridged). `band_db` from the final timing, just
+   inside the edges, in windows whose NEIGHBOURS say they are surely on or off (chosen without
+   the window's own value, so the choice cannot favour windows where the noise happened to add
+   power: short weak bursts read up to 1 dB too strong before), as the ratio of the two groups'
+   medians. Both matter for a band on most of the time: its few "off" windows can hold another
+   weak signal (in the first 0.3 s of DIS_0010_00 one reaches up to about +3 MHz), which lifted
+   the off level there; a fake band from +2 to +12 MHz on 90% of the time then read +3.4 to
+   +12.1 MHz and 0.75 dB too weak, now +1.8 to +12.1 MHz (the last bin before the 0 Hz area)
+   and 0.09 dB off.
+10. **How sure.** Per band: `timing_error_est` (the model's doubt per window plus the part of
+    the windows a switch falls in), `timing_reliable` (below 5% and on / off >= 2 spreads apart;
+    never true in a test where fewer than 95% of the moments were right), `on_run_ms`,
+    `n_switches`, `separation_db` / `separation_spreads`, `n_levels`, `checked_ms`, `on_ms`,
+    `off_ms`, `timing_window_us`, `found_by`, `on_frac_blocks` (the old block-by-block on-time).
+11. **Checks.** `tests/test_measure.py` (V1 on fake noise: wide, narrow, across 0 Hz, two bands,
+    two bands taking turns, a link at two powers, a weak band on most of the time, a band with a
+    rare strong signal next to it, flat and sloped noise, short weak bursts; plain noise and
+    hopping packets give no band; the honest flag; the forward-backward step against a plain
+    loop). `scripts/check_find_band.py`: the same fake bands in real noise (DIS_0010_00), every
+    recording next to the v7 fit and the merged band cut on the same quiet time, the on-time in
+    each half of the recording, the two recordings of each drone, the receiver setting, and the
+    on-time WITHOUT the model, from the band's extra mean power over recordings with the same
+    setting (on 0.4 s slices: MAV 0.82 vs 0.82, MA1_0010_01 0.82 vs 0.88).
+
+Finding: the receiver's filter edge differs between recordings. Relative to an empty stretch
+(-10..-3 and +2..+5 MHz), the level at 20-25 MHz is -20.3 dB (DIS_0010_00), -10.9 (AIR_0010_00),
+-10.1 (DIS_0010_01), -8.8 (AIR_0010_01) and -0.4 to -1.3 dB in the other eight (flat to about
++-26 MHz); inside +-14 MHz the recordings agree within ~0.5 dB. It differs even between the two
+DIS recordings, so it is a property of each recording, not of the drone. This bears on the
+receiver flaws (filter_edge_db per recording) and explains why the pooled noise model did not
+match AIR and DIS.
+
+Results on the 12 recordings (on-time from the model; in brackets from mean power, without
+the model): INS 79.5% / 76.9% (71% / 78%), MA1 49.9% / 82.9% (47% / 95%), MAV 78% / 74%
+(75% / 76%; the old block method gave 2-5%), MIN 14% / 24% (9% / 20%), AIR 39% / 83%
+(44% / not comparable: on the filter edge), DIS none.
+
+Known limit: a band on (nearly) all the time cannot be found inside one recording (nothing
+switches); it is caught by comparing recordings, in the measurement step.
+
 # 2026-12-13 — Phase A step A3: frequency shift (Member 2)
 
 - `realism.transmit.apply_freq_shift` is built. `freq_shift_ppm: 20` gives every sender (drone or GCS) one fixed offset
