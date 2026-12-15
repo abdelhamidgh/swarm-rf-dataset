@@ -1,3 +1,16 @@
+
+# 2026-12-13 — A2 message loudness (Member 3)
+
+- `realism/loudness.scale_to_snr`: one real positive gain per message so its power is
+  `floor_power × 10^(msg_snr_db/10)` (uses the message's own measured power, so it is exact after the
+  frequency shift too). Used by `snr_mode: floor`.
+- Validation (pass rules committed before any run): `docs/validation/A2_loudness.md`.
+  V1a–V1c all PASS (`tests/test_loudness.py`, 40 tests). V2/V4/V5 script `scripts/validate_loudness.py`
+  (blind SNR estimate from the data, held out in time, block-bootstrap intervals, negative controls,
+  ablation); waits for Member 1's measurement files. A practice run on our 2 local recordings showed why
+  the floor must be measured with the band signal off.
+
+---
 # 2026-12-15 — Phase A step A6: 12-bit rounding (Member 2)
 
 - `realism.receiver.quantize` is built (`realism/converter.py`). It rounds only the samples where our messages
@@ -433,6 +446,7 @@ the model): INS 79.5% / 76.9% (71% / 78%), MA1 49.9% / 82.9% (47% / 95%), MAV 78
 
 Known limit: a band on (nearly) all the time cannot be found inside one recording (nothing
 switches); it is caught by comparing recordings, in the measurement step.
+
 
 # 2026-12-13 — Phase A step A3: frequency shift (Member 2)
 
