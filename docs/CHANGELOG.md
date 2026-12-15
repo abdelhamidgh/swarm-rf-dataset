@@ -1,3 +1,22 @@
+# 2026-12-15 — filter_shape_db: no fake bump at the centre (Member 1)
+
+1. **The problem.** In 8 of the 12 measurement files the two steps of `filter_shape_db` nearest
+   0 Hz stood out (e.g. MIN_0010_00: +0.43 and +2.00 dB against about -0.45 dB beside them).
+   That is what is left of the DC offset where it moves within a quiet stretch (only its
+   average per stretch is taken out): extra noise at 0 Hz, not a gain of the receiver. The
+   receiver step (A4) sets the shape's centre to 0 dB and applies it to our messages (+-2 MHz),
+   so it would have made them about 1-2 dB too quiet, with a fake bump in their spectrum.
+   Reproduced on fake noise: a DC offset turning at 20 kHz gives +1.55 / +0.17 dB there.
+2. **The fix.** Within +-1 MHz (`filter_shape_dc_guard_mhz`, where the flat part used as the
+   0 dB reference starts) the shape is filled in from its neighbours (a straight line in dB)
+   before the 64 steps are formed. `filter_edge_db`, the floor and the always-on check do not
+   use |f| < 1 MHz and do not change. On the fake noise the centre steps now read +0.07 / +0.02
+   dB, also with a stronger DC turning at 100 kHz.
+3. **Check** (`tests/test_measure.py`): a filter tilting through the centre (+-2 dB at +-20 MHz)
+   plus a DC offset turning at 50 kHz: the shape within 0.3 dB of the truth everywhere up to
+   26 MHz.
+4. The measurement files (`configs/realism/measured/`) are made again with this code.
+
 # 2026-12-15 — gates.calibrate: each group judged with the others' margin (Member 1)
 
 1. **`calibrate`** judged each pair of real recordings with a margin built from all pairs,

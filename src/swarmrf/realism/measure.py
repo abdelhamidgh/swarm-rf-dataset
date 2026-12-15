@@ -951,6 +951,8 @@ CLIP_MIN_SHARE = 1e-5     # them) within 0.5% of its largest |I| or |Q|
 FLAW_BOOT = 400           # bootstrap rounds for the 95% intervals
 FLAW_MAX_PIECES = 400000  # pieces used per method at most (evenly spread)
 SHAPE_BINS = 64           # filter_shape_db: the receiver's shape in this many steps
+SHAPE_DC_GUARD_MHZ = DENSITY_MHZ[0]   # ... filled in from its neighbours within +-1 MHz (the
+#                           drifting DC offset; the flat part used as the 0 dB reference starts here)
 EDGE_MHZ_RANGE = (20.0, 25.0)   # filter_edge_db: the drop here vs the flat part (DENSITY_MHZ)
 
 
@@ -1172,7 +1174,9 @@ def measure_receiver_flaws(iq, mask, fs, band_mask=None, checked_mask=None, seed
 
     Band edge: from the noise spectrum (measure_floor's, per frequency): filter_shape_db, the
     receiver's shape in 64 steps relative to its flat part (1-14 MHz), with filter_shape_mhz,
-    and filter_edge_db, the drop at 20-25 MHz (positive = lower at the edge).
+    and filter_edge_db, the drop at 20-25 MHz (positive = lower at the edge). Within +-1 MHz
+    (filter_shape_dc_guard_mhz) the shape is filled in from its neighbours: the moving DC
+    offset puts extra noise there, which is not the receiver's filter.
 
     Returns those keys, their 95% intervals (_ci, [low, high]), image_rejection_by_freq (per band
     of frequency: bursts and noise, each with its interval), burst_ms_used, noise_ms_used,
@@ -1196,7 +1200,7 @@ def measure_receiver_flaws(iq, mask, fs, band_mask=None, checked_mask=None, seed
                 "near_centre_error_est": nan, "near_centre_noise_share": nan,
                 "noise_correction_share": nan, "methods_agree": None,
                 "image_rejection_by_freq": [], "filter_edge_db": nan, "filter_shape_db": [],
-                "filter_shape_mhz": [], "burst_ms_used": 0.0, "noise_ms_used": 0.0,
+                "filter_shape_mhz": [], "filter_shape_dc_guard_mhz": None, "burst_ms_used": 0.0, "noise_ms_used": 0.0,
                 "clipped_share": 0.0, "flaws_source": None})
 
     # the two sets of pieces
@@ -1307,8 +1311,18 @@ def measure_receiver_flaws(iq, mask, fs, band_mask=None, checked_mask=None, seed
             flat = (np.abs(f) >= DENSITY_MHZ[0]) & (np.abs(f) <= DENSITY_MHZ[1])
             ref = psd[flat].mean()
             per = NFFT // SHAPE_BINS
+            # the centre (|f| < SHAPE_DC_GUARD_MHZ) holds what is left of the DC offset where it
+            # moves within a quiet stretch (only its average per stretch is taken out): extra
+            # noise at 0 Hz, not a gain of the receiver. The shape there is filled in from the
+            # neighbours (straight line in dB), so a message near the centre is not given a
+            # fake bump (seen: up to +2 dB in our recordings).
+            shape = psd.copy()
+            guard = np.abs(f) < SHAPE_DC_GUARD_MHZ
+            if guard.any() and (~guard).sum() >= 2:
+                shape[guard] = 10 ** (np.interp(f[guard], f[~guard], 10 * np.log10(psd[~guard])) / 10)
             out["filter_shape_db"] = [round(float(v), 2) for v in
-                                      10 * np.log10(psd.reshape(SHAPE_BINS, per).mean(axis=1) / ref)]
+                                      10 * np.log10(shape.reshape(SHAPE_BINS, per).mean(axis=1) / ref)]
+            out["filter_shape_dc_guard_mhz"] = SHAPE_DC_GUARD_MHZ
             out["filter_shape_mhz"] = [round(float(v), 3) for v in f.reshape(SHAPE_BINS, per).mean(axis=1)]
             edge = (np.abs(f) >= EDGE_MHZ_RANGE[0]) & (np.abs(f) <= EDGE_MHZ_RANGE[1])
             if edge.any():

@@ -582,6 +582,29 @@ def test_filter_edge_and_shape():
     assert np.abs(np.array(r["filter_shape_db"])[inside] - want[inside]).max() <= 0.3
 
 
+def test_moving_dc_offset_is_not_taken_as_filter_shape():
+    # a DC offset that moves within the quiet stretches (only its average per stretch is taken
+    # out) leaves extra noise at 0 Hz: it must not show as a gain in the filter shape, while a
+    # real slope of the filter across the centre is still followed (rule: within 0.3 dB)
+    rng = np.random.default_rng(15)
+    n = int(0.2 * FS)
+    f_pts = [-30, -20, 20, 30]
+    g_pts = [-4.0, -2.0, 2.0, 0.0]                                   # a tilt through the centre
+    noise = ts.apply_filter(ts.receiver_noise(n, FS, rng), FS, f_pts, g_pts)
+    mask = ts.burst_mask(n, FS, rng=rng)
+    t = np.arange(n) / FS
+    dc = (0.15 * np.exp(2j * np.pi * 50e3 * t)).astype(np.complex64)
+    r = measure_receiver_flaws(noise + dc, mask, FS)
+    shape_f = np.array(r["filter_shape_mhz"])
+    got = np.array(r["filter_shape_db"])
+    want = np.interp(shape_f, f_pts, g_pts)
+    flat = (np.abs(shape_f) >= 1) & (np.abs(shape_f) <= 14)
+    want = want - 10 * np.log10(np.mean(10 ** (want[flat] / 10)))   # 0 dB = the flat part's level
+    inside = np.abs(shape_f) <= 26
+    assert np.abs(got[inside] - want[inside]).max() <= 0.3
+    assert r["filter_shape_dc_guard_mhz"] == 1.0
+
+
 def test_flaws_with_too_little_data_are_nan():
     r = measure_receiver_flaws(np.zeros(10, np.complex64), np.zeros(10, bool), FS)
     assert np.isnan(r["q_gain"]) and r["flaws_source"] is None
