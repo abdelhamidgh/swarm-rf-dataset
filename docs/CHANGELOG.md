@@ -1,3 +1,26 @@
+# 2026-12-15 — A4 receiver flaws: pass rules after Member 1's review (Member 2)
+
+- Before any official run, at Member 1's request: the mirror must also come back within 10% of each case's own mirror
+  ratio (or 0.0005), as one complex number. The old `q_gain`/phase limits stay. New checks: the loudness change must
+  match a prediction from the filter shape and the mirror (0.05 dB). A measurement file with `null` mirror values must
+  stop the step. With the filter off, the output must equal `testsignals.apply_iq_imbalance`. A sixth broken version
+  (filter not applied) must be caught. See `docs/validation/A4_receiver_flaws.md`, sections 1 and 1b.
+- V2-V5 for A4 move to Member 1's report (`docs/validation/A4_receiver_flaws_heldout.md`, after the merge).
+- Official V1 run (commit `eea4006`, seed 2027): **PASS**, all six broken versions caught. Numbers:
+  `docs/validation/A4_receiver_flaws_evidence.json`.
+
+# 2026-12-14 — Phase A step A4: receiver flaws (Member 2)
+
+- `realism.receiver.apply_receiver_flaws(msg, flaws, fs)` is built. It adds two marks of the real receiver to our messages:
+  the I/Q mirror (`q_gain`, `iq_phase_deg`, Member 1's convention) and the filter shape (`filter_shape_db` at
+  `filter_shape_mhz`, with the centre set to 0 dB so the loudness stays). Off by default: then nothing changes.
+- Missing, empty or impossible values stop with an error. Only a file marked `"dummy"` may leave the filter shape out.
+- `realism.chain` passes the sample rate to the step (one line).
+- `Config` refuses `apply_receiver_flaws: true` without `receiver_flaws_dir`; before, the flaws would have been skipped
+  silently.
+- The dummy measurement file describes a perfect receiver (`q_gain` 1.0, phase 0), so it adds no mirror.
+- Gate report with the pass rules: `docs/validation/A4_receiver_flaws.md` (**official run still open**). Script:
+  `scripts/validate_receiver_flaws.py`. Tests: `tests/test_receiver_flaws.py`.
 # 2026-12-15 — filter_shape_db: no fake bump at the centre (Member 1)
 
 1. **The problem.** In 8 of the 12 measurement files the two steps of `filter_shape_db` nearest
