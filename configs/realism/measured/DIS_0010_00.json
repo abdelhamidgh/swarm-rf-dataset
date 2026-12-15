@@ -1,0 +1,375 @@
+{
+ "format_version": 1,
+ "recording": "DIS_0010_00",
+ "source_file": "DIS_0010_00.dat",
+ "measured_on": "2026-12-15",
+ "code_version": "520b437",
+ "code_uncommitted_changes": false,
+ "fs_hz": 60000000.0,
+ "duration_s": 2.0,
+ "floor_power": 0.14347041132721355,
+ "band_low_mhz": null,
+ "band_high_mhz": null,
+ "band_on_frac": 0.0,
+ "q_gain": 1.00357,
+ "iq_phase_deg": 1.032,
+ "image_rejection_db": 40.739,
+ "filter_edge_db": 21.33,
+ "floor_density": 0.003909030357550439,
+ "floor_power_no_dc": 0.1428922776142649,
+ "dc_offset_db": -23.947340481172187,
+ "dc_first_half_db": -23.74054241693434,
+ "dc_second_half_db": -24.188792871919183,
+ "floor_clean_ms": 1297.3,
+ "floor_first_half": 0.1461233203493401,
+ "floor_second_half": 0.14069244329345992,
+ "floor_window_based": 0.14407861656324117,
+ "floor_dropped_share": 0.00144,
+ "floor_plain_mean": 0.14512744622939472,
+ "n_windows": 162165,
+ "window_us": 8.0,
+ "bands": [],
+ "q_gain_ci": [
+  1.00128,
+  1.0058
+ ],
+ "iq_phase_deg_ci": [
+  0.91655,
+  1.16297
+ ],
+ "image_rejection_db_ci": [
+  39.7737,
+  41.74122
+ ],
+ "q_gain_wide": 1.00843,
+ "q_gain_wide_ci": [
+  1.00735,
+  1.00954
+ ],
+ "iq_phase_deg_wide": 0.565,
+ "iq_phase_deg_wide_ci": [
+  0.47044,
+  0.67084
+ ],
+ "image_rejection_db_wide": 43.778,
+ "image_rejection_db_wide_ci": [
+  42.96099,
+  44.54628
+ ],
+ "q_gain_noise": 0.99153,
+ "q_gain_noise_ci": [
+  0.98995,
+  0.99349
+ ],
+ "iq_phase_deg_noise": 1.012,
+ "iq_phase_deg_noise_ci": [
+  0.93486,
+  1.08944
+ ],
+ "image_rejection_db_noise": 40.171,
+ "image_rejection_db_noise_ci": [
+  39.5536,
+  40.74597
+ ],
+ "q_gain_noise_wide": 1.00485,
+ "q_gain_noise_wide_ci": [
+  1.00426,
+  1.00556
+ ],
+ "iq_phase_deg_noise_wide": 1.076,
+ "iq_phase_deg_noise_wide_ci": [
+  1.04117,
+  1.11488
+ ],
+ "image_rejection_db_noise_wide": 40.267,
+ "image_rejection_db_noise_wide_ci": [
+  39.95956,
+  40.55954
+ ],
+ "flaws_range_mhz": [
+  0.59,
+  5.0
+ ],
+ "flaws_range_wide_mhz": [
+  0.59,
+  27.0
+ ],
+ "flaws_near_centre_measurable": true,
+ "flaws_not_measurable_reason": null,
+ "near_centre_error_est": 0.0889,
+ "near_centre_noise_share": 0.014,
+ "noise_correction_share": 0.0092,
+ "methods_agree": false,
+ "image_rejection_by_freq": [
+  {
+   "low_mhz": 0.6,
+   "high_mhz": 3,
+   "image_rejection_db_bursts": 40.69,
+   "image_rejection_db_bursts_ci": [
+    39.21,
+    42.15
+   ],
+   "image_rejection_db_noise": 40.17,
+   "image_rejection_db_noise_ci": [
+    39.42,
+    41.04
+   ]
+  },
+  {
+   "low_mhz": 3,
+   "high_mhz": 6,
+   "image_rejection_db_bursts": 40.04,
+   "image_rejection_db_bursts_ci": [
+    39.08,
+    41.07
+   ],
+   "image_rejection_db_noise": 40.22,
+   "image_rejection_db_noise_ci": [
+    39.56,
+    40.87
+   ]
+  },
+  {
+   "low_mhz": 6,
+   "high_mhz": 9,
+   "image_rejection_db_bursts": 40.49,
+   "image_rejection_db_bursts_ci": [
+    39.5,
+    41.52
+   ],
+   "image_rejection_db_noise": 41.34,
+   "image_rejection_db_noise_ci": [
+    40.56,
+    42.04
+   ]
+  },
+  {
+   "low_mhz": 9,
+   "high_mhz": 12,
+   "image_rejection_db_bursts": 43.91,
+   "image_rejection_db_bursts_ci": [
+    43.55,
+    44.2
+   ],
+   "image_rejection_db_noise": 39.61,
+   "image_rejection_db_noise_ci": [
+    39.1,
+    40.15
+   ]
+  },
+  {
+   "low_mhz": 12,
+   "high_mhz": 15,
+   "image_rejection_db_bursts": 35.51,
+   "image_rejection_db_bursts_ci": [
+    32.79,
+    37.04
+   ],
+   "image_rejection_db_noise": 37.96,
+   "image_rejection_db_noise_ci": [
+    37.53,
+    38.44
+   ]
+  },
+  {
+   "low_mhz": 15,
+   "high_mhz": 18,
+   "image_rejection_db_bursts": null,
+   "image_rejection_db_bursts_ci": null,
+   "image_rejection_db_noise": 37.25,
+   "image_rejection_db_noise_ci": [
+    36.81,
+    37.74
+   ]
+  },
+  {
+   "low_mhz": 18,
+   "high_mhz": 21,
+   "image_rejection_db_bursts": null,
+   "image_rejection_db_bursts_ci": null,
+   "image_rejection_db_noise": 38.41,
+   "image_rejection_db_noise_ci": [
+    37.88,
+    39.0
+   ]
+  },
+  {
+   "low_mhz": 21,
+   "high_mhz": 24,
+   "image_rejection_db_bursts": null,
+   "image_rejection_db_bursts_ci": null,
+   "image_rejection_db_noise": 35.36,
+   "image_rejection_db_noise_ci": [
+    35.03,
+    35.68
+   ]
+  },
+  {
+   "low_mhz": 24,
+   "high_mhz": 27,
+   "image_rejection_db_bursts": null,
+   "image_rejection_db_bursts_ci": null,
+   "image_rejection_db_noise": 36.79,
+   "image_rejection_db_noise_ci": [
+    36.43,
+    37.19
+   ]
+  }
+ ],
+ "filter_shape_db": [
+  -23.08,
+  -23.06,
+  -23.0,
+  -22.89,
+  -22.72,
+  -22.52,
+  -22.26,
+  -21.91,
+  -21.46,
+  -20.78,
+  -19.65,
+  -17.59,
+  -13.27,
+  -7.17,
+  -0.39,
+  1.29,
+  0.87,
+  1.03,
+  1.2,
+  0.94,
+  0.4,
+  -0.12,
+  -0.54,
+  -0.85,
+  -1.06,
+  -1.25,
+  -1.38,
+  -1.57,
+  -1.72,
+  -1.76,
+  -1.78,
+  -1.78,
+  -1.64,
+  -1.66,
+  -1.51,
+  -1.36,
+  -1.13,
+  -0.87,
+  -0.58,
+  -0.28,
+  0.06,
+  0.42,
+  0.88,
+  1.46,
+  2.08,
+  2.45,
+  2.48,
+  2.35,
+  2.74,
+  2.19,
+  -3.67,
+  -11.11,
+  -15.78,
+  -19.05,
+  -20.47,
+  -21.3,
+  -21.83,
+  -22.2,
+  -22.47,
+  -22.69,
+  -22.85,
+  -22.97,
+  -23.04,
+  -23.07
+ ],
+ "filter_shape_mhz": [
+  -29.648,
+  -28.711,
+  -27.773,
+  -26.836,
+  -25.898,
+  -24.961,
+  -24.023,
+  -23.086,
+  -22.148,
+  -21.211,
+  -20.273,
+  -19.336,
+  -18.398,
+  -17.461,
+  -16.523,
+  -15.586,
+  -14.648,
+  -13.711,
+  -12.773,
+  -11.836,
+  -10.898,
+  -9.961,
+  -9.023,
+  -8.086,
+  -7.148,
+  -6.211,
+  -5.273,
+  -4.336,
+  -3.398,
+  -2.461,
+  -1.523,
+  -0.586,
+  0.352,
+  1.289,
+  2.227,
+  3.164,
+  4.102,
+  5.039,
+  5.977,
+  6.914,
+  7.852,
+  8.789,
+  9.727,
+  10.664,
+  11.602,
+  12.539,
+  13.477,
+  14.414,
+  15.352,
+  16.289,
+  17.227,
+  18.164,
+  19.102,
+  20.039,
+  20.977,
+  21.914,
+  22.852,
+  23.789,
+  24.727,
+  25.664,
+  26.602,
+  27.539,
+  28.477,
+  29.414
+ ],
+ "burst_ms_used": 315.2,
+ "noise_ms_used": 691.9,
+ "clipped_share": 0.0,
+ "flaws_source": "bursts",
+ "adc_step": 0.009860575199127197,
+ "adc_step_per_noise_rms": 0.024916,
+ "adc_offset_i": 0.4696,
+ "adc_offset_q": 0.2821,
+ "adc_samples_used": 4000000,
+ "clip_level_i": null,
+ "clip_level_q": null,
+ "n_bursts": 506,
+ "burst_db_above_floor_p10": 8.1,
+ "burst_db_above_floor_p50": 12.81,
+ "burst_db_above_floor_p90": 17.09,
+ "always_on_check": {
+  "checked": true,
+  "compared_with": 11,
+  "range_mhz": 14.0,
+  "flagged_mhz": null,
+  "corrected": false,
+  "patched_mhz": null,
+  "not_corrected_reason": null
+ }
+}
