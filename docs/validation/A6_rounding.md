@@ -1,10 +1,11 @@
 # Gate report: A6 12-bit rounding (`quantize`)
 
-Owner: Mohammad Ghabboun (Member 2) · Date: (filled in at the official run) · Commit: (filled in) ·
-Config: (filled in) · Seed: (filled in)
+Owner: Mohammad Ghabboun (Member 2) · V1 run: 2026-12-15 · Commit: 8dc2f66 · Config: test fixtures in
+`tests/test_quantize.py` · Seeds: 1-6 (fixed in the tests)
 
-**Status: pass rules only.** This section was written and committed **before** any official run. After the
-rules are checked (Member 1) they do not change; if a check fails, the code is fixed, not the rule.
+**Status: V1 PASS; V2-V5 not run yet (with Member 1).** The pass rules (section 1) were written and committed
+(22fcccb) **before** any run. After Member 1 checks them they do not change; if a check fails, the code is
+fixed, not the rule. One rule (F) is proposed for a change before any official V2 run, see section 3.
 
 ## 0. What the step does (short)
 The real recordings are 12-bit: every value in a DroneDetect `.dat` file is exactly `code / 2048`, with
@@ -94,10 +95,44 @@ spread (about 1.4 to 4.3 codes) and AIR_0010_00's clipping (2.2% at -2006/+2089 
 No rounding result, ours or plain, was looked at on real data before these rules.
 
 ## 3. Results
-(after the official run)
+
+### V1 (commit 8dc2f66; `pytest tests/test_quantize.py`: 18 passed; full suite 464 passed)
+| Check | Value | Rule | Result |
+|---|---|---|---|
+| V1a untouched samples | bit-identical | 100% | PASS |
+| V1b on the grid | max 0.000008 code from a whole code | <= 0.001 | PASS |
+| V1c empty codes | 0 output samples on them | 0 | PASS |
+| V1d rounding twice | 0 samples changed; a message too small to cross an edge keeps the code | 0 | PASS |
+| V1e units | codes from `normalize` output 100% equal; codes back give the same floats | 100% | PASS |
+| V1f table measurement | max width error 0.032 (I, 207 codes) / 0.031 (Q, 220 codes); 26 of 26 empty codes found, none false | <= 0.05; exact | PASS |
+| V1g noise level | ours - real path: +0.009 dB | abs <= 0.03 dB | PASS |
+| V1h code use | TV distance 0.0019 (I) / 0.0021 (Q) | <= 0.005 | PASS |
+| V1i clipping | clipped counts equal the true counts (I and Q) | exact | PASS |
+| V1j wrong input | silent gaps, both_real, wrong file: refused | error | PASS |
+| V1k off by default | `adc_bits: 0` returns the input; default config output unchanged | unchanged | PASS |
+
+V1 negative controls (must fail): plain rounding puts 6.3% of I samples on empty codes (V1c FAIL), TV distance
+0.064 (V1h FAIL), noise +0.12 dB; the code table without fill-in gives +0.21 dB (V1g FAIL).
+
+### Smoke test on real recordings (NOT a gate result; draft, does not count)
+Before the official V2 run, 0.5 ms band-limited messages at +20 dB were added into quiet stretches of the
+first 0.5 s of MAV_0010_00, MIN_0010_00, AIR_0010_01 and MA1_0010_00 and rounded. Every untouched sample was
+bit-identical; 0% of our I samples landed on empty codes (plain rounding: 6.2% on MAV, MIN and MA1; AIR_0010_01
+has no empty codes near its centre).
+
+**Rule F needs a change (proposed, not applied).** The out-of-filter floor (22-29 MHz) under our messages,
+relative to the gaps, was -0.56 dB (MAV), -0.02 (MIN), -0.26 (AIR_0010_01), -0.88 (MA1); plain rounding
++0.30, +0.25, -0.69, +0.00. A check with white noise through each recording's measured code table shows the
+**real receiver does the same**: a strong signal moves the values away from the very uneven codes at the noise
+centre, so the rounding noise drops (real path -0.74, +0.00, -0.11, -0.67 dB; ours -0.74, +0.01, -0.11, -0.67;
+plain +0.13, +0.21, +0.04, +0.13). So rule F as written (ours inside the gap-vs-gap spread) would fail a
+correct result. Proposed new reference for F: the same floor change under **real bursts** of the held-out
+second (margin = its 95% interval, widened by the real-vs-real spread between the two halves), with the
+white-noise model's real-path value reported next to it. This needs Mohammad's and Member 1's OK before the
+official V2 run, and is disclosed here as a change made after seeing a draft result.
 
 ## 4. Verdict
-(after the official run)
+V1: PASS. V2-V5: not run yet.
 
 ## 5. Measured vs assumed
 - Measured from the data: each recording's average and spread as used by `normalize`, its code table, its
