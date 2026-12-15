@@ -1,0 +1,144 @@
+{
+ "step": "A0_measurements",
+ "method": "1.96 x RMS of the differences between the two runs of each drone (gates.real_vs_real_margin)",
+ "margins": {
+  "floor (dB)": {
+   "margin": 9.015552064001247,
+   "unit": "dB",
+   "n_drones": 6,
+   "largest_difference": 9.615437009655597,
+   "differences": {
+    "AIR": -5.4411764319911065,
+    "DIS": -9.615437009655597,
+    "INS": 2.0311986584887585,
+    "MA1": 0.5155032879958235,
+    "MAV": 0.7038106776435846,
+    "MIN": -0.046470708226770796
+   },
+   "skipped": []
+  },
+  "floor density (dB per MHz)": {
+   "margin": 9.347531974119896,
+   "unit": "dB",
+   "n_drones": 6,
+   "largest_difference": 9.988897583808992,
+   "differences": {
+    "AIR": -5.685911228883711,
+    "DIS": -9.988897583808992,
+    "INS": 1.9234265050709496,
+    "MA1": 0.45720458321378743,
+    "MAV": 0.6753502070249056,
+    "MIN": -0.036629390518825744
+   },
+   "skipped": []
+  },
+  "DC offset (dB)": {
+   "margin": 8.0197822334951,
+   "unit": "dB",
+   "n_drones": 6,
+   "largest_difference": 8.01491300606314,
+   "differences": {
+    "AIR": -3.8633086490048036,
+    "DIS": 8.01491300606314,
+    "INS": 2.804304429849388,
+    "MA1": 3.5412598125752552,
+    "MAV": -0.6669681063942612,
+    "MIN": 0.6659793540323129
+   },
+   "skipped": []
+  },
+  "band on-time": {
+   "margin": 0.44382201901109636,
+   "unit": "share",
+   "n_drones": 6,
+   "largest_difference": 0.4327,
+   "differences": {
+    "AIR": 0.4327,
+    "DIS": 0.0,
+    "INS": -0.026000000000000023,
+    "MA1": 0.33000000000000007,
+    "MAV": -0.041200000000000014,
+    "MIN": 0.09569999999999998
+   },
+   "skipped": []
+  },
+  "q_gain (near centre)": {
+   "margin": 0.003039524381177089,
+   "unit": "",
+   "n_drones": 5,
+   "largest_difference": 0.0026000000000001577,
+   "differences": {
+    "DIS": -0.0026000000000001577,
+    "INS": -0.0006000000000000449,
+    "MA1": -0.00022999999999995246,
+    "MAV": -0.0021999999999999797,
+    "MIN": 0.0001100000000000545
+   },
+   "skipped": [
+    "AIR"
+   ]
+  },
+  "iq_phase_deg (near centre)": {
+   "margin": 0.17407746482863187,
+   "unit": "deg",
+   "n_drones": 5,
+   "largest_difference": 0.17700000000000005,
+   "differences": {
+    "DIS": 0.17700000000000005,
+    "INS": 0.052000000000000046,
+    "MA1": -0.06300000000000006,
+    "MAV": 0.01200000000000001,
+    "MIN": 0.03600000000000003
+   },
+   "skipped": [
+    "AIR"
+   ]
+  },
+  "image_rejection_db (near centre)": {
+   "margin": 1.4776956057727575,
+   "unit": "dB",
+   "n_drones": 5,
+   "largest_difference": 1.2169999999999987,
+   "differences": {
+    "DIS": -1.2169999999999987,
+    "INS": -0.4140000000000015,
+    "MA1": 0.6260000000000048,
+    "MAV": -0.8419999999999987,
+    "MIN": -0.2980000000000018
+   },
+   "skipped": [
+    "AIR"
+   ]
+  },
+  "filter_edge_db": {
+   "margin": 11.345869629106213,
+   "unit": "dB",
+   "n_drones": 6,
+   "largest_difference": 10.179999999999998,
+   "differences": {
+    "AIR": -9.87,
+    "DIS": -10.179999999999998,
+    "INS": -0.050000000000000044,
+    "MA1": -0.10000000000000009,
+    "MAV": -0.010000000000000009,
+    "MIN": 0.019999999999999796
+   },
+   "skipped": []
+  },
+  "bursts' median loudness above the floor (dB)": {
+   "margin": 11.068944683449102,
+   "unit": "dB",
+   "n_drones": 6,
+   "largest_difference": 12.15,
+   "differences": {
+    "AIR": 5.82,
+    "DIS": 12.15,
+    "INS": -2.1200000000000045,
+    "MA1": -0.9299999999999997,
+    "MAV": -1.9100000000000001,
+    "MIN": -0.9299999999999997
+   },
+   "skipped": []
+  }
+ }
+}
