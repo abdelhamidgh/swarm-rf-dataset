@@ -96,7 +96,11 @@ miss it.
   so they are kept on top of the new one. Nothing was made looser.
 - **Changes made on 15 Dec, before any official run, all asked for by Member 1:** the per-case mirror limit; V1c2
   (loudness explained, 0.05 dB); V1d rules 5 and 6; broken version (f), and V1d rule 6 and V1c2 added to the checks that
-  versions (b) and (e) must fail. None of them was tried on data before it was written.
+  versions (b) and (e) must fail. None of them was tried on data before it was written. But loudness changes had
+  already been seen on 14 Dec (an in-memory check, seed 555, 400 messages), before the 0.05 dB tolerance was set:
+  steep filter alone +0.041 to +0.050 dB; `q_gain` 1.01 with the flat filter +0.034 to +0.056 dB; `q_gain` 1.01 with the
+  steep filter +0.076 to +0.102 dB; `q_gain` 0.99 with the steep filter −0.005 to +0.010 dB. These are the changes
+  themselves, not errors of the prediction, and seed 555 is not used in the official run.
 - **Member 1 did not confirm the final wording before the official run.** He wrote on 14 Dec that he would agree to the
   limits with these changes. Member 2 decided to run without waiting for a second check, to keep to the timeline. Member
   1 can still check the rules against this report, and the commit history shows they came before the run.
