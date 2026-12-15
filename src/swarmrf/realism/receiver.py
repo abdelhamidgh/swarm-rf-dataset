@@ -80,9 +80,28 @@ def _filter_shape(flaws):
     return f_mhz, shape_db - np.interp(0.0, f_mhz, shape_db)
 
 
-def quantize(iq, bits, full_scale=1.0):
-    """Round the total stream to `bits`-bit ADC steps and clip at full scale.
-    bits == 0 returns `iq` unchanged."""
+def quantize(iq, bits, converter=None, before=None, rng=None, stats=None):
+    """Round the total stream the way recording A's receiver rounds, once, at the end
+    (docs/validation/A6_rounding.md).
+
+    Only the samples where `iq` differs from `before` (the stream before our messages were
+    added) are rounded, on recording A's own 12-bit codes: the background's lost fine value is
+    filled in inside its code's box, our message is added, and the result is looked up in A's
+    measured code table (codes the receiver never uses are never produced), then clipped at A's
+    limits. Every other sample is returned bit for bit.
+
+    `converter`: realism.converter.Converter of recording A; `rng`: numpy Generator for the
+    fill-in; `stats`: optional dict, filled with the touched and clipped sample counts.
+    bits == 0 returns `iq` unchanged. Stops with a ValueError when the background is not on A's
+    codes (Level 0 silent gaps, both_real, or another recording's file)."""
     if bits == 0:
         return iq
-    not_built("quantize", "Member 2")
+    if converter is None or before is None:
+        raise ValueError("quantize needs recording A's converter file (adc_converter_dir) and the "
+                         "stream before the messages were added")
+    if bits != converter.bits:
+        raise ValueError(f"adc_bits {bits} does not match the converter file ({converter.bits} bits)")
+    from .converter import round_touched
+    import numpy as _np
+    return round_touched(iq, before, converter, rng if rng is not None else _np.random.default_rng(0),
+                         stats=stats)

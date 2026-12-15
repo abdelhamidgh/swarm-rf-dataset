@@ -1,3 +1,18 @@
+# 2026-12-15 — Phase A step A6: 12-bit rounding (Member 2)
+
+- `realism.receiver.quantize` is built (`realism/converter.py`). It rounds only the samples where our messages
+  were added, on recording A's own 12-bit codes: it fills in the background's lost fine value inside its code's
+  box (bell-shaped draw), adds the message, looks the result up in A's measured code table (codes this receiver
+  never uses are never produced) and clips at A's limits. Every other sample is returned bit for bit.
+- Converter files (`configs/realism/converter/<recording>.json`, one per recording, made by
+  `scripts/measure_converter.py` from the raw `.dat`): normalize's average and spread, the code table (code
+  density test on strong samples), the clipping limits (only where a recording really clips: AIR_0010_00) and
+  the quiet noise's average and spread. Summary: `configs/realism/converter/converter_summary.md`.
+- New setting `adc_converter_dir`; `adc_bits: 12` needs it. `adc_full_scale` is no longer used (kept so older
+  config files load). `quantize` refuses a background that is not on A's codes (Level 0 silent gaps,
+  `both_real`, another recording's file), and `Config` refuses rounding together with added noise
+  (`noise_type`), whose wiring is still open. Off by default: the default output is unchanged.
+- Gate report: `docs/validation/A6_rounding.md` (pass rules written first). Tests: `tests/test_quantize.py`.
 # 2026-12-15 — A4 receiver flaws: pass rules after Member 1's review (Member 2)
 
 - Before any official run, at Member 1's request: the mirror must also come back within 10% of each case's own mirror
