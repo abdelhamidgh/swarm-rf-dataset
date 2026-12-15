@@ -3,7 +3,7 @@
 Owner: Mohammad Ghabboun (Member 2) · Pass rules written: 2026-12-14, before the final code and before any official
 run; changed on 2026-12-15 after Member 1's review, still before any official run · Limits checked by Mohammad Maali
 (Member 1): **reviewed on 14 Dec; all his requested changes added on 15 Dec; he has not confirmed the final wording**
-(see 1b) · Result: **not run yet**
+(see 1b) · Result: **V1 PASS** (official run, 15 Dec, commit `eea4006`)
 
 **The step.** The real drone signals went through a real receiver, which leaves small marks on them. Our messages are
 added afterwards, so they lack these marks. `apply_receiver_flaws` adds two of them to our messages only:
@@ -135,10 +135,39 @@ Agreed on 15 Dec: Member 1 runs V2-V5 for A4 after this PR is merged into `phase
   background.
 
 ## 3. Results
-Not run yet.
+Official run on 15 Dec 2026 (18:12-18:22 Amman time), commit `eea4006`, seed 2027, build seed 12, every pair
+(`max_pairs` 0), 588 s. All numbers: `docs/validation/A4_receiver_flaws_evidence.json`.
+
+| Check | Cases | Worst result | Limit | Result |
+|---|---|---|---|---|
+| V1a mirror | 15,000 | `q_gain` 1.7e-8, phase 8.1e-7°, `rho` error 1.4e-5 of its limit | 0.001, 0.05°, max(10%, 0.0005) | PASS |
+| V1b filter | 33 tones | 4.9e-7 dB | 0.1 dB | PASS |
+| V1c loudness | 15,000 | −0.050 to +0.094 dB | below 0.2 dB | PASS |
+| V1c2 loudness explained | 15,000 | 0.010 dB (median 0.001 dB) | 0.05 dB | PASS |
+| V1d safety | rules 1-6 | all hold; rule 6 largest difference 0 (identical) | rules | PASS |
+| V1e real pipeline | 758 messages, 28 pairs | `rho` error 1.1e-5 of its limit | V1a limits | PASS |
+| Broken versions | 6 | all six fail where they must | must FAIL | PASS |
+
+**Loudness, explained (V1c2).** The filter's share of the change was 0 to +0.051 dB and the mirror's −0.043 to
++0.043 dB, so the largest changes (about +0.09 dB) are filter and mirror together, as Member 1 expected. The prediction
+leaves out the term that mixes `X(f)` with `X(−f)`; the worst gap to it was 0.010 dB.
+
+**Broken versions.** (a) no mirror: V1a passed 1% of cases (the ones with an almost zero mirror), worst error 10× its
+limit. (b) wrong sign: V1a 1% of cases, worst 20× its limit; V1d rule 6 off by 0.067 of the peak. (c) recording B's
+values: V1e 0% of 758 messages, worst 28× its limit. (d) flipped filter: V1b off by 12.5 dB. (e) centre not at 0 dB:
+V1b 1.64 dB, V1c down to −1.65 dB, V1c2 1.65 dB. (f) no filter: V1b off by 20.3 dB.
+
+**V1e covers 9 of the 12 recordings as recording A.** The pairing rules (same split) never put `INS_0010_03`,
+`MAV_0010_00` or `MAV_0010_01` first, so their values were checked only through version (c), as recording B. Per recording
+A: 26 to 189 messages, 3 to 21 senders.
+
+**What the errors show.** The errors are at the level of rounding (about 1e-8), far inside every limit. V1 shows that the
+code does exactly what it is told, with the measuring done by separate code. It does not show that the result looks
+real (that is V2-V5).
 
 ## 4. Verdict
-Open.
+**V1: PASS.** Every check passed on its first official run, and all six broken versions were caught. The limits were not
+changed after the run. V2-V5 are open (Member 1, `docs/validation/A4_receiver_flaws_heldout.md`, after the merge).
 
 ## 5. Measured vs assumed
 - **Measured (by Member 1):** `q_gain`, `iq_phase_deg` and the filter shape of each recording.

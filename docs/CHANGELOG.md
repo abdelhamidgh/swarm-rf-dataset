@@ -6,6 +6,8 @@
   stop the step. With the filter off, the output must equal `testsignals.apply_iq_imbalance`. A sixth broken version
   (filter not applied) must be caught. See `docs/validation/A4_receiver_flaws.md`, sections 1 and 1b.
 - V2-V5 for A4 move to Member 1's report (`docs/validation/A4_receiver_flaws_heldout.md`, after the merge).
+- Official V1 run (commit `eea4006`, seed 2027): **PASS**, all six broken versions caught. Numbers:
+  `docs/validation/A4_receiver_flaws_evidence.json`.
 
 # 2026-12-14 — Phase A step A4: receiver flaws (Member 2)
 
