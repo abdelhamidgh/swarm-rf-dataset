@@ -1,6 +1,6 @@
 # Measurement files (Phase A, step A0)
 
-12 recordings, file format 1, code 520b437.
+12 recordings, file format 1, code b5ddd4d.
 
 Main keys: the floor (band-off time only), the biggest switching band (not other radios' short packets), the I/Q mirror near the centre (0.6-5 MHz, where our messages sit; null when not measurable, with the reason) and the filter's drop at 20-25 MHz. Every file also holds filter_shape_db / filter_shape_mhz, the wide-band and noise flaw values, all bands, the DC offset, the converter grid and the bursts' loudness above the floor; <name>_band_times.csv holds when each band is on.
 
