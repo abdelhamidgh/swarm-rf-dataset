@@ -50,9 +50,6 @@ def test_known_floor_only_adds_the_snr_to_the_log():
 # --- 2. switched on but not built yet -> NotImplementedError with the owner ---------
 NOT_BUILT = {
 
-    "build_background one_real (Member 4)":
-        lambda: background.build_background(_pkt(), _pkt(), None, None, "one_real",
-                                            zeroed=np.zeros(500, np.complex64)),
 }
 
 
