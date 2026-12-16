@@ -621,7 +621,7 @@ def test_fit_finds_uneven_converter_boxes_and_copies_the_tails(edges, kurt_sign)
     rng = np.random.default_rng(31)
     pieces = _uneven_adc_pieces(rng, edges, -2)
     real = np.concatenate(pieces)
-    m = fit_noise(pieces, FS)
+    m = fit_noise(pieces, FS, boxes=True)
     assert m.q_boxes is not None
     e = np.asarray(m.q_boxes["i"]["edges"])
     k = m.q_boxes["i"]["kmin"] + 1 + np.arange(len(e))          # e[j] sits below grid value k[j]
@@ -638,7 +638,7 @@ def test_fit_finds_uneven_converter_boxes_and_copies_the_tails(edges, kurt_sign)
 
 def test_even_converter_gives_even_boxes():
     rng = np.random.default_rng(32)
-    m = fit_noise(_uneven_adc_pieces(rng, None, 0), FS)
+    m = fit_noise(_uneven_adc_pieces(rng, None, 0), FS, boxes=True)
     e = np.asarray(m.q_boxes["i"]["edges"])
     k = m.q_boxes["i"]["kmin"] + 1 + np.arange(len(e))
     assert np.all(np.abs(e - (k - 0.5)) < 0.06)
@@ -649,7 +649,7 @@ def test_even_converter_gives_even_boxes():
 
 def test_uneven_boxes_keep_the_snr_and_leave_strong_signals_alone():
     rng = np.random.default_rng(33)
-    m = fit_noise(_uneven_adc_pieces(rng, [-1.5, -0.025, 0.025, 1.5], -2), FS)
+    m = fit_noise(_uneven_adc_pieces(rng, [-1.5, -0.025, 0.025, 1.5], -2), FS, boxes=True)
     for snr_db in (10, 0, -10):
         noisy = add_noise(np.zeros(2_000_000, np.complex64), snr_db, np.random.default_rng(34),
                           ref_power=1.0, model=m)
@@ -664,7 +664,7 @@ def test_uneven_boxes_keep_the_snr_and_leave_strong_signals_alone():
 
 def test_uneven_boxes_are_saved_and_version_2_files_still_load(tmp_path):
     rng = np.random.default_rng(35)
-    m = fit_noise(_uneven_adc_pieces(rng, [-1.5, -0.025, 0.025, 1.5], -2, n_pieces=20), FS)
+    m = fit_noise(_uneven_adc_pieces(rng, [-1.5, -0.025, 0.025, 1.5], -2, n_pieces=20), FS, boxes=True)
     m.save(tmp_path / "m.json")
     back = FittedNoise.load(tmp_path / "m.json")
     assert back.q_boxes["i"]["kmin"] == m.q_boxes["i"]["kmin"]
@@ -686,7 +686,7 @@ def test_uneven_boxes_are_saved_and_version_2_files_still_load(tmp_path):
 
 def test_data_card_mentions_uneven_boxes_only_when_used(tmp_path):
     rng = np.random.default_rng(36)
-    m = fit_noise(_uneven_adc_pieces(rng, [-1.5, -0.025, 0.025, 1.5], -2, n_pieces=10), FS)
+    m = fit_noise(_uneven_adc_pieces(rng, [-1.5, -0.025, 0.025, 1.5], -2, n_pieces=10), FS, boxes=True)
     with_boxes = _card_for(tmp_path, m)
     assert "uneven boxes near zero" in with_boxes
     assert "which the model does not\n  copy" not in with_boxes
@@ -706,7 +706,7 @@ def test_uneven_boxes_keep_the_spectrum_shape():
     adc = lambda z: (_round_on_grid(z.real, step, 0.0, box) + 1j * _round_on_grid(z.imag, step, 0.0, box)).astype(np.complex64)
     pieces = [adc(base.generate(60_000, 1.0, rng)) for _ in range(60)]
     real = measure_noise(pieces, FS)["psd"]
-    m = fit_noise(pieces, FS)
+    m = fit_noise(pieces, FS, boxes=True)
     got = measure_noise([m.generate_finished(60_000, 1.0, rng) for _ in range(60)], FS)["psd"]
     quiet = np.abs(f) > 0.4
     assert np.mean(np.abs(10 * np.log10(got / real))) < 0.1                 # whole band
@@ -719,7 +719,7 @@ def test_fine_steps_with_uneven_boxes_keep_the_power():
     rng = np.random.default_rng(38)
     ks = np.arange(-9, 9)
     edges = list(ks + 0.5 + np.where(ks % 2 == 0, 0.15, -0.15))           # alternating widths
-    m = fit_noise(_uneven_adc_pieces(rng, edges, -9, n_pieces=30, step_sigma=0.04), FS)
+    m = fit_noise(_uneven_adc_pieces(rng, edges, -9, n_pieces=30, step_sigma=0.04), FS, boxes=True)
     assert m.q_pre_gain == 1.0
     gen = np.concatenate([m.generate_finished(60_000, 1.0, rng) for _ in range(20)])
     assert np.mean(np.abs(gen) ** 2) == pytest.approx(1.0, rel=0.01)
@@ -845,3 +845,64 @@ def test_a_flagged_recording_is_left_out_of_the_pooled_model(tmp_path):
     assert flagged[0] in pooled.info.get("left_out", "")
     assert flagged[0] not in pooled.info["recording"].replace("pooled: ", "").split(", ")
     assert flagged[0] not in rep[rep.model == "pooled"].recording.tolist()
+
+
+# --- review of PR 28: uneven boxes off by default ------------------------------------
+# The rarely used codes of the real receivers are fixed codes across their whole range, not
+# only near zero, and they belong to the 12-bit rounding step. The local uneven boxes also move
+# the noise floor wherever a strong signal is (a clue a detector could learn), so they are
+# experimental and off by default. Rules: the default model's floor outside a message's band
+# moves by at most 0.1 dB with the message present (0 to 20 dB SNR); the same check on a model
+# WITH the boxes must find a shift of more than 0.3 dB (so the check can fail).
+def _floor_db(x):
+    w = 256
+    x = np.asarray(x)[:len(x) // w * w].reshape(-1, w)
+    p = np.mean(np.abs(np.fft.fft(x * np.hanning(w), axis=1)) ** 2, axis=0)
+    f = np.fft.fftfreq(w, 1 / FS) / 1e6
+    away = (np.abs(f) >= 10) & (np.abs(f) <= 25)                     # well outside the message
+    return 10 * np.log10(p[away].mean())
+
+
+@pytest.mark.parametrize("edges", [[-1.5, -0.025, 0.025, 1.5],          # narrow zero box
+                                   [-1.5, -0.9, 0.9, 1.5]])             # wide zero box
+def test_a_message_does_not_move_the_noise_floor(edges):
+    from swarmrf.synthesis import generate_packet
+    rng = np.random.default_rng(40)
+    pieces = _uneven_adc_pieces(rng, edges, -2, n_pieces=20)
+    default, boxed = fit_noise(pieces, FS), fit_noise(pieces, FS, boxes=True)
+    assert default.q_boxes is None and boxed.q_boxes is not None
+    prng = np.random.default_rng(1)
+    msg = np.concatenate([generate_packet(Config(), prng, FS)[0] for _ in range(40)])
+
+    def shifts(m):
+        return [_floor_db(add_noise(msg, snr, np.random.default_rng(5), model=m))
+                - _floor_db(add_noise(np.zeros_like(msg), snr, np.random.default_rng(5), model=m))
+                for snr in (0, 10, 20)]
+
+    assert max(abs(v) for v in shifts(default)) <= 0.1
+    assert max(abs(v) for v in shifts(boxed)) > 0.3
+
+
+def test_default_fit_has_no_uneven_boxes():
+    rng = np.random.default_rng(41)
+    m = fit_noise(_uneven_adc_pieces(rng, [-1.5, -0.025, 0.025, 1.5], -2, n_pieces=20), FS)
+    assert m.q_boxes is None and m.q_pre_gain == 1.0
+    assert m.info["uneven_boxes"] is False and "psd_even" not in m.info
+    assert m.q_step > 0                                              # the even grid stays
+
+
+def test_even_box_copy_is_fair():
+    from swarmrf.noise_model import even_box_copy
+    rng = np.random.default_rng(42)
+    pieces = _uneven_adc_pieces(rng, [-1.5, -0.025, 0.025, 1.5], -2, n_pieces=20)
+    plain, boxed = fit_noise(pieces, FS), fit_noise(pieces, FS, boxes=True)
+    even = even_box_copy(boxed)
+    assert even.q_boxes is None and even.q_pre_gain == 1.0
+    # the spectrum from before the box correction: the same as a fit without boxes
+    assert np.allclose(even.psd, plain.psd, rtol=1e-5)
+    assert not np.allclose(boxed.psd, plain.psd, rtol=1e-3)          # the corrected one differs
+    assert even_box_copy(plain) is plain
+    old = boxed.to_dict()
+    old["info"] = {k: v for k, v in old["info"].items() if k != "psd_even"}
+    with pytest.raises(ValueError, match="refit"):
+        even_box_copy(FittedNoise.from_dict(old))

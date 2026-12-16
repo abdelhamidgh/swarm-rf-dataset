@@ -170,7 +170,8 @@ class FittedNoise:
     dc_bin_hz     bin width of dc_profile
     q_step        converter step in units of the noise rms (0 = no rounding)
     q_offset      [i, q] position of the grid inside one step (0..1)
-    q_boxes       uneven converter boxes near zero (version 3), or None for even boxes:
+    q_boxes       uneven converter boxes near zero (version 3, EXPERIMENTAL and off by default,
+                  see fit_noise), or None for even boxes:
                   {"i": {"kmin": k, "edges": [...]}, "q": {...}}. edges[j] is the boundary
                   between grid values kmin+j and kmin+j+1, in steps; outside the edges the
                   rounding is even. Real converters do not cut their range into exactly equal
@@ -535,7 +536,7 @@ def _match_spectrum(model, segments, fs, target, nfft, seed, rounds=7, max_sampl
 
 
 def fit_noise(segments, fs, nfft=256, win_ms=0.06, remove_lines=False, seed=0,
-              varying_wobble=True, dc=True, steps=True, boxes=True):
+              varying_wobble=True, dc=True, steps=True, boxes=False):
     """Fit a FittedNoise to quiet pieces (list of complex arrays) sampled at `fs`.
 
     remove_lines: also smooth away narrow lines (other signals in the air). The DC
@@ -546,6 +547,14 @@ def fit_noise(segments, fs, nfft=256, win_ms=0.06, remove_lines=False, seed=0,
     dc: also fit the 0 Hz offset and hump (measure_dc). steps: also fit the converter grid
     (measure_steps). Both default on; turn them off for a version-1 style model.
     boxes: also fit the converter's uneven boxes near zero (measure_boxes; needs steps).
+        EXPERIMENTAL, off by default (review of PR 28): the real receivers' rarely used codes
+        are fixed codes across their whole range, not only near zero, so this local copy
+        cannot reproduce them; and because it lowers the noise before rounding and relies on
+        the boxes to add the power back, a strong signal (one of our messages) moves the noise
+        floor around it (simulated: -1.6 to +0.8 dB, against 0 dB with even boxes), which a
+        detector could learn. The converter's codes belong to the 12-bit rounding step
+        (realism.receiver.quantize). When used, the spectrum from before the box correction is
+        kept in info["psd_even"], so a fair even-box version can be made (even_box_copy).
     """
     m = measure_noise(segments, fs, nfft=nfft, win_ms=win_ms)
     psd, line_bins = _remove_lines(m["psd"], keep_dc=False) if remove_lines else \
@@ -595,11 +604,31 @@ def fit_noise(segments, fs, nfft=256, win_ms=0.06, remove_lines=False, seed=0,
         model.info["q_pre_gain"] = model.q_pre_gain
         if model.q_boxes:
             # uneven boxes add more (and not quite flat) rounding noise than the even floor
-            # taken out above: match the finished noise's spectrum to the measured one
+            # taken out above: match the finished noise's spectrum to the measured one. The
+            # even-box spectrum is kept, so a fair even-box version of this model can be made
+            model.info["psd_even"] = [float(v) for v in model.psd]
             model.psd = _match_spectrum(model, segments, fs, psd_measured, nfft, seed + 11)
             model.info["spectrum_matched_after_boxes"] = True
     model.info["uneven_boxes"] = model.q_boxes is not None
     return model
+
+
+def even_box_copy(model):
+    """The same model with even converter boxes, for a FAIR comparison with a model fitted
+    with uneven boxes: its spectrum must be the one from before the box correction (the
+    corrected one is only right together with the uneven boxes; reusing it leaves the even
+    version 0.7-1.4 dB low in the quiet parts of the band). A model without boxes is returned
+    as it is. A model with boxes saved before info["psd_even"] existed cannot be made fair:
+    it stops with a clear error (refit it without --uneven-boxes)."""
+    if model.q_boxes is None:
+        return model
+    psd_even = model.info.get("psd_even")
+    if not psd_even:
+        raise ValueError("this model has uneven boxes but no info['psd_even'] (fitted before it "
+                         "was kept): refit it without --uneven-boxes for an even-box version")
+    d = model.to_dict()
+    d["psd"], d["q_boxes"], d["q_pre_gain"] = list(psd_even), None, 1.0
+    return FittedNoise.from_dict(d)
 
 
 def compare(real, generated):

@@ -1,6 +1,12 @@
 """
 diagnose_amplitude.py
 
+NOTE (review of PR 28, 16 Dec): the "rare value near zero" seen here is one of the real
+receivers' FIXED missing codes, which span their whole range (counted in the raw files), not
+a property of the boxes near zero. The uneven boxes are therefore experimental and off by
+default in noise_model.fit_noise, and the converter's codes belong to the 12-bit rounding step
+(realism.receiver.quantize). This script is kept as a record of the diagnosis.
+
 Why can a classifier tell real quiet noise from fitted noise by its amplitude shape?
 Real noise has flatter tails than the model's: the excess kurtosis of its I samples is
 below 0 on most recordings (down to about -0.9), the model's is about 0. This script

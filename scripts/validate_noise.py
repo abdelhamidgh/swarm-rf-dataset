@@ -38,8 +38,9 @@ sys.path.insert(0, os.getcwd())
 from swarmrf.config import Config                                          # noqa: E402
 from swarmrf.io import load_conditioned, read_catalog                      # noqa: E402
 from swarmrf.noise import awgn                                             # noqa: E402
-from swarmrf.noise_model import (FittedNoise, measure_steps, model_file_name,  # noqa: E402
-                                 quiet_segments, recording_model_names, clean_like_fit)
+from swarmrf.noise_model import (FittedNoise, even_box_copy, measure_steps,  # noqa: E402
+                                 model_file_name, quiet_segments, recording_model_names,
+                                 clean_like_fit)
 from swarmrf.synthesis import generate_packet                              # noqa: E402
 from swarmrf.validation import _features as detector_features              # noqa: E402
 
@@ -49,7 +50,10 @@ KINDS = ["fitted", "fitted_v1", "white"]          # fitted_v1 = the same model w
 
 def without_new_parts(m):
     """The same model as a version-1 model: no 0 Hz offset or hump, no converter steps.
-    A version-2 spectrum has the converter's rounding floor taken out, so put it back."""
+    A version-2 spectrum has the converter's rounding floor taken out, so put it back.
+    A model with the (experimental) uneven boxes first gets its spectrum from before the box
+    correction (noise_model.even_box_copy), or the comparison is unfair to the old model."""
+    m = even_box_copy(m)
     f = getattr(m, "q_step", 0.0) ** 2 / 6
     psd = m.psd * (1 - f) + f if f > 0 else m.psd
     return FittedNoise(psd, m.q_gain, m.iq_phase, m.wobble_sigma, m.wobble_ms, m.fs_hz,

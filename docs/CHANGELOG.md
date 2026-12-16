@@ -1,3 +1,42 @@
+# 2026-12-16 — Uneven converter boxes off by default (review of PR 28, Member 1)
+
+The review found that the cause of the real noise's amplitude shape is broader than "uneven
+boxes near zero": the real receivers have **fixed missing codes across their whole range**
+(counted in the raw files: e.g. codes 12 and 16 rarely used in Inspire 2, Mavic Pro and Mavic 2,
+repeating up to 100-700 codes out). The "value at zero used about 1%" is one of them, sitting
+next to the recording's mean. The local boxes cannot copy that (they cover +-8 steps and
+stretch with the noise level, while the real codes stay fixed), and they add a learnable clue:
+with them, a message moves the noise floor around it.
+
+Agreed split: the 12-bit rounding step (`realism.receiver.quantize`) owns all converter
+behaviour, per recording in absolute codes; the noise model stays out of it.
+
+1. **`fit_noise(..., boxes=False)` by default**: the default model is again the version-2
+   behaviour (even boxes, `q_pre_gain` 1, no extra spectrum matching). The boxes stay as an
+   experimental opt-in (`scripts/fit_noise_model.py --uneven-boxes`; it replaces
+   `--no-uneven-boxes`), described as such in the docstrings, the fit report and the data card.
+2. **Fair baselines**: a model fitted with boxes now keeps its spectrum from before the box
+   correction (`info["psd_even"]`), and `noise_model.even_box_copy` makes the even-box version
+   from it. `even_copy()` (diagnose_detection.py) and `without_new_parts()` (validate_noise.py)
+   use it; they used the box-corrected spectrum, which left the "old" model 0.7-1.4 dB low in
+   the quiet parts of the band. A box model saved before `psd_even` existed stops with a clear
+   error ("refit without --uneven-boxes").
+3. **A test for the shortcut** (`test_a_message_does_not_move_the_noise_floor`): on fake noise
+   from a converter with a narrow and with a wide zero box, a QPSK message (`generate_packet`)
+   at 0 / 10 / 20 dB SNR moves the default model's floor outside its band (10-25 MHz) by at most
+   0.1 dB (seen: within 0.02 dB); the same with the boxes must move it by more than 0.3 dB
+   (seen: -0.44 to -0.59 dB narrow, +0.58 to +0.68 dB wide; the review simulated -0.4 to -0.6
+   and +0.5 to +0.8). Also: a default fit has no boxes; `even_box_copy` gives exactly the
+   spectrum of a fit without boxes. The nine box tests now ask for the boxes explicitly.
+4. **Wording**: with the boxes, the held-out kurtosis match is a consistency check (the fit
+   copies the code counts), not independent evidence; Test A still tells real from fitted
+   noise about 92% of the time, an open limit of the noise model. The three diagnose scripts
+   carry a note that their "rare value near zero" finding is superseded.
+5. **Not in this PR** (a question to the reviewer): with fitted noise and `adc_bits` both on,
+   the 12-bit step rounds the whole stream and `add_noise` rounds each example again through
+   the noise model's `finish()` (on a grid tied to the noise level); a real receiver rounds once.
+   A guard belongs on the quantize side (e.g. the config refusing the combination).
+
 # 2026-12-11 — Level 1 noise: model version 3, uneven converter boxes (Member 1)
 
 1. **Why.** A classifier still told real quiet noise from fitted noise by its amplitude shape

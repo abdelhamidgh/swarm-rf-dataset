@@ -120,9 +120,11 @@ def main(argv=None):
                     help="a 0.06 ms window this many dB above its stretch's median counts as an event")
     ap.add_argument("--no-dc", action="store_true",
                     help="do NOT fit the 0 Hz offset and hump (version-1 behaviour)")
-    ap.add_argument("--no-uneven-boxes", action="store_true",
-                    help="round with even converter boxes (model version 2 behaviour) instead of the "
-                         "uneven boxes measured near zero")
+    ap.add_argument("--uneven-boxes", action="store_true",
+                    help="EXPERIMENTAL: also fit uneven converter boxes near zero. Off by default: it "
+                         "moves the noise floor where a message is (a learnable clue), and the real "
+                         "converter's rare codes span its whole range, which belongs to the 12-bit "
+                         "rounding step (review of PR 28)")
     ap.add_argument("--no-steps", action="store_true",
                     help="do NOT fit the converter (ADC) steps (version-1 behaviour)")
     ap.add_argument("--seed", type=int, default=0)
@@ -166,7 +168,7 @@ def main(argv=None):
                          "check": f"skipped: {clean_ms:.1f} ms of clean quiet time"})
             continue
         model = fit_noise(fit_half, fs, nfft=a.nfft, remove_lines=a.remove_lines, seed=a.seed,
-                          dc=not a.no_dc, steps=not a.no_steps, boxes=not a.no_uneven_boxes)
+                          dc=not a.no_dc, steps=not a.no_steps, boxes=a.uneven_boxes)
         model.info["recording"] = name
         model.info["band_cut"] = not a.keep_band_signals      # the checks clean the real noise the same way
         model.info["band_db"] = a.band_db
@@ -259,7 +261,7 @@ def main(argv=None):
              f"in-air lines {'removed' if a.remove_lines else 'kept'}; 0 Hz offset and hump "
              f"{'NOT fitted' if a.no_dc else 'fitted (offset and jitter in dB of the noise power, hump peak at 14.6 kHz bins)'}; "
              f"converter steps {'NOT fitted' if a.no_steps else 'fitted (step as a share of the noise rms; 0 = no regular grid)'}; "
-             f"uneven converter boxes near zero {'NOT fitted' if (a.no_steps or a.no_uneven_boxes) else 'fitted (how often the real noise uses each value near zero; further out the boxes are even)'}; short "
+             f"uneven converter boxes near zero {'fitted (EXPERIMENTAL: how often the real noise uses each value near zero; further out the boxes are even; it moves the floor where a message is)' if (a.uneven_boxes and not a.no_steps) else 'NOT fitted (even boxes, the default: the converter codes belong to the 12-bit rounding step)'}; short "
              f"transmissions of other radios {'KEPT' if a.keep_events else 'cut out before fitting (a 0.06 ms window more than ' + str(a.event_db) + ' dB above its stretch median, plus one window each side)'}; "
              f"band signals (part of the spectrum switched on, such as a video link the burst detector misses) "
              f"{'KEPT' if a.keep_band_signals else 'cut out first (a band at least 2 MHz wide more than ' + str(a.band_db) + ' dB above the floor, relative to the rest of the band)'}.", "",
@@ -287,7 +289,9 @@ def main(argv=None):
              f"{LIMITS['wobble_p90_abs_diff']} in absolute terms, for calm noise). The wobble strength is drawn anew for every "
              "generated piece from the values measured on the fit half. These limits are our judgement; with "
              "about 15 stretches per half, the spread itself is uncertain. Kurtosis is shown but not scored: "
-             "the model cannot make lighter-than-Gaussian tails.", "",
+             "the model cannot make lighter-than-Gaussian tails. With the experimental uneven boxes the fit "
+             "copies how often each code is used, so a kurtosis match is then a consistency check, not "
+             "independent evidence.", "",
              "| " + " | ".join(cols) + " |", "|" + "---|" * len(cols)]
     for _, r in df.iterrows():
         lines.append("| " + " | ".join(str(r[c]) for c in cols) + " |")

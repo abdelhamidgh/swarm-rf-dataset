@@ -1,6 +1,12 @@
 """
 diagnose_detection.py
 
+NOTE (review of PR 28, 16 Dec): the "rare value near zero" seen here is one of the real
+receivers' FIXED missing codes, which span their whole range (counted in the raw files), not
+a property of the boxes near zero. The uneven boxes are therefore experimental and off by
+default in noise_model.fit_noise, and the converter's codes belong to the 12-bit rounding step
+(realism.receiver.quantize). This script is kept as a record of the diagnosis.
+
 Why are messages a little harder to detect in fitted noise than in real noise at high SNR
 (test B, +20 dB: about 96% against 99.7%) once the model rounds with the converter's uneven
 boxes? Suspected cause: test B's real side adds the message to real noise that is ALREADY
@@ -38,8 +44,8 @@ sys.path.insert(0, os.getcwd())
 
 from swarmrf.config import Config                                              # noqa: E402
 from swarmrf.io import load_conditioned, read_catalog                          # noqa: E402
-from swarmrf.noise_model import (FittedNoise, model_file_name, measure_steps,  # noqa: E402
-                                 recording_model_names, _round_on_grid)
+from swarmrf.noise_model import (FittedNoise, even_box_copy, model_file_name,  # noqa: E402
+                                 measure_steps, recording_model_names, _round_on_grid)
 from swarmrf.synthesis import generate_packet                                  # noqa: E402
 from swarmrf.validation import _features as detector_features                  # noqa: E402
 from validate_noise import unseen_quiet, chunks, real_finish                    # noqa: E402
@@ -49,9 +55,9 @@ FEATURES = ["level (dB)", "power spread", "spectral flatness", "share above 3x m
 
 
 def even_copy(m):
-    d = m.to_dict()
-    d["q_boxes"], d["q_pre_gain"] = None, 1.0
-    return FittedNoise.from_dict(d)
+    """The model with even boxes, made fairly (noise_model.even_box_copy): with the spectrum
+    from before the box correction, not the corrected one (review of PR 28, point 4)."""
+    return even_box_copy(m)
 
 
 def chunk_grid(c):

@@ -175,7 +175,10 @@ def _fitted_limits_text(has_dc, has_steps, has_boxes=False):
                  "  --no-steps, or no regular grid was found), although the real quiet parts are\n"
                  "  coarsely quantised in several recordings.\n")
     if has_steps and has_boxes:
-        text += ("- The rounding copies the real converter's uneven boxes near zero (model version 3):\n"
+        text += ("- EXPERIMENTAL (not the default): the rounding copies the\n"
+                 "  uneven boxes near zero of the real converter (model version 3). It moves the noise\n"
+                 "  floor where a strong signal is, and the real converters' rare codes span their whole\n"
+                 "  range (review of PR 28). What it copies:\n"
                  "  in several recordings the box around zero is very narrow, which gives the\n"
                  "  real quiet parts flatter (or, in the Mavic Mini recordings, spikier) tails\n"
                  "  than Gaussian. Further from zero the boxes are even (see fit_report.md).\n")

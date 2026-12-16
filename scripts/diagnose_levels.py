@@ -1,6 +1,12 @@
 """
 diagnose_levels.py
 
+NOTE (review of PR 28, 16 Dec): the "rare value near zero" seen here is one of the real
+receivers' FIXED missing codes, which span their whole range (counted in the raw files), not
+a property of the boxes near zero. The uneven boxes are therefore experimental and off by
+default in noise_model.fit_noise, and the converter's codes belong to the 12-bit rounding step
+(realism.receiver.quantize). This script is kept as a record of the diagnosis.
+
 The amplitude shape of real quiet noise differs from random (Gaussian) noise in the
 whole band but not in any 3.75 MHz sub-band (diagnose_amplitude.py), and the difference
 is largest in the recordings with coarse converter steps. So it is a property of the
