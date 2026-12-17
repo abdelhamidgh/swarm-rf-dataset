@@ -511,10 +511,12 @@ What the run shows:
 1. Pair 2 (B turned up x2.7, B = INS_0010_02 with a band signal 65% of its quiet time): R3a/R3b/R4 fail by about
    0.5 dB. Cause measured (8.2), argued to come mostly from the R3 test's quiet-time stand-in, not from built data.
 2. The R3a 0.03 dB limit is missed by 0.04 dB on pairs 3 and 5, and R3b's 0.1 dB by 0.001-0.004 dB on pairs 4
-   and 5. These are above the spread of one recording's floor between its two halves (about 0.03 dB, the
-   basis of R3b's limit), so a careful measurement over seconds of data can see them; a model sees one example
-   (a few ms), where the floor's own measuring noise is far larger (not measured here). They are FAILs under the
-   rules as written.
+   and 5. Correction (found after the run, while preparing the PR; no rule changed): 6.1's reason for R3b
+   ("about 3x the spread between M1's two half-recording floors") under-states that spread. In M1's measurement
+   files the two halves of one recording differ by 0.007 to 0.164 dB (RMS 0.08 dB over the 12 recordings;
+   `floor_first_half` vs `floor_second_half`). So R3b's 0.1 dB is about the floor measurement's own
+   repeatability, and misses of 0.001-0.004 dB over it are within that. A model sees one example (a few ms),
+   where the floor's measuring noise is far larger. They are still FAILs under the rules as written.
 3. The background offsets (floor, DC) are the same in examples with and without messages (the re-snap runs
    before messages are added), so these misses are not label clues. They are realism errors of the background.
 4. Three rounds used the same 6 pairs; two method changes followed the data (7, 8). The fresh seed renews the
