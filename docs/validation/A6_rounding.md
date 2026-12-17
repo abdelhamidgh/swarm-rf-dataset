@@ -309,3 +309,53 @@ Options (recommendation first):
 - C: PR 40's factor with re-rounding on A's codes. Simplest, but R8(b) shows it misplaces B's values, and B's
   floor would carry both receivers' rounding (not measured).
 For the deadline (priority 1), A or B keeps the rules intact and can be re-run in one day.
+
+## 7. Option A: the converter files' noise values re-measured (2026-12-17, after section 6's failure)
+
+**Disclosed: this is a measurement change made after seeing the failed real run (section 6.3).** Mohammad chose
+option A. Rules R1-R8 and the re-snap code are **not** changed; only the noise values the factor and the R3a
+prediction read (`noise_mean`, `noise_sd_analog` in each converter file) are measured better.
+
+### 7.1 What changed
+- **Where:** on Member 1's clean windows (the ones `measure_floor` uses: quiet time, at least 16 us from any band
+  signal, 8 us windows), not on "the quietest 10%" of 64-sample windows. Windows far louder than the typical one
+  are left out (M1's whole-window check: > 6 spreads above the median log power). New
+  `converter.clean_windows_of` / `clean_noise`; `scripts/measure_converter.py` does this by default
+  (`--quiet-windows` gives the old values).
+- **How the rounding is taken out:** through the boxes of the recording's own uneven code table: per clean stretch
+  (its own average, as the DC offset drifts) the normal whose rounded values give the stretch's codes, pooled
+  over stretches. Not Sheppard's 1/12. The old values stay in each file under `noise_quiet_windows`.
+- Code table, limits, average and spread used by `normalize`: unchanged (checked identical on all 12 files).
+- **Cross-check of the box formula by simulation** (Mohammad's even-vs-uneven ruler idea, `tests/test_clean_noise.py`):
+  known noise at each recording's own noise centre, rounded once with an even ruler and once with its uneven
+  table: the even ruler gives 1/12 and the uneven table's extra noise equals the formula's on all 12 tables (I and
+  Q, within 1%); and a known-truth recording (uneven table, drifting DC, a few loud packets) gives the noise
+  before rounding back within 1%, where 1/12 over-states it. Kept because the formula now sets the factor.
+
+### 7.2 Check before the re-run: new noise vs Member 1's floor
+Noise power in codes^2 (I+Q, DC removed per stretch) vs M1's `floor_power_no_dc` (same windows, but M1 takes the
+median per frequency, we take the mean of the kept windows):
+
+| recording | M1 (code^2) | old quiet windows | new clean windows | old vs M1 (dB) | new vs M1 (dB) | rounding variance, new (code^2, I+Q) | spread before rounding I / Q, old -> new (codes) |
+|---|---|---|---|---|---|---|---|
+| AIR_0010_00 | 1304.2 | 1328.4 | 1319.3 | +0.08 | +0.05 | (-15.5)* | 25.71/25.83 -> 25.73/25.94 |
+| AIR_0010_01 | 17.89 | 18.69 | 18.20 | +0.19 | +0.07 | 1.05 | 3.08/3.01 -> 2.97/2.89 |
+| DIS_0010_00 | 1469.6 | 1478.5 | 1475.9 | +0.03 | +0.02 | (-0.3)* | 27.14/27.24 -> 27.10/27.24 |
+| DIS_0010_01 | 18.67 | 18.86 | 18.73 | +0.04 | +0.01 | 0.61 | 3.10/3.02 -> 3.06/2.96 |
+| INS_0010_02 | 3.769 | 5.446 | 3.845 | **+1.60** | +0.09 | 1.31 | 1.50/1.74 -> 1.10/1.15 |
+| INS_0010_03 | 3.746 | 3.947 | 3.829 | +0.23 | +0.10 | 1.43 | 1.25/1.49 -> 1.08/1.11 |
+| MIN_0010_00 | 2.985 | 3.171 | 3.009 | +0.26 | +0.03 | 0.62 | 1.10/1.34 -> 1.05/1.13 |
+| MIN_0010_01 | 3.007 | 3.270 | 3.026 | +0.36 | +0.03 | 0.68 | 1.11/1.37 -> 1.05/1.12 |
+| MA1_0010_00 | 3.908 | 4.655 | 3.967 | **+0.76** | +0.07 | 1.47 | 1.39/1.60 -> 1.10/1.14 |
+| MA1_0010_01 | 3.899 | 5.926 | 4.023 | **+1.82** | +0.14 | 1.45 | 1.58/1.81 -> 1.12/1.15 |
+| MAV_0010_00 | 3.856 | 4.213 | 3.928 | +0.39 | +0.08 | 1.44 | 1.31/1.52 -> 1.09/1.14 |
+| MAV_0010_01 | 3.986 | 4.395 | 4.075 | +0.42 | +0.10 | 1.55 | 1.37/1.54 -> 1.10/1.15 |
+
+*On the two high-gain recordings (spread 26-27 codes) rounding is negligible; the small negative value is the
+code table's local scale (box widths near the noise centre average slightly above 1), within 0.05 dB.
+
+The new values agree with M1's floor within 0.01-0.14 dB (old: up to 1.8 dB). The remaining small excess is
+expected from mean vs per-frequency median. On the quiet recordings rounding is about 15-40% of the noise power,
+as found in section 6.4. New analog factor vs PR 40's (power, dB), pairs 1-6: +0.02, +1.58, -0.12, +0.07, -1.02,
+-0.91: different from PR 40 where the two receivers' rounding shares differ, which is the point of the analog
+factor.

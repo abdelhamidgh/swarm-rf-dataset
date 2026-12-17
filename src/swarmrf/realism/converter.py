@@ -131,11 +131,14 @@ def code_widths(codes, window=41, min_count=400, exclude=()):
 
 
 def measure_converter(raw, name="", source_file="", fs=60e6, start_s=0.0, stop_s=None, bits=12,
-                      win=64, strong_db=15.0, min_count=400, rail_min_count=100):
+                      win=64, strong_db=15.0, min_count=400, rail_min_count=100, clean=None):
     """The converter file (dict) of one raw recording (complex64, values code / 2^(bits-1)).
 
     The average and spread are always taken over the WHOLE recording (as normalize does); the code
-    table, limits and quiet-noise values over [start_s, stop_s) only (for held-out checks)."""
+    table, limits and quiet-noise values over [start_s, stop_s) only (for held-out checks).
+    `clean` = clean_windows_of(raw): the noise values are then measured on those windows with the
+    rounding taken out through the boxes (clean_noise); without it, on the quietest windows with
+    Sheppard's 1/12 (the first version: up to 1.7 dB off on some recordings)."""
     scale = 2 ** (bits - 1)
     raw = np.asarray(raw, dtype=np.complex64)
     mean, std = normalization(raw)
@@ -168,6 +171,80 @@ def measure_converter(raw, name="", source_file="", fs=60e6, start_s=0.0, stop_s
             # spread of the smooth noise before rounding (Sheppard: rounding adds 1/12 code^2)
             "noise_sd_analog": float(np.sqrt(max(var - 1 / 12, 0.25 * var))),
         }
+    if clean is not None:
+        # the noise values from Member 1's clean windows, rounding taken out through the boxes
+        # (docs/validation/A6_rounding.md, section 7); the quiet-window values are kept for reference
+        st, rn, w = clean
+        st = np.asarray(st, np.int64) - a
+        sel = (st >= 0) & (st + w <= len(ci))
+        cn = clean_noise(ci, cq, st[sel], np.asarray(rn)[sel], w, Converter(out, name).ch)
+        out["noise_method"] = "clean_windows_through_boxes"
+        out["noise_clean_windows"] = {"n_windows": cn["n_windows"], "n_kept": cn["n_kept"],
+                                      "window_samples": int(w)}
+        for c in ("i", "q"):
+            out[c]["noise_quiet_windows"] = {k: out[c][k] for k in
+                                             ("noise_mean", "noise_sd_codes", "noise_sd_analog")}
+            out[c].update({k: cn[c][k] for k in ("noise_mean", "noise_sd_codes", "noise_sd_analog")})
+            out[c]["rounding_var"] = cn[c]["rounding_var"]
+    else:
+        out["noise_method"] = "quiet_windows_sheppard"
+    return out
+
+
+def clean_windows_of(raw, fs=60e6):
+    """Member 1's clean receiver-noise windows of a recording (the ones measure_floor uses): the
+    recording is conditioned as the pipeline does (normalize, activity mask), its band signals
+    found (find_band), and the quiet time at least 16 us from any band cut into 8 us windows.
+    Returns (starts, run, w): window start samples, the clean stretch each is in, window length."""
+    from ..conditioning import activity_mask, normalize
+    from ..config import Config
+    from .measure import FLOOR_WIN_US, NFFT, _clean_windows, find_band
+    cfg = Config()
+    iq = normalize(np.asarray(raw, dtype=np.complex64))
+    mask = activity_mask(iq, fs, cfg.activity_win_ms, cfg.activity_k)
+    bands = find_band(iq, mask, fs)
+    w = max(NFFT, int(round(FLOOR_WIN_US * 1e-6 * fs)))
+    starts, run = _clean_windows(len(iq), mask, fs, bands["band_on_mask"], bands["band_checked_mask"], w)
+    return starts, run, w
+
+
+def clean_noise(ci, cq, starts, run, w, channels):
+    """The receiver noise before rounding, per channel, measured on clean windows (Member 1's:
+    clean_windows_of) and taken out of the codes THROUGH THE BOXES (the uneven code table), not
+    with Sheppard's 1/12:
+      - windows far louder than the typical one are left out (M1's whole-window check: more than
+        6 spreads above the median log power; another radio's packet nothing flagged);
+      - per clean stretch (its own average: the DC offset drifts), the normal whose values,
+        rounded with this channel's boxes, give the stretch's codes (_segment_prior);
+      - pooled over the stretches, weighted by their length.
+    `channels`: {"i": _Channel, "q": _Channel}. Returns {c: {noise_mean, noise_sd_codes,
+    noise_sd_analog, rounding_var}} plus "n_windows", "n_kept"."""
+    from .measure import FLOOR_DROP_SPREADS
+    starts = np.asarray(starts, np.int64)
+    run = np.asarray(run, np.int64)
+    idx = (starts[:, None] + np.arange(w)[None, :])
+    xi = ci[idx].astype(np.float64)
+    xq = cq[idx].astype(np.float64)
+    p = ((xi - xi.mean(axis=1, keepdims=True)) ** 2 + (xq - xq.mean(axis=1, keepdims=True)) ** 2).mean(axis=1)
+    lp = np.log(p + 1e-300)
+    med = float(np.median(lp))
+    spread = max(1.4826 * float(np.median(med - lp[lp <= med])), 1e-3)
+    keep = lp <= med + FLOOR_DROP_SPREADS * spread
+    rid_w = np.unique(run[keep], return_inverse=True)[1]
+    nrun = int(rid_w.max()) + 1
+    rid = np.repeat(rid_w, w)
+    out = {"n_windows": int(len(starts)), "n_kept": int(keep.sum())}
+    for c, x in (("i", xi[keep].ravel()), ("q", xq[keep].ravel())):
+        mu, sd = _segment_prior(channels[c], x, rid, nrun, 0.0)
+        n_r = np.bincount(rid, minlength=nrun).astype(np.float64)
+        m_r = np.bincount(rid, x, nrun) / n_r
+        v_r = np.bincount(rid, x * x, nrun) / n_r - m_r ** 2
+        var_codes = float(np.sum(n_r * v_r) / n_r.sum())
+        var_an = float(np.sum(n_r * sd ** 2) / n_r.sum())
+        out[c] = {"noise_mean": float(np.sum(n_r * mu) / n_r.sum()),
+                  "noise_sd_codes": float(np.sqrt(var_codes)),
+                  "noise_sd_analog": float(np.sqrt(var_an)),
+                  "rounding_var": var_codes - var_an}
     return out
 
 
