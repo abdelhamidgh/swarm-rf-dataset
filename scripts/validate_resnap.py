@@ -35,7 +35,7 @@ from swarmrf.overlay import overlap_overlay  # noqa: E402
 from swarmrf.realism import MessageChain  # noqa: E402
 from swarmrf.realism.background import build_background  # noqa: E402
 from swarmrf.realism.converter import (GRID_TOL, GRID_SHARE, load_converter,  # noqa: E402
-                                       predicted_noise_ratio, snap_other_recording)
+                                       predicted_noise_terms, snap_other_recording)
 from swarmrf.realism.measure import find_band, floor_details  # noqa: E402
 from swarmrf.realism.params import load_measurements, pair_floor_power  # noqa: E402
 from swarmrf.realism.receiver import quantize  # noqa: E402
@@ -207,13 +207,23 @@ def check_pair(a, b, paths, cfg):
     del before
     gc.collect()
     d1 = floor_of(after, my, fs, bands)
-    r = predicted_noise_ratio(conv_a, conv_b, f)
+    terms = predicted_noise_terms(conv_a, conv_b, f)
+    r = terms["ratio"]
     dc0 = d0["floor_power"] - d0["floor_power_no_dc"]
-    pred = db(d0["floor_power_no_dc"] * r + dc0, d0["floor_power"])
+    # section 8.1: the re-snap moves B's offset (DC) from B's noise centre to A's, so the DC part
+    # is the measured one with the model's change (B's centre out, A's in); the literal 6.1
+    # prediction (DC part held fixed) is reported next to it
+    dc1 = max(dc0 - terms["dc_before"] + terms["dc_after"], 0.0)
+    pred = db(d0["floor_power_no_dc"] * r + dc1, d0["floor_power"])
+    pred_fixed = db(d0["floor_power_no_dc"] * r + dc0, d0["floor_power"])
     meas = db(d1["floor_power"], d0["floor_power"])
     row.update(r3_floor_before=d0["floor_power"], r3_floor_after=d1["floor_power"],
                r3_measured_change_db=meas, r3_predicted_change_db=pred,
                r3a_diff_db=meas - pred, r3b_b_vs_a_db=db(d1["floor_power"], fx),
+               r3_predicted_change_db_dc_fixed=pred_fixed, r3a_diff_db_dc_fixed=meas - pred_fixed,
+               r3_noise_ratio_db=db(r, 1.0), r3_dc_before=dc0, r3_dc_after=d1["floor_power"] - d1["floor_power_no_dc"],
+               r3_dc_after_predicted=dc1, r3_noise_after=d1["floor_power_no_dc"],
+               r3_noise_measured_change_db=db(d1["floor_power_no_dc"], d0["floor_power_no_dc"]),
                r3_pr40_scaled_b_vs_a_db=db(d0["floor_power"] * (fx / fy) / f ** 2, fx),
                r3_quiet_on_grid=st3["on_grid_share"], r3_quiet_runs=st3["n_runs_b"])
     del after, y
@@ -277,7 +287,9 @@ def main():
     ap.add_argument("--work", required=True)
     ap.add_argument("--out", default=os.path.join(ROOT, "docs", "validation", "A6_resnap_evidence.json"))
     ap.add_argument("--keep-work", action="store_true")
+    ap.add_argument("--seed", type=int, default=SEED, help="base seed (pair streams, message build)")
     args = ap.parse_args()
+    globals()["SEED"] = args.seed
     if os.path.exists(args.work):
         raise SystemExit("--work must be a new folder")
     os.makedirs(args.work)

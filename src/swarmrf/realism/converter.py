@@ -478,23 +478,37 @@ def _rounded_moments(ch, mu, sd):
     return m, float(np.sum(p * (ks - m) ** 2))
 
 
-def predicted_noise_ratio(conv_a, conv_b, factor):
+def predicted_noise_ratio(conv_a, conv_b, factor, align_dc=True):
     """Validation (R3a): the predicted ratio of B's noise power (DC left out) after the re-snap
     to before it ("before" = B's codes times `factor`). Model: per channel B's noise before
     rounding is normal(noise_mean, noise_sd_analog) in B's codes; before = its variance after B's
-    boxes times factor^2; after = its variance after mapping to A's codes and A's boxes; I and Q
-    powers added, both in normalized units."""
+    boxes times factor^2; after = its variance after mapping to A's codes (centred where the
+    re-snap puts it) and A's boxes; I and Q powers added, both in normalized units."""
+    return predicted_noise_terms(conv_a, conv_b, factor, align_dc)["ratio"]
+
+
+def predicted_noise_terms(conv_a, conv_b, factor, align_dc=True):
+    """Validation (R3a): the model's terms for B's quiet noise before and after the re-snap, in
+    normalized units: ratio (noise power after / before, DC left out); dc_before (the power of
+    B's average offset in `y x factor`) and dc_after (the power of the average offset after: A's
+    noise centre, plus the shift A's uneven boxes give the average), each summed over I and Q."""
     ua, ub = float(conv_a.scale) * float(conv_a.std), float(conv_b.scale) * float(conv_b.std)
     a = float(factor) * ua / ub                                  # B codes -> A codes
     ma, mb = complex(conv_a.mean), complex(conv_b.mean)
-    before = after = 0.0
+    before = after = dc_before = dc_after = 0.0
     for c, m_a, m_b in (("i", ma.real, mb.real), ("q", ma.imag, mb.imag)):
         chb = conv_b.ch[c]
         mu, sd = chb.noise_mean, chb.noise_sd
-        before += float(factor) ** 2 * _rounded_moments(chb, mu, sd)[1] / ub ** 2
-        mu_a = (mu - m_b * conv_b.scale) * a + m_a * conv_a.scale
-        after += _rounded_moments(conv_a.ch[c], mu_a, a * sd)[1] / ua ** 2
-    return after / before
+        mean_b, var_b = _rounded_moments(chb, mu, sd)
+        before += float(factor) ** 2 * var_b / ub ** 2
+        dc_before += (float(factor) * (mean_b - m_b * conv_b.scale) / ub) ** 2
+        dc_b = mu if align_dc else m_b * conv_b.scale
+        dc_a = conv_a.ch[c].noise_mean if align_dc else m_a * conv_a.scale
+        mu_a = (mu - dc_b) * a + dc_a
+        mean_a, var_a = _rounded_moments(conv_a.ch[c], mu_a, a * sd)
+        after += var_a / ua ** 2
+        dc_after += ((mean_a - m_a * conv_a.scale) / ua) ** 2
+    return {"ratio": after / before, "dc_before": dc_before, "dc_after": dc_after}
 
 
 def _runs(region):
@@ -602,7 +616,7 @@ def _fill(ch, k, mu, sd, fill, rng):
 
 
 def snap_other_recording(background, x, y, mask_x, mask_y, conv_a, conv_b, rng, floor_x=None,
-                         floor_y=None, factor=None, fill="segment"):
+                         floor_y=None, factor=None, fill="segment", align_dc=True):
     """Put recording B's samples of a one_real background onto recording A's 12-bit codes, as if
     A's receiver had recorded them (option 4; docs/validation/A6_rounding.md, section 6).
 
@@ -612,7 +626,8 @@ def snap_other_recording(background, x, y, mask_x, mask_y, conv_a, conv_b, rng, 
       2. B's lost fine value is filled in inside its code's box: a cut normal with the SEGMENT's
          own average and spread (per contiguous run of the B region, per I and Q);
       3. it is scaled by the analog factor (`analog_factor`: A's over B's noise before rounding),
-         not PR 40's sqrt(floor_x / floor_y);
+         not PR 40's sqrt(floor_x / floor_y), with B's receiver offset (DC: its quiet noise's
+         average) taken out and A's put in (section 8);
       4. where both transmit, A's value is added, with A's own fill-in (segment prior of A's
          codes per run of the both region);
       5. the sum is looked up in A's code table, clipped at A's limits and converted back.
@@ -621,8 +636,8 @@ def snap_other_recording(background, x, y, mask_x, mask_y, conv_a, conv_b, rng, 
     background: build_background's one_real output (length n); x, y: recordings A and B
     (normalized, as conditioned); mask_x, mask_y: their activity masks; conv_a, conv_b: their
     Converter objects; rng: numpy Generator (own stream); floor_x, floor_y: optional, only to
-    report PR 40's factor. `factor` and `fill` change the method and exist only for the broken
-    versions of the validation. Returns (stream complex64, stats dict)."""
+    report PR 40's factor. `factor`, `fill` and `align_dc` change the method and exist only for
+    the broken versions of the validation. Returns (stream complex64, stats dict)."""
     if fill not in ("segment", "quiet", "none"):
         raise ValueError(f"unknown fill {fill!r}")
     background = np.asarray(background)
@@ -669,6 +684,7 @@ def snap_other_recording(background, x, y, mask_x, mask_y, conv_a, conv_b, rng, 
     pos_both = np.cumsum(both) - 1                      # index into jdx for samples in both
     ua, ub = float(conv_a.scale) * float(conv_a.std), float(conv_b.scale) * float(conv_b.std)
     ma, mb = complex(conv_a.mean), complex(conv_b.mean)
+    a_codes = f * ua / ub                               # B's codes -> A's codes
     clip_any = 0
     for sl in _chunks(idx.size):
         r = rid[sl]
@@ -676,15 +692,18 @@ def snap_other_recording(background, x, y, mask_x, mask_y, conv_a, conv_b, rng, 
         new = []
         for c, k, (mu, sd), m_a, m_b in (("i", kb[0][sl], prior_b[0], ma.real, mb.real),
                                          ("q", kb[1][sl], prior_b[1], ma.imag, mb.imag)):
+            # the receiver's own constant offset (DC): B's is taken out and A's put in (its quiet
+            # noise's average); without align_dc, B keeps its offset relative to its overall average
+            dc_b = conv_b.ch[c].noise_mean if align_dc else m_b * conv_b.scale
+            dc_a = conv_a.ch[c].noise_mean if align_dc else m_a * conv_a.scale
             vb = _fill(conv_b.ch[c], k, mu[r], sd[r], fill, rng)
-            v = (vb / conv_b.scale - m_b) * float(conv_b.scale) / ub * f * ua   # B, A's code units, no DC
-            v = v + m_a * conv_a.scale                                         # A's DC (only B)
+            v = (vb - dc_b) * a_codes + dc_a                                   # only B: on A's offset
             if bsl.any():
                 p = pos_both[sl][bsl]
                 ra = rid_a[p]
                 mu_a, sd_a = prior_a[0 if c == "i" else 1]
                 va = _fill(conv_a.ch[c], ka[0 if c == "i" else 1][p], mu_a[ra], sd_a[ra], fill, rng)
-                v[bsl] = v[bsl] - m_a * conv_a.scale + va                      # A's own value instead
+                v[bsl] = v[bsl] - dc_a + va                                    # A's own value instead
             ch = conv_a.ch[c]
             kk = ch.code_of(v)
             lo, hi = ch.rails

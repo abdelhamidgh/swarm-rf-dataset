@@ -408,3 +408,66 @@ pass** (first run: 1). B's floor vs A's is now within -0.04 to +0.50 dB (first r
   turned down and its fill-in errors shrink (changes which recording is the background: A1, needs Ahmad);
   (b) accept and document it as a limit (R3b/R4 fail on such pairs); (c) model the I/Q-linked code table (larger
   work, research-level).
+
+## 8. Round 3: DC alignment, pair 2 as a stated limit, method frozen (written before the final run)
+Decision (Mohammad, 2026-12-17): align the receiver offset (DC) and document pair 2 as a limit; keep A/B as
+PR 40 chooses them (A1 unchanged). Both changes below were made **after seeing the data of rounds 1 and 2**
+(sections 6, 7) and are disclosed as such. After this section is committed the method is frozen: one final run
+with a seed never used before, reported whatever it shows; no rule, code or value is changed after it.
+
+### 8.1 What changes
+1. **DC alignment** (`snap_other_recording`, `align_dc=True`, the default). Every receiver adds its own constant
+   offset (DC: leakage of its own oscillator into the mixer), seen as the centre of its quiet noise
+   (`noise_mean`, section 7). Before: B's values were mapped as `(B - B's overall average) x factor + A's overall
+   average`, so B's quiet noise sat at A's *overall* average, a fraction of a code to a few codes away from A's
+   noise centre, and B's own offset (scaled) stayed in. Now: `(B - B's noise centre) x factor + A's noise
+   centre`: B loses its receiver's offset and carries A's, as if A's receiver had recorded it. Where both
+   transmit A's own value is used as before (it already carries A's offset). PR 40's formula has the same
+   offset step at B's burst edges (no rounding involved); the re-snap removes it.
+2. **R3a's prediction, DC part** (amendment to 6.1's wording "the DC part held fixed"; the 0.03 dB limit and
+   every other rule unchanged). With (1) the re-snap moves the offset on purpose, so holding it fixed would test
+   the wrong thing. Predicted DC after = measured DC before - the model's DC before (B's rounded noise centre
+   vs normalize's zero, x factor) + the model's DC after (A's noise centre after A's boxes vs A's zero)
+   (`predicted_noise_terms`). The literal 6.1 prediction (DC held fixed) is still computed and reported next to
+   it (`r3_predicted_change_db_dc_fixed`), so nothing is hidden.
+3. **Tests:** R8's and R6's synthetic truth now carries A's offset (B's true smooth values minus B's true
+   offset, x factor, plus A's true offset). New known-truth test: off-centre bursts make each recording's overall
+   average several codes from its noise centre; after the re-snap B's quiet noise must sit within 0.3 code of
+   A's noise centre and the model's DC terms must match the measured ones within 5%; the old mapping
+   (`align_dc=False`) must fail it (it does). `tests/test_resnap.py`: 22 pass. Full suite: 836 pass, the same
+   24 `test_loudness::test_v1a_snr_comes_back_exactly` failures as on untouched `phaseA`.
+4. **Seed of the final run: 20261217** (never used before; `validate_resnap.py --seed`). It replaces seed 7 in
+   R6's base settings and in every pair stream for this run only. Rounds 1 and 2 used 7.
+
+### 8.2 Pair 2 (DIS_0010_01 / INS_0010_02): reason, with its evidence level
+Diagnostics on rounds 1-2 data (read-only, no new data; run before the final run):
+- **Cause found (measured, not proven by a fix): the fill-in prior of the R3 test is too wide for
+  INS_0010_02.** R3 runs the re-snap on all of B's quiet time (B's activity mask off), and the fill-in prior is fit
+  per quiet stretch. In INS_0010_02 **65%** of that "quiet" time is inside its own band signal (`find_band`'s
+  band-on mask: a weak signal the activity mask does not count as a burst). The per-stretch spreads come out
+  +4.4 to +4.7 dB above the clean-window noise in the file, so inside each code box the filled-in values spread
+  too far. On B's clean samples the filled-in values' variance is **+0.53 dB** above a fill with the
+  clean-window prior; pair 2's R3a misses by +0.5 to +0.6 dB (round 2). B is turned up x2.7 there, so B's
+  noise is far above A's rounding and the error shows almost in full.
+  The other five B recordings: +0.00 (DIS_0010_00, AIR_0010_01), +0.07 (MIN_0010_00), +0.08 (MAV_0010_00),
+  +0.11 dB (MA1_0010_00); smaller, and partly hidden by A's own rounding where B is not turned up.
+- **What it means for the dataset (argued, not tested separately):** in a dataset the re-snap only touches B's
+  bursts (B's mask on); there the prior is the burst's own spread, many codes wide, where the box fill-in is
+  close to exact. The over-wide prior is a property of the R3 test's stand-in (quiet time with a band signal in
+  it), so pair 2's R3a/R3b numbers over-state the error in the built data. Not proven: B's noise under its bursts
+  cannot be measured.
+- **I/Q-linked rounding (my earlier guess): not supported.** On the clean samples Q's odd-code share depends
+  on I's code parity by at most 0.2% (z = +5.3 for INS_0010_02), but the same test with I taken one sample
+  earlier (which breaks any same-sample link) gives the same size (z = +6.9): a slow drift, not a link in the
+  converter. I-Q correlation +0.004 to +0.019 on the six B recordings.
+- **Second, smaller uncertainty (measured):** even with the clean-window prior, the filled-in values of the
+  narrow-noise recordings spread +0.06 to +0.43 dB more than the file's analog spread (INS_0010_02 +0.43,
+  DIS_0010_00 +0.03). So the box model itself is approximate for noise about one code wide, and R3a's 0.03 dB
+  cannot be met there even with a perfect prior.
+- **Not done (would be a further change):** fit the fill-in prior on band-off quiet samples only, or on clean
+  windows. Left for a team decision; pair 2 is kept and stated as a limit.
+
+### 8.3 Expected before the run (so the result can be compared)
+R1, R2, R5, R6, R7 and the smoke build pass. R3a: pairs 1, 3, 5, 6 within 0.03 dB likely, pair 4 uncertain,
+pair 2 fails (8.2). R3b: pair 2 fails, others uncertain (the DC now matches A's; the noise part is unchanged
+from round 2). R4: pair 2 near its 0.5 dB limit.

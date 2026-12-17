@@ -12,7 +12,8 @@ import pytest
 
 from swarmrf.conditioning import normalize
 from swarmrf.realism.converter import (FORMAT, GRID_TOL, Converter, _Channel, analog_factor, normalization,
-                                       predicted_noise_ratio, round_touched, snap_other_recording)
+                                       predicted_noise_ratio, predicted_noise_terms, round_touched,
+                                       snap_other_recording)
 
 SCALE = 2048
 N = 3_000_000
@@ -101,9 +102,9 @@ def pair():
     # the truth: smooth values, true analog factor, rounded once with A's table
     f = analog_factor(conv_a, conv_b)
     ua, ub = SCALE * float(conv_a.std), SCALE * float(conv_b.std)
-    mA, mB = complex(conv_a.mean) * SCALE, complex(conv_b.mean) * SCALE
-    v = (b_s - mB) * (f * ua / ub)
-    v = np.where(mx, a_s + v, v + mA)
+    # each receiver's own offset (DC) is its quiet noise's centre: B's is taken out, A's put in
+    v = (b_s - complex(*DC_B)) * (f * ua / ub)
+    v = np.where(mx, a_s + v, v + complex(*DC_A))
     ti, tq = adc(TABLE_A, v[my])
     return dict(a_s=a_s, b_s=b_s, x=x, y=y, mx=mx, my=my, conv_a=conv_a, conv_b=conv_b, bg=bg,
                 floor_x=floor_x, floor_y=floor_y, s40=s40, f=f, truth=(ti, tq))
@@ -227,8 +228,8 @@ def test_r6_clipping_is_counted(pair):
     # the truth's clipped count (same smooth values, A's table without limits)
     f = analog_factor(conv_a, p["conv_b"])
     ua, ub = SCALE * float(conv_a.std), SCALE * float(p["conv_b"].std)
-    v = (p["b_s"] - complex(p["conv_b"].mean) * SCALE) * (f * ua / ub)
-    v = np.where(p["mx"], p["a_s"] + v, v + complex(conv_a.mean) * SCALE)[p["my"]]
+    v = (p["b_s"] - complex(*DC_B)) * (f * ua / ub)
+    v = np.where(p["mx"], p["a_s"] + v, v + complex(*DC_A))[p["my"]]
     ti, tq = adc(TABLE_A, v)
     for c, t in (("i", ti), ("q", tq)):
         true = int(np.sum((t < rails[0]) | (t > rails[1])))
@@ -381,3 +382,42 @@ def test_run_batch_calls_the_resnap_only_for_one_real_with_rounding(demo, tmp_pa
         assert name_a != name_b and fx is not None and fy is not None
         pair_id = f"{labels['rec_a'].iloc[0]}__{labels['rec_b'].iloc[0]}"
         assert first == np.random.default_rng([assembly.pair_seed(pair_id, cfg.seed), 4]).random()
+
+
+# --- DC alignment (section 8): B carries A's receiver offset, known truth ---------------------
+def test_dc_alignment_puts_b_on_a_noise_centre_known_truth():
+    """Each receiver adds its own constant offset (DC), its quiet noise's centre. Here both
+    recordings' bursts are off-centre, so each one's overall average (normalize's zero) is several
+    codes away from its noise centre. After the re-snap B's quiet noise must sit on A's noise centre
+    (plus the small shift A's uneven boxes give the average), not on A's overall average; and the
+    R3a model's offset term must match what is measured. The old mapping (align_dc=False) must fail."""
+    rng = np.random.default_rng(23)
+    n = 1_000_000
+    dc_a, dc_b = (11.3, 15.7), (40.2, -25.6)
+    a_s = complex(*dc_a) + cnoise(n, rng, SD_A)
+    b_s = complex(*dc_b) + cnoise(n, rng, 1.2)
+    a_s[:300_000] += (30 - 20j) + cnoise(300_000, rng, 10.0)          # off-centre bursts
+    my = np.zeros(n, bool)
+    my[500_000:800_000] = True
+    b_s[my] += (-25 + 35j) + cnoise(300_000, rng, 6.0)
+    conv_a = converter("A", to_raw(*adc(TABLE_A, a_s)), TABLE_A, dc_a, SD_A)
+    conv_b = converter("B", to_raw(*adc(TABLE_B, b_s)), TABLE_B, dc_b, 1.2)
+    y = normalize(to_raw(*adc(TABLE_B, b_s)))
+    assert abs(complex(conv_a.mean) * SCALE - complex(*dc_a)) > 5      # the scenario tells them apart
+    assert abs(complex(conv_b.mean) * SCALE - complex(*dc_b)) > 5
+    quiet = ~my
+    f = analog_factor(conv_a, conv_b)
+    before = (y * np.float32(f)).astype(np.complex64)
+    for align, ok in ((True, True), (False, False)):
+        out, _ = snap_other_recording(before, y, y, np.zeros(n, bool), quiet, conv_a, conv_b,
+                                      np.random.default_rng(5), align_dc=align)
+        ci, cq = conv_a.to_codes(out[quiet])
+        centre = complex(ci.mean(), cq.mean())
+        on_a = abs(centre - complex(*dc_a)) <= 0.3
+        assert on_a == ok, (align, centre)
+        if align:
+            terms = predicted_noise_terms(conv_a, conv_b, f, align_dc=True)
+            z = out[quiet].astype(np.complex128)
+            assert abs(np.abs(z.mean()) ** 2 / terms["dc_after"] - 1) < 0.05
+            zb = before[quiet].astype(np.complex128)
+            assert abs(np.abs(zb.mean()) ** 2 / terms["dc_before"] - 1) < 0.05
