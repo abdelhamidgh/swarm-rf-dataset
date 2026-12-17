@@ -368,3 +368,263 @@ def round_touched(after, before, conv, rng, stats=None, check_n=200_000):
     if stats is not None:
         stats.update(st)
     return out
+
+
+# ---------------------------------------------------------------------------
+# one_real: recording B's samples onto A's codes (docs/validation/A6_rounding.md, section 6)
+# ---------------------------------------------------------------------------
+SNAP_CHUNK = 4_000_000   # region samples handled at once (memory)
+MIN_RUN = 64             # runs shorter than this get at least the quiet noise's spread as prior
+FINE_SD = 4.0            # runs narrower than this (codes) get their prior solved through the boxes
+
+
+def analog_factor(conv_a, conv_b):
+    """The factor that brings B's noise to A's level BEFORE rounding (normalized units): the
+    square root of A's over B's quiet-noise power, from the converter files' `noise_sd_analog`
+    (rounding's 1/12 code^2 taken out), I and Q added, each in its file's normalized units."""
+    def power(conv):
+        u = float(conv.scale) * float(conv.std)
+        return sum((conv.ch[c].noise_sd / u) ** 2 for c in ("i", "q"))
+    return float(np.sqrt(power(conv_a) / power(conv_b)))
+
+
+def _rounded_moments(ch, mu, sd):
+    """Average and variance (code^2) of a normal(mu, sd) value after channel ch's code boxes
+    (exact sums over the boxes; codes of width 0 get nothing)."""
+    from scipy.special import ndtr
+    ks = np.arange(int(np.floor(mu - 9 * sd)) - 2, int(np.ceil(mu + 9 * sd)) + 3)
+    lo, hi, empty = ch.box(ks)
+    p = ndtr((hi - mu) / sd) - ndtr((lo - mu) / sd)
+    p[empty] = 0.0
+    p = p / p.sum()
+    m = float(np.sum(p * ks))
+    return m, float(np.sum(p * (ks - m) ** 2))
+
+
+def predicted_noise_ratio(conv_a, conv_b, factor):
+    """Validation (R3a): the predicted ratio of B's noise power (DC left out) after the re-snap
+    to before it ("before" = B's codes times `factor`). Model: per channel B's noise before
+    rounding is normal(noise_mean, noise_sd_analog) in B's codes; before = its variance after B's
+    boxes times factor^2; after = its variance after mapping to A's codes and A's boxes; I and Q
+    powers added, both in normalized units."""
+    ua, ub = float(conv_a.scale) * float(conv_a.std), float(conv_b.scale) * float(conv_b.std)
+    a = float(factor) * ua / ub                                  # B codes -> A codes
+    ma, mb = complex(conv_a.mean), complex(conv_b.mean)
+    before = after = 0.0
+    for c, m_a, m_b in (("i", ma.real, mb.real), ("q", ma.imag, mb.imag)):
+        chb = conv_b.ch[c]
+        mu, sd = chb.noise_mean, chb.noise_sd
+        before += float(factor) ** 2 * _rounded_moments(chb, mu, sd)[1] / ub ** 2
+        mu_a = (mu - m_b * conv_b.scale) * a + m_a * conv_a.scale
+        after += _rounded_moments(conv_a.ch[c], mu_a, a * sd)[1] / ua ** 2
+    return after / before
+
+
+def _runs(region):
+    """Indices of the True samples of `region`, the run (contiguous stretch) each belongs to,
+    and the number of runs."""
+    idx = np.flatnonzero(region)
+    if idx.size == 0:
+        return idx, np.zeros(0, np.int64), 0
+    new = np.ones(idx.size, bool)
+    new[1:] = np.diff(idx) > 1
+    rid = np.cumsum(new) - 1
+    return idx, rid, int(rid[-1]) + 1
+
+
+def _chunks(n):
+    for s in range(0, n, SNAP_CHUNK):
+        yield slice(s, min(n, s + SNAP_CHUNK))
+
+
+def _read_codes(conv, iq, idx, what):
+    """Whole codes (I, Q) of the samples iq[idx] read with `conv`; raises when they are not on
+    its codes (another recording's file)."""
+    ki = np.empty(idx.size, np.float64)
+    kq = np.empty(idx.size, np.float64)
+    off = 0
+    for sl in _chunks(idx.size):
+        ci, cq = conv.to_codes(iq[idx[sl]])
+        ki[sl], kq[sl] = np.round(ci), np.round(cq)
+        off += int(np.sum((np.abs(ci - ki[sl]) > GRID_TOL) | (np.abs(cq - kq[sl]) > GRID_TOL)))
+    if idx.size and 1 - off / idx.size < GRID_SHARE:
+        raise ValueError(
+            f"snap_other_recording: only {100 * (1 - off / idx.size):.2f}% of {what}'s samples sit on "
+            f"the codes of converter file {conv.recording!r} (need {100 * GRID_SHARE:.2f}%): "
+            "wrong converter file for this recording")
+    return ki, kq
+
+
+def _segment_prior(ch, k, rid, nrun, floor_sd):
+    """Per run: the average and spread of the values before rounding, from the codes' boxes: the
+    smooth value = box centre + an even error inside the box (variance width^2 / 12), so
+    mean = mean of the centres and variance = variance of the centres - mean(width^2) / 12 (for
+    even boxes this is Sheppard's 1/12 code^2; uneven boxes round more coarsely). A run shorter
+    than MIN_RUN samples is too short to tell: its spread is at least `floor_sd` (the recording's
+    own quiet noise: a signal plus noise cannot spread less)."""
+    s0 = np.zeros(nrun)
+    s1 = np.zeros(nrun)
+    s2 = np.zeros(nrun)
+    sw = np.zeros(nrun)
+    for sl in _chunks(k.size):
+        lo, hi, _ = ch.box(k[sl].astype(np.int64))
+        c, w, r = (lo + hi) / 2, hi - lo, rid[sl]
+        s0 += np.bincount(r, minlength=nrun)
+        s1 += np.bincount(r, c, nrun)
+        s2 += np.bincount(r, c * c, nrun)
+        sw += np.bincount(r, w * w, nrun)
+    cnt = np.maximum(s0, 1)
+    mu = s1 / cnt
+    var = np.maximum(s2 / cnt - mu ** 2, 0.0)
+    sd = np.sqrt(np.maximum(var - sw / cnt / 12, 0.25 * var))
+    # narrow runs (a few codes wide, e.g. quiet noise): the "even error inside the box" picture
+    # is rough there, so the normal's mean and spread are solved exactly from the codes' own
+    # mean and variance through the boxes (_rounded_moments)
+    fine = np.flatnonzero((s0 >= MIN_RUN) & (sd < FINE_SD))
+    if fine.size:
+        k1 = np.zeros(nrun)
+        k2 = np.zeros(nrun)
+        for sl in _chunks(k.size):
+            k1 += np.bincount(rid[sl], k[sl], nrun)
+            k2 += np.bincount(rid[sl], k[sl] * k[sl], nrun)
+        m_obs = k1[fine] / cnt[fine]
+        v_obs = np.maximum(k2[fine] / cnt[fine] - m_obs ** 2, 1e-6)
+        m_fit, s_fit = mu[fine].copy(), np.maximum(sd[fine], 0.05)
+        for _ in range(12):
+            m_mod, v_mod = _rounded_moments_many(ch, m_fit, s_fit)
+            m_fit = m_fit + (m_obs - m_mod)
+            s_fit = np.clip(s_fit * np.sqrt(v_obs / np.maximum(v_mod, 1e-9)), 0.05, 1.5 * FINE_SD)
+        mu[fine], sd[fine] = m_fit, s_fit
+    sd = np.where(s0 < MIN_RUN, np.maximum(sd, floor_sd), sd)
+    return mu, np.maximum(sd, 1e-3)
+
+
+def _rounded_moments_many(ch, mu, sd):
+    """_rounded_moments for many (mu, sd) pairs at once (sd < FINE_SD)."""
+    from scipy.special import ndtr
+    half = int(np.ceil(9 * FINE_SD)) + 3
+    ks = np.round(mu)[:, None].astype(np.int64) + np.arange(-half, half + 1)[None, :]
+    lo, hi, empty = ch.box(ks)
+    p = ndtr((hi - mu[:, None]) / sd[:, None]) - ndtr((lo - mu[:, None]) / sd[:, None])
+    p[empty] = 0.0
+    p = p / p.sum(axis=1, keepdims=True)
+    m = np.sum(p * ks, axis=1)
+    return m, np.sum(p * (ks - m[:, None]) ** 2, axis=1)
+
+
+def _fill(ch, k, mu, sd, fill, rng):
+    """The smooth value inside the box of each code k. fill: "segment" (cut normal with the
+    run's own mu, sd: the method), "quiet" (A6's quiet-noise prior) or "none" (the code itself);
+    the last two exist only for the broken versions of the validation (R8)."""
+    if fill == "none":
+        return k.astype(np.float64)
+    if fill == "quiet":
+        return ch.fill_in(k.astype(np.int64), rng)[0]
+    lo, hi, _ = ch.box(k.astype(np.int64))
+    return _cut_normal(lo, hi, mu, sd, rng)
+
+
+def snap_other_recording(background, x, y, mask_x, mask_y, conv_a, conv_b, rng, floor_x=None,
+                         floor_y=None, factor=None, fill="segment"):
+    """Put recording B's samples of a one_real background onto recording A's 12-bit codes, as if
+    A's receiver had recorded them (option 4; docs/validation/A6_rounding.md, section 6).
+
+    B region = where B's mask is on (only B, and both). There, for each sample:
+      1. B's codes are read with B's own converter file `conv_b` (raises when the samples are not
+         on its codes: wrong file);
+      2. B's lost fine value is filled in inside its code's box: a cut normal with the SEGMENT's
+         own average and spread (per contiguous run of the B region, per I and Q);
+      3. it is scaled by the analog factor (`analog_factor`: A's over B's noise before rounding),
+         not PR 40's sqrt(floor_x / floor_y);
+      4. where both transmit, A's value is added, with A's own fill-in (segment prior of A's
+         codes per run of the both region);
+      5. the sum is looked up in A's code table, clipped at A's limits and converted back.
+    Every sample outside the B region is returned bit for bit (it is A's real sample).
+
+    background: build_background's one_real output (length n); x, y: recordings A and B
+    (normalized, as conditioned); mask_x, mask_y: their activity masks; conv_a, conv_b: their
+    Converter objects; rng: numpy Generator (own stream); floor_x, floor_y: optional, only to
+    report PR 40's factor. `factor` and `fill` change the method and exist only for the broken
+    versions of the validation. Returns (stream complex64, stats dict)."""
+    if fill not in ("segment", "quiet", "none"):
+        raise ValueError(f"unknown fill {fill!r}")
+    background = np.asarray(background)
+    n = len(background)
+    x, y = np.asarray(x), np.asarray(y)
+    if len(x) < n or len(y) < n or len(mask_x) < n or len(mask_y) < n:
+        raise ValueError("snap_other_recording: recordings and masks must be at least as long as the "
+                         "background")
+    mx = np.asarray(mask_x, bool)[:n]
+    my = np.asarray(mask_y, bool)[:n]
+    if conv_a.bits != conv_b.bits:
+        raise ValueError("snap_other_recording: A's and B's converter files have different bits")
+    f_analog = analog_factor(conv_a, conv_b)
+    f = f_analog if factor is None else float(factor)
+    out = np.array(background, dtype=np.complex64, copy=True)
+    st = {"n_region": int(my.sum()), "n_only_b": int((my & ~mx).sum()), "n_both": int((my & mx).sum()),
+          "factor_analog": f_analog, "factor_used": f,
+          "factor_pr40": (float(np.sqrt(float(floor_x) / float(floor_y)))
+                          if floor_x is not None and floor_y is not None else None),
+          "factor_codes": f * float(conv_a.std) * conv_a.scale / (float(conv_b.std) * conv_b.scale),
+          "clipped_i": 0, "clipped_q": 0, "clipped": 0, "b_at_own_limits": 0,
+          "on_grid_share": 1.0, "on_empty_code": 0, "n_runs_b": 0, "n_runs_both": 0}
+    idx, rid, nrun = _runs(my)
+    st["n_runs_b"] = nrun
+    if idx.size == 0:
+        return out, st
+
+    # 1. codes (and the per-run priors) of B, and of A where both transmit
+    kb = _read_codes(conv_b, y, idx, f"recording B ({conv_b.recording})")
+    both = mx[idx]
+    jdx, rid_a, nrun_a = _runs(mx & my)                 # same order as idx[both]
+    st["n_runs_both"] = nrun_a
+    ka = _read_codes(conv_a, x, jdx, f"recording A ({conv_a.recording})") if jdx.size else None
+    prior_b = [_segment_prior(conv_b.ch[c], k, rid, nrun, conv_b.ch[c].noise_sd)
+               for c, k in zip("iq", kb)]
+    prior_a = ([_segment_prior(conv_a.ch[c], k, rid_a, nrun_a, conv_a.ch[c].noise_sd)
+                for c, k in zip("iq", ka)]
+               if ka is not None else None)
+    for c, k in zip("iq", kb):
+        lo, hi = conv_b.ch[c].rails
+        st["b_at_own_limits"] += int(np.sum((k <= lo) | (k >= hi)))
+
+    # 2.-5. fill in, scale, add A, A's table, A's limits
+    pos_both = np.cumsum(both) - 1                      # index into jdx for samples in both
+    ua, ub = float(conv_a.scale) * float(conv_a.std), float(conv_b.scale) * float(conv_b.std)
+    ma, mb = complex(conv_a.mean), complex(conv_b.mean)
+    clip_any = 0
+    for sl in _chunks(idx.size):
+        r = rid[sl]
+        bsl = both[sl]
+        new = []
+        for c, k, (mu, sd), m_a, m_b in (("i", kb[0][sl], prior_b[0], ma.real, mb.real),
+                                         ("q", kb[1][sl], prior_b[1], ma.imag, mb.imag)):
+            vb = _fill(conv_b.ch[c], k, mu[r], sd[r], fill, rng)
+            v = (vb / conv_b.scale - m_b) * float(conv_b.scale) / ub * f * ua   # B, A's code units, no DC
+            v = v + m_a * conv_a.scale                                         # A's DC (only B)
+            if bsl.any():
+                p = pos_both[sl][bsl]
+                ra = rid_a[p]
+                mu_a, sd_a = prior_a[0 if c == "i" else 1]
+                va = _fill(conv_a.ch[c], ka[0 if c == "i" else 1][p], mu_a[ra], sd_a[ra], fill, rng)
+                v[bsl] = v[bsl] - m_a * conv_a.scale + va                      # A's own value instead
+            ch = conv_a.ch[c]
+            kk = ch.code_of(v)
+            lo, hi = ch.rails
+            clipped = (kk < lo) | (kk > hi)
+            st[f"clipped_{c}"] += int(clipped.sum())
+            new.append((np.clip(kk, lo, hi), clipped))
+        clip_any += int(np.sum(new[0][1] | new[1][1]))
+        ki, kq = new[0][0], new[1][0]
+        st["on_empty_code"] += int(sum(np.isin(k, list(conv_a.ch[c].empty)).sum()
+                                       for c, k in (("i", ki), ("q", kq)) if conv_a.ch[c].empty))
+        out[idx[sl]] = conv_a.from_codes(ki, kq)
+    st["clipped"] = clip_any
+
+    # self-check: the B region now sits on A's codes
+    off = 0
+    for sl in _chunks(idx.size):
+        ci, cq = conv_a.to_codes(out[idx[sl]])
+        off += int(np.sum((np.abs(ci - np.round(ci)) > GRID_TOL) | (np.abs(cq - np.round(cq)) > GRID_TOL)))
+    st["on_grid_share"] = 1 - off / idx.size
+    return out, st

@@ -160,8 +160,14 @@ refuses it. The fix, `converter.snap_other_recording`, runs right after `build_b
 
 1. Read B's codes with **B's own converter file** (undo `normalize` with B's average and spread).
 2. **Fill in** B's lost fine value inside its code's box: a cut normal with the **segment's own** average and
-   spread (per contiguous run of the region, per I and Q; spread with the rounding's 1/12 code^2 taken out, and
-   never below B's quiet-noise spread). Not A6's quiet-noise prior: inside a burst the values are not noise.
+   spread (per contiguous run of the region, per I and Q). Not A6's quiet-noise prior: inside a burst the
+   values are not noise. *Method detail settled during the synthetic V1 tests, before any real run (the rules
+   did not change):* the first version took the rounding's 1/12 code^2 out of the codes' variance (Sheppard)
+   and kept the spread at least B's quiet-noise spread; with uneven boxes (Q's 0.5/1.5 widths round more
+   coarsely, ~0.145 code^2) that over-estimated the spread and the synthetic R3a check failed (0.034 dB off).
+   Now: mean and spread from the box centres minus mean(width^2)/12; for narrow runs (spread < 4 codes) solved
+   exactly through the boxes (the normal whose rounded mean and variance equal the codes'); only runs shorter
+   than 64 samples get at least B's quiet-noise spread.
 3. Scale by the **analog factor** `f`: the ratio of A's and B's noise spread **before rounding**
    (`noise_sd_analog`, I and Q powers added, each in normalized units with its file's `code_scale` and
    `norm_std`). Not PR 40's `sqrt(floor_A / floor_B)`, which holds each receiver's rounding noise; both factors

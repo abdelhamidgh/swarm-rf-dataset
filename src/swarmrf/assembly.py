@@ -17,7 +17,7 @@ from .overlay import overlap_overlay
 from .realism import MessageChain
 from .realism.background import build_background
 from .realism.params import load_measurements, pair_floor_power
-from .realism.converter import load_converter
+from .realism.converter import load_converter, snap_other_recording
 from .realism.receiver import quantize
 from .synthesis import synthesize_and_insert
 from .traffic import simulate_traffic
@@ -340,6 +340,15 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
         combined = build_background(iq1, iq2, m1, m2, mode, zeroed=combined,
                                     floor_x=meas_a and meas_a["floor_power"],
                                     floor_y=meas_b and meas_b["floor_power"])
+        if mode == "one_real" and cfg.adc_bits:
+            # B's samples onto A's 12-bit codes, as if A's receiver had recorded them
+            # (docs/validation/A6_rounding.md, section 6); quantize's lock then checks them
+            combined, _ = snap_other_recording(
+                combined, iq1, iq2, m1, m2,
+                load_converter(cfg.adc_converter_dir, model_names[i]),
+                load_converter(cfg.adc_converter_dir, model_names[j]),
+                rng=np.random.default_rng([pair_seed(pair_id, cfg.seed), 4]),
+                floor_x=meas_a and meas_a["floor_power"], floor_y=meas_b and meas_b["floor_power"])
         fs = meta["fs_hz"]
         rng = np.random.default_rng(pair_seed(pair_id, cfg.seed))
         # Phase A message chain (realism.chain), with its own random stream so it never
