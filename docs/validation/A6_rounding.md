@@ -142,5 +142,66 @@ V1: PASS. V2-V5: not run yet.
   half-width codes probably depend on I too (a digital correction mixing I into Q), so this is an
   approximation, tested by W. The cause of the empty codes (a digital gain/phase/DC correction after the
   converter, then rounded again) is a hypothesis; we copy the pattern, not the cause.
-- Not covered: recording B's samples where only B transmits sit on B's stretched grid (background step A1,
-  Member 4), not on A's codes. Reported there.
+- Recording B's samples in `one_real` (where B transmits) sat on B's stretched grid, not on A's codes, so
+  `quantize` refused PR 40's background. Fixed by the re-snap, section 6.
+
+## 6. B's samples in `one_real` (re-snap; option 4)
+
+**Pass rules R1-R8 below were written and committed BEFORE the re-snap was run on any real recording.**
+After this commit they do not change; if a rule fails on real data the result is reported as FAIL and the
+team decides (the rule is not loosened after seeing data).
+
+### 6.0 The problem and the fix (short)
+PR 40 (A1 `one_real`, Member 4) builds the pair's background as: A everywhere; where only B transmits,
+`B x s`; where both transmit, `A + B x s`, with `s = sqrt(floor_A / floor_B)`. `B x s` is not on A's 12-bit
+codes (and not on B's either), so A6's lock (`round_touched`: 99.99% of the untouched samples on A's codes)
+refuses it. The fix, `converter.snap_other_recording`, runs right after `build_background` (only with
+`one_real` and `adc_bits` > 0) and makes B's samples look rounded by A's receiver:
+
+1. Read B's codes with **B's own converter file** (undo `normalize` with B's average and spread).
+2. **Fill in** B's lost fine value inside its code's box: a cut normal with the **segment's own** average and
+   spread (per contiguous run of the region, per I and Q; spread with the rounding's 1/12 code^2 taken out, and
+   never below B's quiet-noise spread). Not A6's quiet-noise prior: inside a burst the values are not noise.
+3. Scale by the **analog factor** `f`: the ratio of A's and B's noise spread **before rounding**
+   (`noise_sd_analog`, I and Q powers added, each in normalized units with its file's `code_scale` and
+   `norm_std`). Not PR 40's `sqrt(floor_A / floor_B)`, which holds each receiver's rounding noise; both factors
+   are reported per pair.
+4. Where both transmit, add A's value with A's own fill-in (segment prior of A's codes in that run).
+5. Look the value up in **A's code table** (as `round_touched` does), clip at A's limits, convert back with
+   `from_codes`. Every other sample is returned bit for bit. Own random stream:
+   `default_rng([pair_seed(pair_id, seed), 4])`.
+
+`quantize` and its 99.99% lock are not changed: after the re-snap they must pass and they catch any B sample
+the re-snap missed.
+
+### 6.1 Pass rules
+
+Pairs (real data): the 6 pairs of the A1 validation (PR 40, `scripts/validate_background.py`): A/B =
+AIR_0010_00/DIS_0010_00, DIS_0010_01/INS_0010_02, INS_0010_03/MA1_0010_00, MA1_0010_01/MAV_0010_00,
+MAV_0010_01/MIN_0010_00, MIN_0010_01/AIR_0010_01. "B region" = only-B plus both (B's mask on). Every rule is
+judged per pair; a rule passes only when it passes on all 6 pairs.
+
+| # | Check | Pass rule |
+|---|---|---|
+| R1 | B samples on A's codes | >= 99.99% of the B-region output samples have I and Q within `GRID_TOL` (0.01 code) of a whole code of A |
+| R2 | empty codes | 0 B-region output samples on A's empty codes (width 0), I or Q |
+| R3a | B's noise change | function-level run of the re-snap on **all of B's quiet time** (B's mask off; segments = its quiet runs). "Before" = `y x f` (B's own codes, scaled, not rounded again); "after" = re-snapped. Both measured with `measure_floor` (M1's estimator) with the **same** masks: B's activity mask and `find_band(y, mask_B)`'s band-on and checked masks. Measured change = 10 log10(after / before). Predicted change: per channel a normal `N(noise_mean, noise_sd_analog)` (B's converter file, B codes); its variance after B's code table, times `f^2`, vs its variance after mapping to A's codes and A's code table (exact sums over the code boxes); I and Q powers added (normalized units); the ratio `r` applied to the measured before-floor without its DC part (`floor_power_no_dc`), the DC part held fixed. Pass: abs(measured - predicted) <= **0.03 dB** |
+| R3b | B's floor vs A's | the R3a "after" floor vs A's floor (A's measurement file, `floor_power`, = PR 40's `floor_x`): abs difference <= **0.1 dB** |
+| R4 | A1's own check still passes | PR 40's checks with the re-snap in: sample selection (`np.allclose`) on the **pre**-re-snap output (unchanged); gap floor of the re-snapped output vs A's floor, abs <= 0.5 dB; B's floor after re-snap (R3b's number) vs A's floor, abs <= 0.5 dB; V4b (`both_real` control) PASS |
+| R5 | everything else untouched | 100% of the samples outside the B region (A only, no transmitter) bit-identical to PR 40's output |
+| R6 | clipping | counted per pair: B-region samples clipped at A's limits (I or Q); B-region samples already at B's own measured limits; and, in a message build of the pair (base settings: `one_real`, `snr_mode: floor`, `msg_snr_db` 20, `adc_bits` 12, seed 7, `quantize`'s counts), clipped message values. Clipping **inside** message regions and **outside** them (the B region) are reported separately. FAIL only if the message clip share (clipped I and Q values / all message I and Q values) is above the Clopper-Pearson 95% upper limit of **A's real bursts'** clip share (A's mask on, I and Q values at A's measured limits); everything else is reported only |
+| R7 | wrong B file | the re-snap with another recording's converter file for B stops with an error (also checked on every real pair with A's file given as B's) |
+| R8 | known truth (V1, synthetic) | fake converters for A and B (A6's fake pattern: I every 16th code empty + extras; Q half/1.5 widths); A quiet spread 2.5 codes, B quiet spread 0.8 codes; B burst (+20 dB) partly overlapping an A burst. Truth = B's (and in "both" A's) smooth values, scaled with the true analog factor, rounded once with A's table. Code histograms of the B region, ours vs truth, I and Q each: total-variation distance <= **0.02**, and **no extra empty codes** (0 codes with >= 100 counts in the truth and 0 in ours). Broken versions must FAIL R8: (a) fill-in with A6's quiet-noise prior, (b) PR 40's factor instead of the analog one, (c) no fill-in (plain re-round of B's codes), (d) wrong B file (error) |
+
+Reasons for the numbers (set before running): R1 and R2 are A6's own lock and V1c. R3a: the change is
+expected to be 0.0-0.3 dB (the difference between A's and B's rounding noise); the two floors use the same
+samples, so their noise mostly cancels; 0.03 dB is A6's V1g limit. R3b: 0.1 dB is 5x smaller than A1's own
+0.5 dB rule and about 3x the spread between M1's two half-recording floors. R8: TV 0.02 is about 3x the
+sampling spread of two independent histograms of ~1M samples over ~150 codes; the B spread of 0.8 codes is
+chosen so that PR 40's factor (which holds B's rounding noise) is about 6% off the analog factor, enough to
+show; at the real recordings' spreads (>= 1.1 codes) the two factors differ less, and R3/R4 report it per pair.
+
+### 6.2 Seen before these rules were written (disclosed for fairness)
+PR 40's A1 report (its floors, factors, overlap counts and gap errors on the 6 pairs) and the converter files'
+summary (quiet spreads 1.1-27 codes, limits). **No re-snap result** (on real or on synthetic data) was looked
+at before this commit.
