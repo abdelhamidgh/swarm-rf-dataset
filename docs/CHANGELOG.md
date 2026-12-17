@@ -21,6 +21,12 @@
   within 0.14 dB (was up to 1.8). `tests/test_clean_noise.py` (26) cross-checks the box formula by an even-vs-uneven
   ruler simulation on all 12 tables. Re-run: **still FAIL, 2/6 pairs**; B's floor vs A's -0.04 to +0.50 dB (was up
   to 2.4). Left: a DC shift the R3a prediction leaves out, and pair 2 (B turned up x2.7). Gate report section 7.
+- **Round 3 (Mohammad's choice), disclosed as a post-data change, method frozen before the run:** B's receiver
+  offset (DC) is replaced by A's (`snap_other_recording(align_dc=True)`), R3a's prediction moves the DC the same
+  way (the literal DC-fixed number is still reported). Final run, new seed 20261217: **FAIL, 2/6 pairs** (R3a
+  3/6, R3b 3/6, R4 5/6). Pair 2 kept and stated as a limit: INS_0010_02's band signal (65% of its quiet time)
+  widens the fill-in prior (+0.53 dB, measured before the run); the I/Q-link guess was not supported. Gate report
+  section 8.
 
 ---
 # 2026-12-13 — A2 message loudness (Member 3)

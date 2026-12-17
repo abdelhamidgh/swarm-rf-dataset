@@ -14,6 +14,9 @@ recordings. Not merged into a pass; waiting for a team decision (section 6.5).
 **Option A (section 7, converter noise re-measured, disclosed as a post-data change): still FAIL, 2 of 6 pairs
 pass;** B's floor vs A's now -0.04 to +0.50 dB (was up to 2.4). What is left: a DC shift the R3a prediction leaves
 out, and pair 2 (B turned up x2.7). Decision needed (section 7.5).
+**Round 3, final (section 8: DC alignment, method frozen, new seed 20261217): FAIL, 2 of 6 pairs pass** (R3a 3/6,
+R3b 3/6, R4 5/6). The offset is now predicted well; what is left follows a fill-in prior that is too wide where B's
+quiet time holds a band signal (pair 2: +0.5 dB; pairs 3-5: 0.001-0.04 dB over the limits). Stated limits: 8.5.
 
 ## 0. What the step does (short)
 The real recordings are 12-bit: every value in a DroneDetect `.dat` file is exactly `code / 2048`, with
@@ -471,3 +474,50 @@ Diagnostics on rounds 1-2 data (read-only, no new data; run before the final run
 R1, R2, R5, R6, R7 and the smoke build pass. R3a: pairs 1, 3, 5, 6 within 0.03 dB likely, pair 4 uncertain,
 pair 2 fails (8.2). R3b: pair 2 fails, others uncertain (the DC now matches A's; the noise part is unchanged
 from round 2). R4: pair 2 near its 0.5 dB limit.
+
+### 8.4 Final run (frozen method; seed 20261217; code aaa71d1 + PR 40 a50c1cf merged, not committed, in a temporary copy)
+Numbers: `docs/validation/A6_resnap_evidence_final.json`. "Noise" = M1's floor without DC (`floor_power_no_dc`).
+
+| # | A / B | R3a change measured / predicted (diff) dB | noise part measured / model (dB) | R3a literal 6.1 (DC fixed) diff | R3b B vs A (dB) | R4 | Pair |
+|---|---|---|---|---|---|---|---|
+| 1 | AIR_0010_00 / DIS_0010_00 | +0.011 / +0.011 (+0.000) | -0.049 / -0.049 | +0.060 | +0.035 | PASS | **PASS** |
+| 2 | DIS_0010_01 / INS_0010_02 | -1.053 / -1.616 (**+0.563**) | -1.073 / -1.656 | +0.561 | **+0.524** | FAIL (0.524 > 0.5) | FAIL (R3a, R3b, R4) |
+| 3 | INS_0010_03 / MA1_0010_00 | +0.189 / +0.148 (**+0.041**) | +0.064 / +0.016 | +0.173 | +0.067 | PASS | FAIL (R3a) |
+| 4 | MA1_0010_01 / MAV_0010_00 | +0.030 / +0.005 (+0.025) | -0.006 / -0.036 | +0.066 | **+0.104** | PASS | FAIL (R3b) |
+| 5 | MAV_0010_01 / MIN_0010_00 | +1.122 / +1.082 (**+0.040**) | +1.127 / +1.092 | +0.038 | **+0.101** | PASS | FAIL (R3a, R3b) |
+| 6 | MIN_0010_01 / AIR_0010_01 | +0.830 / +0.830 (+0.000) | +0.824 / +0.824 | +0.011 | -0.083 | PASS | **PASS** |
+
+R1 (100% on A's codes), R2 (0 on empty codes), R5 (bit-identical), R6 (0 clipped message values), R7 (wrong file
+raises) and A1's own parts of R4 (selection, gap floor within 0.016 dB, V4b) pass on 6/6. Smoke build PASS (400
+examples, 189 with messages; `quantize`'s lock passed).
+
+**Verdict: FAIL, 2 of 6 pairs pass** (round 1: 1, round 2: 2). R3a 3/6, R3b 3/6, R4 5/6.
+
+Against 8.3 (written before the run): as expected for R1, R2, R5-R7, the smoke build, pairs 1 and 6 (R3a) and
+pair 2 (all three). Not as expected: pairs 3 and 5 miss R3a by 0.041 and 0.040 dB; pairs 4 and 5 miss R3b by
+0.004 and 0.001 dB (limit 0.1).
+
+What the run shows:
+- **The DC part is now predicted well:** DC after, measured vs model, within 1-4% on pairs 1, 2, 3, 4, 6 (pair 5:
+  measured 3.03e-4, model 2.56e-4). Pair 6, the round-2 worst R3a miss (+0.53 dB), now matches to 0.000 dB.
+- **What is left is the noise part, and it follows the fill-in prior excess measured before the run (8.2):**
+  noise part measured minus model = +0.58 (pair 2; excess 0.53), +0.048 (pair 3; 0.11), +0.035 (pair 5; 0.07),
+  +0.030 (pair 4; 0.08), 0.000 (pair 6; 0.004), 0.000 (pair 1; 0.000). Same order on all six; smaller than the
+  excess where B is not turned up (A's rounding takes part of it). This supports 8.2's cause; it is not a proof
+  (6 points, no fix tested).
+- The literal 6.1 prediction (DC held fixed) would fail pairs 1, 3, 4 as well: the DC does move, by design.
+
+### 8.5 Stated limits (for the team decision and the paper)
+1. Pair 2 (B turned up x2.7, B = INS_0010_02 with a band signal 65% of its quiet time): R3a/R3b/R4 fail by about
+   0.5 dB. Cause measured (8.2), argued to come mostly from the R3 test's quiet-time stand-in, not from built data.
+2. The R3a 0.03 dB limit is missed by 0.04 dB on pairs 3 and 5, and R3b's 0.1 dB by 0.001-0.004 dB on pairs 4
+   and 5. These are above the spread of one recording's floor between its two halves (about 0.03 dB, the
+   basis of R3b's limit), so a careful measurement over seconds of data can see them; a model sees one example
+   (a few ms), where the floor's own measuring noise is far larger (not measured here). They are FAILs under the
+   rules as written.
+3. The background offsets (floor, DC) are the same in examples with and without messages (the re-snap runs
+   before messages are added), so these misses are not label clues. They are realism errors of the background.
+4. Three rounds used the same 6 pairs; two method changes followed the data (7, 8). The fresh seed renews the
+   randomness, not the data. A held-out check (V2) on recordings not used here is still needed.
+5. Not done (would be a fourth change; needs a decision): fit the fill-in prior on band-off quiet samples or
+   clean windows only.
