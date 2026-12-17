@@ -11,6 +11,9 @@ fixed, not the rule. One rule (F) is proposed for a change before any official V
 R7 and R8 pass; R3a fails on 3 pairs, R3b on 5, R4 on 4 (B's noise floor after the re-snap is 0.3-2.4 dB off
 A's). Cause found: the converter files' quiet-noise spread, which sets the factor, is wrong on the low-noise
 recordings. Not merged into a pass; waiting for a team decision (section 6.5).
+**Option A (section 7, converter noise re-measured, disclosed as a post-data change): still FAIL, 2 of 6 pairs
+pass;** B's floor vs A's now -0.04 to +0.50 dB (was up to 2.4). What is left: a DC shift the R3a prediction leaves
+out, and pair 2 (B turned up x2.7). Decision needed (section 7.5).
 
 ## 0. What the step does (short)
 The real recordings are 12-bit: every value in a DroneDetect `.dat` file is exactly `code / 2048`, with
@@ -359,3 +362,49 @@ expected from mean vs per-frequency median. On the quiet recordings rounding is 
 as found in section 6.4. New analog factor vs PR 40's (power, dB), pairs 1-6: +0.02, +1.58, -0.12, +0.07, -1.02,
 -0.91: different from PR 40 where the two receivers' rounding shares differ, which is the point of the analog
 factor.
+
+### 7.3 Re-run with the new files (same script, same rules, same seed)
+Commit c20e781 with PR 40 (a50c1cf) merged, not committed, in a temporary copy. Numbers:
+`docs/validation/A6_resnap_evidence_optionA.json` (the first run's file, `A6_resnap_evidence.json`, is kept).
+
+| # | A / B | factor analog / PR 40 | R3a change measured / predicted (diff) dB | R3b B vs A (dB) | R4 | Pair |
+|---|---|---|---|---|---|---|
+| 1 | AIR_0010_00 / DIS_0010_00 | 0.18429 / 0.18379 | -0.043 / -0.049 (+0.006) | -0.019 | PASS | **PASS** |
+| 2 | DIS_0010_01 / INS_0010_02 | 3.2739 / 2.7303 | -1.074 / -1.683 (**+0.609**) | **+0.504** | FAIL (0.504 > 0.5) | FAIL (R3a, R3b, R4) |
+| 3 | INS_0010_03 / MA1_0010_00 | 1.0215 / 1.0359 | +0.185 / +0.170 (+0.014) | +0.063 | PASS | **PASS** |
+| 4 | MA1_0010_01 / MAV_0010_00 | 0.3416 / 0.3387 | +0.085 / +0.048 (**+0.036**) | **+0.158** | PASS | FAIL (R3a, R3b) |
+| 5 | MAV_0010_01 / MIN_0010_00 | 2.3590 / 2.6530 | +1.143 / +1.019 (**+0.124**) | **+0.123** | PASS | FAIL (R3a, R3b) |
+| 6 | MIN_0010_01 / AIR_0010_01 | 1.7234 / 1.9144 | +0.871 / +0.339 (**+0.533**) | -0.042 | PASS | FAIL (R3a) |
+
+Unchanged from the first run, all PASS on 6/6: R1 (100% on A's codes), R2 (0 on empty codes), R5 (bit-identical),
+R6 (0 clipped message values; same report-only counts as 6.3), R7 (wrong file raises), A1's own parts of R4
+(selection, gap floor within 0.016 dB, V4b). Smoke build PASS (400 examples, `quantize`'s lock passed).
+
+Per rule: R3a **FAIL** (2/6), R3b **FAIL** (3/6), R4 **FAIL** (5/6: pair 2 only, by 0.004 dB). **2 of 6 pairs
+pass** (first run: 1). B's floor vs A's is now within -0.04 to +0.50 dB (first run: -2.42 to +1.11).
+
+### 7.4 What is left (diagnosis after the re-run; no rule or code changed)
+1. **R3a misses are mostly a DC (constant offset) shift the prediction leaves out** (rule: "DC part held fixed").
+   The re-snap puts B's noise around A's **overall** average (normalize's zero), while A's own noise sits around
+   A's **quiet-noise** average; on A's uneven centre codes the rounding then also moves the average. Adding this
+   shift to the same model (diagnostic, from the files) gives pair 6 +0.889 dB (measured +0.871), pair 5 +1.119
+   (+1.143), pairs 1, 3, 4 unchanged; pair 2 -1.596 (measured -1.074: still 0.5 dB off). A check that the noise
+   centre drifting per stretch causes it (my earlier hypothesis for pair 6) was **negative**: a per-stretch
+   prediction gives the same value as the single one (0.345 vs 0.341 dB).
+   Physics: a DC offset belongs to the receiver (its own leakage), so in A's receiver B's signal should carry A's
+   DC, not sit at A's overall average. Today B's bursts sit about 0.3 code off A's noise centre on pair 6: a small
+   DC step at B's burst edges, also present (without rounding) in PR 40's formula.
+2. **Pair 2 has a 0.5 dB excess** that neither the factor nor the DC explains. It is the only pair where B is
+   turned **up** a lot (x2.7 in codes): any error in B's fill-in is multiplied by 7.3 in power. The fill-in
+   assumes I and Q are rounded on separate code tables; A6 already noted Q's table probably depends on I (a
+   digital correction mixing them), so the reconstructed fine values of a quiet recording are approximate. Likely,
+   not proven.
+
+### 7.5 Decision needed
+- **DC alignment (recommended, small):** map B's quiet-noise average onto A's quiet-noise average (B loses its
+  receiver's DC, gains A's), and let R3a's prediction use that same mapping. Physics-based; a method change after
+  seeing data, to be disclosed. Expected to fix pairs 5 and 6 for R3a (diagnostic above), not pair 2.
+- **Pair 2 (B turned up a lot):** (a) choose A as the recording with the smaller noise in codes, so B is always
+  turned down and its fill-in errors shrink (changes which recording is the background: A1, needs Ahmad);
+  (b) accept and document it as a limit (R3b/R4 fail on such pairs); (c) model the I/Q-linked code table (larger
+  work, research-level).

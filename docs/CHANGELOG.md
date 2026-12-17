@@ -15,6 +15,12 @@
   Cause: the converter files' quiet-noise spread (used for the factor) is up to 1.7 dB above M1's floor on some
   recordings, and Sheppard's 1/12 under-states the rounding at the noise centre 4-9x. Needs a team decision
   (section 6.5) before `one_real` + rounding datasets are built.
+- **Option A (Mohammad's choice), disclosed as a post-data change:** the converter files' noise values are now
+  measured on Member 1's clean windows with the rounding taken out through the code boxes
+  (`converter.clean_noise`, `scripts/measure_converter.py`); tables unchanged; new noise agrees with M1's floor
+  within 0.14 dB (was up to 1.8). `tests/test_clean_noise.py` (26) cross-checks the box formula by an even-vs-uneven
+  ruler simulation on all 12 tables. Re-run: **still FAIL, 2/6 pairs**; B's floor vs A's -0.04 to +0.50 dB (was up
+  to 2.4). Left: a DC shift the R3a prediction leaves out, and pair 2 (B turned up x2.7). Gate report section 7.
 
 ---
 # 2026-12-13 — A2 message loudness (Member 3)

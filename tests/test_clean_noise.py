@@ -1,4 +1,4 @@
-﻿"""The converter files' noise values (option A, docs/validation/A6_rounding.md section 7):
+"""The converter files' noise values (option A, docs/validation/A6_rounding.md section 7):
 measured on clean windows with the rounding taken out THROUGH THE BOXES of the uneven code table.
 
 Cross-check of the box formula by direct simulation: known smooth noise rounded once with an even
