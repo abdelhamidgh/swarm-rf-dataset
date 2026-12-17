@@ -1,4 +1,22 @@
 
+# 2026-12-17 — A6: re-snap of recording B in one_real (Member 2)
+
+- Fixes the clash between PR 40 (A1 `one_real`: B's samples scaled by `sqrt(floor_A / floor_B)`) and A6's 12-bit
+  lock (`quantize` needs the background on A's codes). New `converter.snap_other_recording`: where B transmits,
+  B's codes are read with B's converter file, the lost fine value is filled in with the segment's own prior,
+  scaled by the analog factor (noise before rounding), A's value added where both transmit, then looked up in
+  A's code table and clipped at A's limits. Called in `run_batch` right after `build_background`, only with
+  `one_real` and `adc_bits` > 0; `quantize` and its lock are unchanged. Off by default.
+- Pass rules R1-R8 committed before any run (`docs/validation/A6_rounding.md`, section 6). Tests:
+  `tests/test_resnap.py` (21, synthetic R1-R8, broken versions caught). Real-data script:
+  `scripts/validate_resnap.py`; evidence `docs/validation/A6_resnap_evidence.json`.
+- **Real data: FAIL (1/6 pairs).** R1, R2, R5, R6, R7, R8 pass and the smoke build passes `quantize`'s lock, but
+  B's floor after the re-snap is 0.3-2.4 dB off A's (R3b, R4) and the predicted change misses on 3 pairs (R3a).
+  Cause: the converter files' quiet-noise spread (used for the factor) is up to 1.7 dB above M1's floor on some
+  recordings, and Sheppard's 1/12 under-states the rounding at the noise centre 4-9x. Needs a team decision
+  (section 6.5) before `one_real` + rounding datasets are built.
+
+---
 # 2026-12-13 — A2 message loudness (Member 3)
 
 - `realism/loudness.scale_to_snr`: one real positive gain per message so its power is

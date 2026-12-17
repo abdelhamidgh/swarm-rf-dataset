@@ -7,6 +7,11 @@ Owner: Mohammad Ghabboun (Member 2) · V1 run: 2026-12-15 · Commit: 8dc2f66 · 
 (22fcccb) **before** any run. After Member 1 checks them they do not change; if a check fails, the code is
 fixed, not the rule. One rule (F) is proposed for a change before any official V2 run, see section 3.
 
+**Re-snap of B in `one_real` (section 6), 2026-12-17: FAIL on real data (1 of 6 pairs pass).** R1, R2, R5, R6,
+R7 and R8 pass; R3a fails on 3 pairs, R3b on 5, R4 on 4 (B's noise floor after the re-snap is 0.3-2.4 dB off
+A's). Cause found: the converter files' quiet-noise spread, which sets the factor, is wrong on the low-noise
+recordings. Not merged into a pass; waiting for a team decision (section 6.5).
+
 ## 0. What the step does (short)
 The real recordings are 12-bit: every value in a DroneDetect `.dat` file is exactly `code / 2048`, with
 `code` a whole number. Our messages are smooth numbers. `quantize` rounds **only the samples where we added
@@ -211,3 +216,96 @@ show; at the real recordings' spreads (>= 1.1 codes) the two factors differ less
 PR 40's A1 report (its floors, factors, overlap counts and gap errors on the 6 pairs) and the converter files'
 summary (quiet spreads 1.1-27 codes, limits). **No re-snap result** (on real or on synthetic data) was looked
 at before this commit.
+
+### 6.3 Results (2026-12-17)
+
+**Synthetic (V1, `tests/test_resnap.py`, 21 tests pass; code commit 3d06907).** R8: ours vs truth TV distance
+0.0045 (I) / 0.0054 (Q), 0 extra empty codes: PASS. Broken versions all FAIL R8: (a) A6's quiet-noise prior TV
+0.258 / 0.266; (b) PR 40's factor TV 0.0241 / 0.0244 (fails, but only just above 0.02: thin margin);
+(c) no fill-in TV 0.505 / 0.446; (d) wrong B file: error. Synthetic R3a: measured -0.5712 dB, predicted
+-0.5711 dB; B's floor vs A's +0.005 dB. R1, R2, R5, R6 (counts), R7: PASS.
+
+**Real recordings.** Script `scripts/validate_resnap.py` (commit f272bcb) run in a temporary copy with PR 40
+(a50c1cf) merged but not committed (the evidence file says `uncommitted_changes: true` for that reason), seed
+7, the 12 recordings conditioned fresh from the `.dat` files. Numbers: `docs/validation/A6_resnap_evidence.json`.
+
+| # | A / B | only-B / both samples | factor analog / PR 40 (normalized) | R1 on A's codes | R2 empty | R3a change measured / predicted (dB) | R3b B vs A (dB) | R4 gap (dB) | R5 | R6 message clips / A bursts' 95% upper | R7 | Pair |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | AIR_0010_00 / DIS_0010_00 | 16,673,439 / 2,302,561 | 0.18370 / 0.18379 | 100% | 0 | -0.043 / -0.049 (**+0.006**) | **-0.047** | +0.005 | yes | 0 / 0.2686 | yes | **PASS** |
+| 2 | DIS_0010_01 / INS_0010_02 | 12,755,038 / 2,692,567 | 2.3027 / 2.7303 | 100% | 0 | -0.945 / -0.479 (**-0.466**) | **-2.425** | +0.002 | yes | 0 / 5.9e-7 | yes | FAIL (R3a, R3b, R4) |
+| 3 | INS_0010_03 / MA1_0010_00 | 12,593,120 / 1,488,374 | 0.9556 / 1.0359 | 100% | 0 | +0.391 / +0.327 (**+0.064**) | **-0.311** | +0.016 | yes | 0 / 1.5e-7 | yes | FAIL (R3a, R3b) |
+| 4 | MA1_0010_01 / MAV_0010_00 | 10,843,744 / 1,394,797 | 0.4009 / 0.3387 | 100% | 0 | -0.358 / -0.336 (**-0.022**) | **+1.106** | +0.003 | yes | 0 / 1.4e-7 | yes | FAIL (R3b, R4) |
+| 5 | MAV_0010_01 / MIN_0010_00 | 20,542,298 / 2,502,396 | 2.7200 / 2.6530 | 100% | 0 | +0.745 / +0.748 (**-0.002**) | **+0.962** | +0.004 | yes | 0 / 1.4e-7 | yes | FAIL (R3b, R4) |
+| 6 | MIN_0010_01 / AIR_0010_01 | 10,473,146 / 2,670,622 | 1.9077 / 1.9144 | 100% | 0 | +0.709 / +0.329 (**+0.381**) | **+0.679** | -0.012 | yes | 0 / 7.2e-8 | yes | FAIL (R3a, R3b, R4) |
+
+Per rule: **R1 PASS** (100% on A's codes, 6/6), **R2 PASS** (0 on empty codes), **R3a FAIL** (3/6 within
+0.03 dB), **R3b FAIL** (1/6 within 0.1 dB), **R4 FAIL** (A1's own parts pass on 6/6: sample selection on the
+pre-re-snap output, gap floor within 0.016 dB, V4b rises 14.90 / 0.60 / 2.91 / 10.09 / 0.60 / 1.07 dB with errors
+<= 0.215 dB; but B's floor after the re-snap is more than 0.5 dB off A's on pairs 2, 4, 5, 6), **R5 PASS**
+(bit-identical, 6/6), **R6 PASS** (0 clipped message values on every pair; 2.8-4.1M message samples, 206-299
+messages), **R7 PASS** (6/6 raise), **R8 PASS** (synthetic).
+
+R6 counts reported only: B-region samples clipped at A's limits: pair 1 542,040 (all where AIR_0010_00's own
+bursts clip too: its real bursts sit on its limits in 26.8% of their values), other pairs 0. B values already
+at B's own limits: pair 6 83 (AIR_0010_01 touches the nominal -2048 / +2047 a few times), others 0.
+
+**Smoke build** (`run_batch`, `one_real`, `adc_bits` 12, `snr_mode: floor`, 1 pair: DJI_Air_2S#1 +
+Parrot_Disco#1): 400 examples, 179 with messages; `quantize`'s 99.99% lock passed after the re-snap. PASS.
+`quantize`'s lock also passed on all 6 pairs' message builds.
+
+### 6.4 Why R3 and R4 fail (diagnosis after the run; no rule or code changed)
+Computed from the existing files only (converter files, M1's measurement files), no new data:
+
+| recording | M1 floor (code^2, I+Q) | converter quiet variance (code^2) | M1 vs converter (dB) | rounding variance at the noise centre, through the boxes (code^2, I+Q) |
+|---|---|---|---|---|
+| AIR_0010_00 | 1326.9 | 1328.4 | -0.01 | negligible (spread 26 codes) |
+| AIR_0010_01 | 18.02 | 18.69 | -0.16 | 1.05 |
+| DIS_0010_00 | 1475.6 | 1478.5 | -0.01 | negligible (spread 27 codes) |
+| DIS_0010_01 | 19.16 | 18.86 | +0.07 | 0.61 |
+| INS_0010_02 | 3.85 | 5.45 | **-1.51** | 1.23 |
+| INS_0010_03 | 3.90 | 3.95 | -0.05 | 1.44 |
+| MIN_0010_00 | 3.01 | 3.17 | -0.22 | 0.63 |
+| MIN_0010_01 | 3.04 | 3.27 | -0.32 | 0.71 |
+| MA1_0010_00 | 3.94 | 4.66 | **-0.72** | 1.47 |
+| MA1_0010_01 | 3.97 | 5.93 | **-1.74** | 1.37 |
+| MAV_0010_00 | 3.91 | 4.21 | -0.32 | 1.47 |
+| MAV_0010_01 | 4.04 | 4.40 | -0.37 | 1.56 |
+
+1. **The factor's noise values are wrong on the low-noise recordings.** The analog factor uses the converter
+   files' `noise_sd_analog` = sqrt(quiet variance - 1/12). (a) The converter's "quiet" windows (window power
+   below 2x the 10th percentile) still hold other signals on some recordings: their variance is up to 1.7 dB
+   above M1's band-off floor (INS_0010_02, MA1_0010_01, MA1_0010_00). M1's estimator (band-off, per-frequency
+   median) is the better noise measure; this is likely, not proven (other signals in the converter's windows
+   were not looked at directly). (b) Sheppard's 1/12 code^2 per channel (0.17 for I+Q) is far too small at the
+   noise centre, where the uneven codes round with 0.6-1.6 code^2 (estimate through the boxes from the files'
+   mean and variance), i.e. 15-40% of the whole floor of the recordings with a spread of 1.1-1.8 codes. Result:
+   the analog factor is off PR 40's (in power) by +0.00, -1.48, -0.70, +1.46, +0.22, -0.03 dB on pairs 1-6.
+2. **The floor change itself is physics, not a bug.** After the re-snap, B's quiet noise carries A's rounding
+   noise instead of B's own (scaled) rounding noise. On these recordings rounding is a large part of the
+   floor, so B's floor moves by -0.95 to +0.75 dB (R3a measured). With a correct analog factor, B's analog noise
+   plus A's rounding equals A's floor, which is the aim; with the wrong factor (1) the two add up to R3b's
+   -2.4 to +1.1 dB. Pair 1 passes because there rounding is negligible and the files agree with M1 (0.01 dB).
+3. **R3a's prediction** uses the same file values for B's noise. It misses where B's file is far off
+   (pair 2 INS_0010_02, pair 3 MA1_0010_00) and passes on pairs 4 and 5. Pair 6 (B = AIR_0010_01, file only
+   0.16 dB off) misses by 0.38 dB and is **not fully explained**: hypothesis: the prediction holds B's noise at
+   one place, while the real noise centre moves per quiet stretch (DC drift) across MIN_0010_01's very uneven
+   centre codes (code 4 empty, noise average about 2), where the rounding noise depends on the exact place.
+
+**Shortcut risk if used as it is:** with `one_real` + `adc_bits` 12, B's noise level would jump by up to 2.4 dB
+at the edges of B's bursts, a feature a model could learn. Do not build `one_real` + rounding datasets with
+this version. (`one_real` without rounding, PR 40 alone, is not affected.)
+
+### 6.5 Decision needed (nothing changed after the run)
+Options (recommendation first):
+- **A (recommended): fix the noise inputs, not the rules.** Re-measure each converter file's `noise_mean` and
+  `noise_sd_analog` on M1's clean band-off windows, with the rounding taken out through the boxes (as the
+  re-snap's segment prior does) instead of 1/12. R3's rules stay word for word (they name these values). This
+  also fixes A6 `quantize`'s own quiet-noise fill-in prior, which uses the same values (1.5-1.7 dB too wide on
+  INS_0010_02 and MA1_0010_01). Cost: about half a day (measure_converter change, 12 files re-measured, this
+  check and A6 V1 re-run, ~1 h of runs). Risk: a measurement-method change made after seeing data, to be
+  disclosed; Member 1 should agree to share their clean windows. R3b's 0.1 dB is still not certain (point 3).
+- B: take the factor from M1's floors with the box rounding removed, f^2 = (floor_A - q_A) / (floor_B - q_B).
+  Same aim, but it changes the method stated in 6.0 (step 3) after seeing data.
+- C: PR 40's factor with re-rounding on A's codes. Simplest, but R8(b) shows it misplaces B's values, and B's
+  floor would carry both receivers' rounding (not measured).
+For the deadline (priority 1), A or B keeps the rules intact and can be re-run in one day.
