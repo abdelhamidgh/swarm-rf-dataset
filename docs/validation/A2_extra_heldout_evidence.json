@@ -1,0 +1,124 @@
+{
+  "step": "A2 loudness",
+  "practice_run": false,
+  "commit": "b47071c",
+  "date": "2026-12-18T15:35:27.121350+00:00",
+  "target_snr_db": 20.0,
+  "held_out": "second",
+  "seed": 7,
+  "tolerance_db": 0.5,
+  "min_share": 0.95,
+  "recordings": [
+    "AIR_0001_00",
+    "MA1_0001_00"
+  ],
+  "floors": {
+    "AIR_0001_00": 0.0004462709441775514,
+    "MA1_0001_00": 0.030553518851335882
+  },
+  "band_times_known": true,
+  "results": {
+    "v2": {
+      "AIR_0001_00": {
+        "n": 78,
+        "share_within": 0.8333333333333334,
+        "share_ci95": [
+          0.725,
+          0.95
+        ],
+        "median_db": 19.74651209198126,
+        "p05_db": 19.125066545873896,
+        "p95_db": 19.967767829699294,
+        "pass": false,
+        "band_times_known": true
+      },
+      "MA1_0001_00": {
+        "n": 69,
+        "share_within": 0.014492753623188406,
+        "share_ci95": [
+          0.0,
+          0.04285714285714286
+        ],
+        "median_db": 19.017395091907048,
+        "p05_db": 18.168552329861765,
+        "p95_db": 19.414364863316475,
+        "pass": false,
+        "band_times_known": true
+      }
+    },
+    "v4a_floor_x2": {
+      "AIR_0001_00": {
+        "n": 190,
+        "share_within": 0.0,
+        "share_ci95": [
+          0.0,
+          0.0
+        ],
+        "median_db": 22.714266940565267,
+        "p05_db": 22.192533200267345,
+        "p95_db": 22.914461084812608,
+        "pass": false
+      },
+      "MA1_0001_00": {
+        "n": 156,
+        "share_within": 0.038461538461538464,
+        "share_ci95": [
+          0.00625,
+          0.08125
+        ],
+        "median_db": 21.952427627863297,
+        "p05_db": 20.791358200218124,
+        "p95_db": 22.32407308229172,
+        "pass": false
+      }
+    },
+    "v4b_swapped": {
+      "AIR_0001_00": {
+        "n": 190,
+        "share_within": 0.0,
+        "share_ci95": [
+          0.0,
+          0.0
+        ],
+        "median_db": 38.05790092292194,
+        "p05_db": 37.54282259491719,
+        "p95_db": 38.2611645840092,
+        "pass": false,
+        "floor_from": "MA1_0001_00"
+      },
+      "MA1_0001_00": {
+        "n": 156,
+        "share_within": 0.0,
+        "share_ci95": [
+          0.0,
+          0.0
+        ],
+        "median_db": 0.5954032230455493,
+        "p05_db": -1.0627512220708746,
+        "p95_db": 1.2410907487914014,
+        "pass": false,
+        "floor_from": "AIR_0001_00"
+      }
+    },
+    "v4c_fixed": {
+      "AIR_0001_00": {
+        "median_db": 33.2073523669703
+      },
+      "MA1_0001_00": {
+        "median_db": 14.10397618150804
+      }
+    },
+    "v5": {
+      "spread_with_db": 0.7291170000742113,
+      "spread_without_db": 19.10337618546226,
+      "pass": false
+    }
+  },
+  "verdict": {
+    "V2": false,
+    "V4a_fails": true,
+    "V4b_fails": true,
+    "V4c_spread": true,
+    "V5": false
+  }
+}

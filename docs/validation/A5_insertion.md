@@ -47,12 +47,12 @@ Run 15 Dec, `tests/test_a5_insertion.py` (17 tests) + full suite (829 pass) + re
 | V4c time only | a band at other frequencies: time-only says True, the rule says False | must differ | PASS (differs) |
 | V1d placement | every message inside a gap (0.1 ms margin), inside its sender's slot, never two at once; both traffic modes | 100% | PASS |
 | V1e nothing else changes | default builds on our 2 local recordings, both traffic modes: labels identical except `overlaps_band` (now False instead of unknown: the gaps are zero), insertion log identical except the 2 new columns, all 400 IQ files bit-identical; Member 4's audit PASS on the demo build | identical | PASS |
-| V2 real data | not run yet: needs `one_real` (Member 4) and the 12 recordings | reported | open |
+| V2 real data (extra run, 18 Dec; the 12 still to do) | our 2 local hovering recordings, `one_real` with PR 40 + 41 merged in a temporary copy, each recording once as A: band on during the message **89.5%** (AIR, M1's on-time in gaps 82.4%) and **95.0%** (MA1, 84.6%), as expected a little higher (any overlap with a 0.23 ms message counts); band state known for 71–73% of messages (the rest is outside Member 1's checked time → unknown); `overlaps_band` True 0 times: both bands (AIR −18.9…−17.9 MHz, MA1 +3.2…+16.1 MHz) lie outside the message's ±2.1 MHz | reported | consistent |
 
 Effect size of the order fix: up to 0.04 dB on the measured flaws (small, but the SNR is now exact).
 
 ## 4. Verdict
-**V1 PASS, V4 controls behave as required.** V2 open (after `one_real`).
+**V1 PASS, V4 controls behave as required.** V2 (reported, no pass rule) consistent on the extra run; limit: 27–29% of messages get `unknown` because they fall outside Member 1's checked time.
 
 ## 5. Measured vs assumed
 - Measured: band on-times and frequencies (Member 1).

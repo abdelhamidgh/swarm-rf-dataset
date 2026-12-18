@@ -52,8 +52,35 @@ finding), so a floor that includes the band is too high and the local floor jump
 confirms that `floor_power` must be measured with the band OFF and that V2 must judge band-off messages
 only (the script does this automatically once `measure.find_band` exists).
 
+### Extra held-out run (18 Dec): 2 recordings no one tuned on (not the gate's 12)
+`scripts/validate_loudness.py`, same rules, not changed. Data: our 2 local CLEAN **hovering** recordings
+(AIR_0001_00, MA1_0001_00), re-conditioned with the current code; measurement files made with Member 1's
+`measure_recordings.py` (unchanged); `floor_power` = the **first half's** floor, checked on the **second half**;
+band times known (band-off gaps only). Evidence: `A2_extra_heldout_evidence.json`.
+
+| Check | AIR_0001_00 | MA1_0001_00 | Rule | Result |
+|---|---|---|---|---|
+| V2 within ±0.5 dB | 83.3% (CI 72.5–95.0), median 19.75 dB, n = 78 | 1.4% (CI 0–4.3), median 19.02 dB, n = 69 | ≥ 95% | **FAIL** |
+| V4a floor × 2 | 0.0% | 3.8% | must fail | caught |
+| V4b floors swapped | 0.0% | 0.0% | must fail | caught |
+| V5 spread across recordings | with step 0.73 dB, without 19.10 dB | | ≤ 0.5 / ≥ 3 dB | **FAIL** (0.73 > 0.5) |
+
+**Diagnosis (after the run; no rule or code changed).** The step itself is exact (V1). The miss is a
+**definition mismatch**: `floor_power` (Member 1) is the receiver noise only (clean windows: other radios' short
+packets, band signals and DC left out), while the blind estimator measures everything in the gap. In band-off
+gaps of the held-out half, the mean power is above `floor_power` by +0.27 dB (AIR) and +1.14 dB (MA1), about the
+same at every distance from the burst edges (0.1–5 ms), so it is not burst leakage but the short packets of
+other radios that stay in the real gaps. So `msg_snr_db` is the SNR **against the receiver noise**; against the
+whole real background it is about 0.3 dB (AIR) to 1.1 dB (MA1) lower.
+
+**Decision needed (team):** (a) keep SNR = against receiver noise (standard: interference is not noise; report
+the SINR offset per recording) and judge V2 with an estimator that also leaves out other radios (a change after
+the data, to be disclosed); or (b) set the loudness against the whole background (`floor_plain_mean`-like),
+keeping V2 as written. Until then A2's V2 is **FAIL** as written.
+
 ## 4. Verdict
-(pending)
+V1 PASS. V2 and V5 **FAIL as written** on the extra held-out run (definition mismatch, see above); V4 controls
+behave as required. The gate run on the team's 12 recordings is still to do.
 
 ## 5. Measured vs assumed
 - Measured: each recording's noise floor (Member 1); the achieved SNR of every message.
