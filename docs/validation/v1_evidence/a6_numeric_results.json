@@ -1,0 +1,46 @@
+{
+  "check": "A6_numeric",
+  "official": false,
+  "scope": "Local reproduction of original synthetic fixtures",
+  "samples": 4000000,
+  "fixture_seeds": [
+    1,
+    2,
+    3
+  ],
+  "pass": true,
+  "checks": {
+    "V1b_grid": {
+      "value": 7.971706509124488e-06,
+      "limit": 0.001,
+      "pass": true
+    },
+    "V1g_noise": {
+      "value_db": 0.00865265385115066,
+      "limit_db": 0.03,
+      "pass": true
+    },
+    "V1h_distribution_i": {
+      "value": 0.0019302500000000014,
+      "limit": 0.005,
+      "pass": true
+    },
+    "V1h_distribution_q": {
+      "value": 0.0020985000000000153,
+      "limit": 0.005,
+      "pass": true
+    },
+    "negative_plain_empty": {
+      "value": 0.062584,
+      "pass": true
+    },
+    "negative_plain_tv": {
+      "value": 0.0636315,
+      "pass": true
+    },
+    "negative_no_fill": {
+      "value_db": 0.2078618751977075,
+      "pass": true
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "scope": "Preliminary Phase A component tests and saved IQ grid",
+  "v1_gate": {
+    "status": "FAIL",
+    "reason": "Full V1 acceptance checks are not integrated yet"
+  },
+  "dataset": "<DATA_ROOT>\\runner_broken_20261218_221254",
+  "catalog": "<DATA_ROOT>\\conditioned_a1\\corpus_catalog.csv",
+  "checks": {
+    "a4_synthetic": {
+      "status": "BLOCKED",
+      "reason": "Isolated negative control"
+    },
+    "a4_pipeline": {
+      "status": "BLOCKED",
+      "reason": "Missing --a4-work evidence directory"
+    },
+    "a0_known_truth": {
+      "status": "BLOCKED",
+      "reason": "Missing --a0-work evidence directory"
+    },
+    "a5_v1e_local": {
+      "status": "BLOCKED",
+      "reason": "Missing --a5-work evidence directory"
+    },
+    "a6_local_evidence": {
+      "status": "BLOCKED",
+      "reason": "Missing --a6-work evidence directory"
+    },
+    "a1_known_truth": {
+      "status": "PASS"
+    },
+    "a2_known_truth": {
+      "status": "PASS"
+    },
+    "a3_known_truth": {
+      "status": "PASS"
+    },
+    "a3_v1b": {
+      "status": "PASS"
+    },
+    "a3_v1e": {
+      "status": "PASS"
+    },
+    "a3_pipeline": {
+      "status": "BLOCKED",
+      "reason": "A3 validation catalog not provided"
+    },
+    "build_adc_grid": {
+      "status": "FAIL",
+      "config_mismatches": {
+        "adc_bits": {
+          "expected": 12,
+          "actual": 8
+        }
+      }
+    }
+  },
+  "status": "FAIL",
+  "evidence_scope": "Isolated negative control summary",
+  "runner_return_code": 1,
+  "method": {
+    "original_adc_bits": 0,
+    "modified_adc_bits": 8,
+    "required_adc_bits": 12,
+    "unit_checks_mocked": true,
+    "a4_synthetic_mocked": true,
+    "iq_samples_modified": false,
+    "full_unmocked_run": false
+  }
+}
