@@ -769,3 +769,42 @@ def test_band_on_runs_rebuild_the_on_mask():
         rebuilt |= own
     assert np.array_equal(rebuilt, r["band_on_mask"])
     assert find_band(noise, mask, FS)["band_on_runs"] == []
+
+
+# --- clean_windows: public name of the floor's clean windows ---------------------------------
+from swarmrf.realism import measure as _measure  # noqa: E402
+from swarmrf.realism.measure import FLOOR_MARGIN_US, clean_windows  # noqa: E402
+
+
+def test_clean_windows_old_name_is_the_same_function():
+    assert _measure._clean_windows is clean_windows
+
+
+def test_clean_windows_known_truth():
+    fs, w, n = 60e6, 480, 60_000
+    m = int(round(FLOOR_MARGIN_US * 1e-6 * fs))               # 960 samples
+    checked = np.zeros(n, bool)
+    checked[1_000:20_000] = True                               # stretch 0
+    checked[30_000:58_000] = True                              # stretch 1, cut by a band signal
+    band = np.zeros(n, bool)
+    band[40_000:41_000] = True
+    starts, run = clean_windows(n, np.zeros(n, bool), fs, band, checked, w)
+    assert starts.dtype == np.int64 and len(starts) == len(run)
+    # every window whole, inside checked time, and at least the margin from the band signal
+    for s in starts:
+        assert checked[s:s + w].all()
+        assert s + w <= 40_000 - m or s >= 41_000 + m
+    # windows tile each clean stretch from its start, without overlap
+    assert np.all(np.diff(starts) >= w)
+    expect = [(1_000, 20_000), (30_000, 40_000 - m), (41_000 + m, 58_000)]
+    assert sorted(set(run.tolist())) == [0, 1, 2]
+    for r, (a, b) in enumerate(expect):
+        got = starts[run == r]
+        assert got[0] == a and len(got) == (b - a) // w
+
+
+def test_clean_windows_nothing_clean():
+    n = 10_000
+    starts, run = clean_windows(n, np.ones(n, bool), 60e6, None, np.zeros(n, bool), 480)
+    assert len(starts) == 0 and len(run) == 0
+    assert starts.dtype == np.int64
