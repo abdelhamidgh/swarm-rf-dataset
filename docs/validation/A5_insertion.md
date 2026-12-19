@@ -58,3 +58,18 @@ Effect size of the order fix: up to 0.04 dB on the measured flaws (small, but th
 - Measured: band on-times and frequencies (Member 1).
 - Assumed: the message occupies ±(1+β)/2 of its symbol rate around its shifted centre (the RRC pulse's
   bandwidth); a band counts as overlapping if any of its frequencies fall inside that range.
+
+## 6. Change after the data (19 Dec, team decision P4.2), written BEFORE the re-run
+The extra run gave `unknown` for 27–29% of messages although no band of those recordings is ever near the
+message's frequencies. New rule for `overlaps_band`: **frequency first** — if no band of the recording (any
+"on" row, at any time) overlaps the message's frequencies, the answer is **False**, even outside the checked
+time. Only bands that do share frequencies need the time check (as before). `band_on_during_msg` (time only)
+is unchanged. Assumption (stated): `find_band` lists every band a recording has. Disclosed as a change after
+seeing data; the risk is low because this is extra information, not the swarm label.
+
+| Check | Pass rule |
+|---|---|
+| **V1c'** known truth: the 7 old cases (unchanged answers except the one outside the checked time, which becomes False because no band shares its frequencies) + new cases: outside the checked time with a band at the same frequencies elsewhere in time → `None`; outside the checked time, band only at other frequencies → `False`; a recording with no bands at all → `False` everywhere | 100% equal to the known answer |
+| **V4c'** | the old rule (time check first) on the new cases must give a different answer than the truth on at least one case |
+| **V2'** (reported) | re-run on the extra held-out pair: share of `unknown` `overlaps_band` (expected near 0%: both bands are outside ±2.1 MHz) |
+
