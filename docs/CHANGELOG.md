@@ -1,3 +1,4 @@
+
 # 2026-12-16 — A4 receiver flaws: the held-out checks V2-V5 (Member 1)
 
 `scripts/gate_a4_heldout.py`: V2-V5 of `apply_receiver_flaws` (V1 is Member 2's), as agreed in
@@ -39,6 +40,65 @@ section 1c of `docs/validation/A4_receiver_flaws.md`. Report: `docs/validation/A
    0/0 is NaN in its angle check; the scaling itself is exact (to tell Member 3).
 
 
+# 2026-12-15 — A5 chain order + `overlaps_band` label (Member 3)
+
+- Chain order is now frequency shift → receiver flaws → **loudness last**, so the SNR the receiver sees is
+  exactly `msg_snr_db` (the old order was up to 0.04 dB off with the measured filter shapes).
+- New `realism/overlap.py`: every inserted message gets `overlaps_band` (a band signal such as the video
+  link is on at the same time **and** in the same frequencies, from Member 1's band times) and
+  `band_on_during_msg` (time only). Zero gaps → False; `one_real` → A's bands; `both_real` → A's and B's;
+  outside Member 1's checked time → unknown. The label `overlaps_band` comes from it.
+- Validation (pass rules committed first): `docs/validation/A5_insertion.md`, V1 all PASS, V4 controls fail
+  as required; `tests/test_a5_insertion.py` (17). Default builds bit-identical (except `overlaps_band` = False
+  in zero mode). 829 tests pass.
+
+
+---
+
+
+# 2026-12-18 — `measure.clean_windows` made public (Member 1)
+
+- `realism/measure.clean_windows`: the clean receiver-noise windows that `measure_floor` and the
+  flaws' noise correction use (quiet time at least 16 us from any band signal, cut into 8 us
+  windows), now under a public name with its inputs and outputs described. Other steps that
+  need noise values agreeing with the floor (e.g. the converter files' noise in Member 2's
+  re-snap) can use it without relying on a private name.
+- The old name `_clean_windows` stays as an alias of the same function, so existing imports keep
+  working. The code that picks the windows is unchanged: no measured number changes.
+- Tests (`tests/test_measure.py`): the alias is the same function; known truth (windows inside
+  quiet time, at least the margin from a band signal, tiling each clean stretch from its start
+  without overlap, numbered per stretch); nothing clean gives empty int64 arrays.
+
+# 2026-12-17 — A6: re-snap of recording B in one_real (Member 2)
+
+- Fixes the clash between PR 40 (A1 `one_real`: B's samples scaled by `sqrt(floor_A / floor_B)`) and A6's 12-bit
+  lock (`quantize` needs the background on A's codes). New `converter.snap_other_recording`: where B transmits,
+  B's codes are read with B's converter file, the lost fine value is filled in with the segment's own prior,
+  scaled by the analog factor (noise before rounding), A's value added where both transmit, then looked up in
+  A's code table and clipped at A's limits. Called in `run_batch` right after `build_background`, only with
+  `one_real` and `adc_bits` > 0; `quantize` and its lock are unchanged. Off by default.
+- Pass rules R1-R8 committed before any run (`docs/validation/A6_rounding.md`, section 6). Tests:
+  `tests/test_resnap.py` (21, synthetic R1-R8, broken versions caught). Real-data script:
+  `scripts/validate_resnap.py`; evidence `docs/validation/A6_resnap_evidence.json`.
+- **Real data: FAIL (1/6 pairs).** R1, R2, R5, R6, R7, R8 pass and the smoke build passes `quantize`'s lock, but
+  B's floor after the re-snap is 0.3-2.4 dB off A's (R3b, R4) and the predicted change misses on 3 pairs (R3a).
+  Cause: the converter files' quiet-noise spread (used for the factor) is up to 1.7 dB above M1's floor on some
+  recordings, and Sheppard's 1/12 under-states the rounding at the noise centre 4-9x. Needs a team decision
+  (section 6.5) before `one_real` + rounding datasets are built.
+- **Option A (Mohammad's choice), disclosed as a post-data change:** the converter files' noise values are now
+  measured on Member 1's clean windows with the rounding taken out through the code boxes
+  (`converter.clean_noise`, `scripts/measure_converter.py`); tables unchanged; new noise agrees with M1's floor
+  within 0.14 dB (was up to 1.8). `tests/test_clean_noise.py` (26) cross-checks the box formula by an even-vs-uneven
+  ruler simulation on all 12 tables. Re-run: **still FAIL, 2/6 pairs**; B's floor vs A's -0.04 to +0.50 dB (was up
+  to 2.4). Left: a DC shift the R3a prediction leaves out, and pair 2 (B turned up x2.7). Gate report section 7.
+- **Round 3 (Mohammad's choice), disclosed as a post-data change, method frozen before the run:** B's receiver
+  offset (DC) is replaced by A's (`snap_other_recording(align_dc=True)`), R3a's prediction moves the DC the same
+  way (the literal DC-fixed number is still reported). Final run, new seed 20261217: **FAIL, 2/6 pairs** (R3a
+  3/6, R3b 3/6, R4 5/6). Pair 2 kept and stated as a limit: INS_0010_02's band signal (65% of its quiet time)
+  widens the fill-in prior (+0.53 dB, measured before the run); the I/Q-link guess was not supported. Gate report
+  section 8.
+
+---
 # 2026-12-13 — A2 message loudness (Member 3)
 
 - `realism/loudness.scale_to_snr`: one real positive gain per message so its power is

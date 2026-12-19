@@ -21,7 +21,6 @@ Validation (docs/validation/A1_background.md):
 """
 import numpy as np
 
-from ._todo import not_built
 
 
 def build_background(x, y, mask_x, mask_y, mode, zeroed=None, floor_x=None, floor_y=None):
@@ -36,5 +35,44 @@ def build_background(x, y, mask_x, mask_y, mode, zeroed=None, floor_x=None, floo
     if mode == "both_real":
         return (x[:n] + y[:n]).astype(np.complex64)
     if mode == "one_real":
-        not_built("build_background(mode='one_real')", "Member 4")
+        # Validate measured noise powers.
+        for name, floor in (("floor_x", floor_x), ("floor_y", floor_y)):
+            if floor is None or not np.isfinite(floor) or floor <= 0:
+                raise ValueError(f"{name} must be finite and positive")
+
+        if mask_x is None or mask_y is None:
+            raise ValueError("one_real requires both activity masks")
+
+        x = np.asarray(x)
+        y = np.asarray(y)
+        mx = np.asarray(mask_x, dtype=bool)
+        my = np.asarray(mask_y, dtype=bool)
+
+        if any(a.ndim != 1 for a in (x, y, mx, my)):
+            raise ValueError("recordings and masks must be one-dimensional")
+
+        if len(mx) != len(x) or len(my) != len(y):
+            raise ValueError("activity masks must match recording lengths")
+
+        if n > min(len(x), len(y)):
+            raise ValueError("output length exceeds recording lengths")
+
+        # Convert the power ratio to an amplitude ratio.
+        scale = np.sqrt(float(floor_x) / float(floor_y))
+
+        mx = mx[:n]
+        my = my[:n]
+
+        # Keep A as the default real background.
+        out = x[:n].astype(np.complex64, copy=True)
+
+        # Only B transmits: replace A with scaled B.
+        only_b = ~mx & my
+        out[only_b] = y[:n][only_b] * scale
+
+        # Both transmit: preserve real overlap.
+        both = mx & my
+        out[both] += y[:n][both] * scale
+
+        return out
     raise ValueError(f"unknown background mode {mode!r}")

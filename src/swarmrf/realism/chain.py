@@ -1,6 +1,7 @@
 """The message chain: what happens to one message before it is added  (owner: Member 3).
 
-Order: frequency shift (M2) -> loudness (M3) -> receiver flaws (M2).
+Order: frequency shift (M2) -> receiver flaws (M2) -> loudness (M3). The loudness is last
+so the SNR the receiver sees is exactly msg_snr_db (the filter changes the power a little).
 With the default config every step is off and the result is exactly
 `(sqrt(msg_power) * pkt).astype(complex64)`, as before.
 
@@ -55,15 +56,17 @@ class MessageChain:
         shift = self.shift_hz(src_id)           # always before start_phase: the sender's first draw
         phase = self.start_phase(src_id)
         x = apply_freq_shift(pkt, self.fs, shift, phase)
+        # receiver flaws BEFORE the loudness: the receiver's filter changes the message's power a
+        # little, and the SNR is what the receiver sees, so it is set last (A5, docs/validation)
+        x = apply_receiver_flaws(x, self.flaws if self.cfg.apply_receiver_flaws else None, self.fs)
         if self.cfg.snr_mode == "floor":
             x = scale_to_snr(x, self.floor_power, self.cfg.msg_snr_db)
             snr = float(self.cfg.msg_snr_db)
             power = float(self.floor_power * 10 ** (snr / 10))
-        else:
+        else:                               # fixed: the set power (nominal, as before)
             x = self.amp * x
             power = float(self.cfg.msg_power)
             snr = float(10 * np.log10(power / self.floor_power)) if self.floor_power else None
-        x = apply_receiver_flaws(x, self.flaws if self.cfg.apply_receiver_flaws else None, self.fs)
         info = {"msg_power": power, "freq_shift_hz": shift}
         if self.cfg.freq_shift_ppm != 0:
             info["start_phase_rad"] = phase

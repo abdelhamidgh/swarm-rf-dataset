@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
 from swarmrf.io import read_iq_dat                                   # noqa: E402
-from swarmrf.realism.converter import measure_converter, save_converter   # noqa: E402
+from swarmrf.realism.converter import clean_windows_of, measure_converter, save_converter   # noqa: E402
 
 
 def main(argv=None):
@@ -35,6 +35,9 @@ def main(argv=None):
     ap.add_argument("--fs", type=float, default=60e6)
     ap.add_argument("--start-s", type=float, default=0.0, help="code table etc. from this time on")
     ap.add_argument("--stop-s", type=float, default=None, help="... up to this time (default: end)")
+    ap.add_argument("--quiet-windows", action="store_true",
+                    help="old noise values (quietest windows, Sheppard's 1/12) instead of Member 1's "
+                         "clean windows with the rounding taken out through the code boxes")
     a = ap.parse_args(argv)
 
     files = sorted({p for f in a.files for p in (glob.glob(f) or [f])})
@@ -42,8 +45,9 @@ def main(argv=None):
     for path in files:
         name = os.path.splitext(os.path.basename(path))[0]
         raw = read_iq_dat(path)
+        clean = None if a.quiet_windows else clean_windows_of(raw, a.fs)
         d = measure_converter(raw, name=name, source_file=path, fs=a.fs, start_s=a.start_s,
-                              stop_s=a.stop_s)
+                              stop_s=a.stop_s, clean=clean)
         del raw
         save_converter(d, a.out)
         rows.append(d)
@@ -62,8 +66,8 @@ def _summary(rows, path):
          "samples sit on them (else the nominal -2048 / +2047).", "",
          "| recording | measured on (s) | table range I / Q | empty codes I / Q | first empty I codes | "
          "codes narrower than 0.6, I / Q | limits I | limits Q | clipped I / Q (%) | quiet noise mean I / Q | "
-         "quiet noise sd I / Q (codes) |",
-         "|---|---|---|---|---|---|---|---|---|---|---|"]
+         "noise sd I / Q (codes) | noise sd before rounding I / Q (codes) | noise measured on |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for d in rows:
         rng = []
         narrow = []
@@ -79,7 +83,9 @@ def _summary(rows, path):
                  f"{', '.join(str(k) for k in d['i']['empty_codes'][:8])} | {narrow[0]} / {narrow[1]} | "
                  f"{lim('i')} | {lim('q')} | {100 * d['i']['clipped_share']:.3f} / "
                  f"{100 * d['q']['clipped_share']:.3f} | {f(d['i']['noise_mean'])} / {f(d['q']['noise_mean'])} | "
-                 f"{f(d['i']['noise_sd_codes'])} / {f(d['q']['noise_sd_codes'])} |")
+                 f"{f(d['i']['noise_sd_codes'])} / {f(d['q']['noise_sd_codes'])} | "
+                 f"{f(d['i']['noise_sd_analog'])} / {f(d['q']['noise_sd_analog'])} | "
+                 f"{'clean windows (M1), through the boxes' if d.get('noise_method') == 'clean_windows_through_boxes' else 'quietest windows, 1/12'} |")
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(L) + "\n")
     print(f"\nDone. See {path}")

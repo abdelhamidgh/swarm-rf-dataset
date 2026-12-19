@@ -16,8 +16,9 @@ from .noise_model import FittedNoise, model_file_name, recording_model_names
 from .overlay import overlap_overlay
 from .realism import MessageChain
 from .realism.background import build_background
+from .realism.overlap import band_sources, label_overlaps, load_band_times
 from .realism.params import load_measurements, pair_floor_power
-from .realism.converter import load_converter
+from .realism.converter import load_converter, snap_other_recording
 from .realism.receiver import quantize
 from .synthesis import synthesize_and_insert
 from .traffic import simulate_traffic
@@ -340,6 +341,15 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
         combined = build_background(iq1, iq2, m1, m2, mode, zeroed=combined,
                                     floor_x=meas_a and meas_a["floor_power"],
                                     floor_y=meas_b and meas_b["floor_power"])
+        if mode == "one_real" and cfg.adc_bits:
+            # B's samples onto A's 12-bit codes, as if A's receiver had recorded them
+            # (docs/validation/A6_rounding.md, section 6); quantize's lock then checks them
+            combined, _ = snap_other_recording(
+                combined, iq1, iq2, m1, m2,
+                load_converter(cfg.adc_converter_dir, model_names[i]),
+                load_converter(cfg.adc_converter_dir, model_names[j]),
+                rng=np.random.default_rng([pair_seed(pair_id, cfg.seed), 4]),
+                floor_x=meas_a and meas_a["floor_power"], floor_y=meas_b and meas_b["floor_power"])
         fs = meta["fs_hz"]
         rng = np.random.default_rng(pair_seed(pair_id, cfg.seed))
         # Phase A message chain (realism.chain), with its own random stream so it never
@@ -351,6 +361,12 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
         else:                                   # one message in some gaps (coin flip)
             injected, insertions = synthesize_and_insert(combined, gap_list, cfg, rng, fs,
                                                          chain=chain)
+        # A5: does each message overlap a band signal (e.g. a video link) in time and frequency?
+        # (Member 1's band times; unknown without them, False when the gaps are zero)
+        label_overlaps(insertions,
+                       band_sources(mode, load_band_times(cfg.receiver_flaws_dir, model_names[i]),
+                                    load_band_times(cfg.receiver_flaws_dir, model_names[j])),
+                       cfg, fs)
         # the receiver's ADC rounds the TOTAL once (adc_bits 0 = off): only where our messages
         # were added, on recording A's own codes; every real sample stays as recorded
         if cfg.adc_bits:

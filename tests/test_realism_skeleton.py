@@ -50,9 +50,6 @@ def test_known_floor_only_adds_the_snr_to_the_log():
 # --- 2. switched on but not built yet -> NotImplementedError with the owner ---------
 NOT_BUILT = {
 
-    "build_background one_real (Member 4)":
-        lambda: background.build_background(_pkt(), _pkt(), None, None, "one_real",
-                                            zeroed=np.zeros(500, np.complex64)),
 }
 
 
@@ -154,7 +151,7 @@ def test_new_label_columns_and_measurements_never_change_the_stream(catalog, tmp
     assert present.any() and (~present).any()
     assert (lab0.loc[~present, "msg_snr_db"] == "none").all()
     assert (lab0.loc[present, "msg_snr_db"] == "unknown").all()     # floor not known
-    assert lab0.loc[present, "overlaps_band"].isna().all()          # band times not known
+    assert (lab0.loc[present, "overlaps_band"] == False).all()      # zero gaps: no band there (A5)
     # with the (dummy) floor known, only the SNR label changes: same messages, same samples
     assert (lab1.loc[present, "msg_snr_db"].str.split(";").explode() == "33.0").all()
     pd.testing.assert_frame_equal(lab0.drop(columns=["msg_snr_db"]),

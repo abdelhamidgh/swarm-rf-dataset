@@ -49,7 +49,9 @@ def test_v1a_snr_comes_back_exactly(floor, snr_db):
             y = scale_to_snr(scale * x, floor, snr_db)
             assert abs(_snr(y, floor) - snr_db) < 0.01, (name, scale)
             assert len(y) == len(x)
-            ratio = y / (scale * x)                         # one real positive gain
+            nz = np.abs(x) > 0                              # the pulse shape has exact zeros
+            assert np.all(y[~nz] == 0)                      # zeros stay zero
+            ratio = y[nz] / (scale * x[nz])                 # one real positive gain elsewhere
             assert np.all(np.abs(np.angle(ratio)) < 1e-6)
             assert np.ptp(np.abs(ratio)) < 1e-6 * np.abs(ratio).mean()
 
