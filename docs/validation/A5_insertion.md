@@ -69,7 +69,7 @@ seeing data; the risk is low because this is extra information, not the swarm la
 
 | Check | Pass rule |
 |---|---|
-| **V1c'** known truth: the 7 old cases (unchanged answers except the one outside the checked time, which becomes False because no band shares its frequencies) + new cases: outside the checked time with a band at the same frequencies elsewhere in time → `None`; outside the checked time, band only at other frequencies → `False`; a recording with no bands at all → `False` everywhere | 100% equal to the known answer |
+| **V1c'** known truth: the 7 old cases (answers unchanged: the one outside the checked time stays `None`, because band B at −3…+3 MHz does share the centred message's frequencies; corrected 19 Dec before any run, the first text said it would become False) + new cases: outside the checked time with a band at the same frequencies elsewhere in time → `None`; outside the checked time, band only at other frequencies → `False`; a recording with no bands at all → `False` everywhere | 100% equal to the known answer |
 | **V4c'** | the old rule (time check first) on the new cases must give a different answer than the truth on at least one case |
 | **V2'** (reported) | re-run on the extra held-out pair: share of `unknown` `overlaps_band` (expected near 0%: both bands are outside ±2.1 MHz) |
 
