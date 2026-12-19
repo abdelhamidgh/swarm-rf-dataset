@@ -3,7 +3,9 @@
 - Phase A merged into `main` (#45). Status of every step: `docs/validation/PHASE_A_STATUS.md`.
 - Phase B plan (draft for the team): `docs/PHASE_B_PLAN.md` + `docs/Phase_B_Team_Plan.pdf`: layers B1 distance,
   B2 shadowing, B3 fading, B4 echoes, B5 extra noise, B6 Wi-Fi / Bluetooth (real BLUE / WIFI / BOTH recordings),
-  B7 more drones, B8 packet loss; same validation protocol; owners; timeline; design points to agree first.
+  B8 packet loss (B7 more drones moved to a later phase); one-week timeline (20–26 Dec); independent validation
+  (each member's work validated by the next member in a ring, PRs merged only with the validator's approval);
+  the Project-1 report (KASIT handbook, research-based: chapters 1–4) split between the four members.
 
 ---
 
