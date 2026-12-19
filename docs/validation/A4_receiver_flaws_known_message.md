@@ -96,3 +96,7 @@ V1: worst gain error 1.3e-09 (limit 0.0001). Blind measurement on the real messa
 ## Notes
 
 This replaces nothing in the held-out check (A4_receiver_flaws_heldout.md); it adds that the step applies exactly the file's values to the real protocol messages, whatever they hold. It is an algebra check: the step is linear in the message and its conjugate, so there is no real-vs-real spread (V2, V3, V5 do not apply). The tolerances were set on made-up flaws before these rules (float32 output). Exploratory numbers seen before: the messages' own blind mirror 0.0157 (16 Dec).
+
+## Independent validation
+
+Validated by Ahmad Milhem, 2026-12-19, commit f147d5f, reproduced: yes. Pass rules and mathematical formulation reviewed. All 6 unit tests and 11 recording profiles passed, all 33 negative controls were caught, and the evidence was reproduced exactly.
