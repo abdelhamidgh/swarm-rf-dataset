@@ -1,0 +1,95 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{mathptmx}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{titlesec}
+\usetikzlibrary{arrows.meta,positioning}
+
+\titleformat{\section}{\large\bfseries\color{blue!45!black}}{}{0em}{}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+\newcommand{\done}{\textcolor{green!45!black}{\textbf{[done]}}}
+\newcommand{\wip}{\textcolor{orange!80!black}{\textbf{[in progress]}}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Synthetic Multi-Drone RF Dataset}\\[3pt]
+{\large Progress Update --- Version One}
+\end{center}
+\vspace{2pt}\hrule\vspace{8pt}
+
+\section{Status at a glance}
+The pipeline is \textbf{implemented end to end and running on real data}
+(DJI Mavic Air + Mavic Pro). A single run produced \textbf{249 silent gaps},
+\textbf{$\sim$100 injected inter-drone messages}, and \textbf{400 labeled
+examples}, with full ground-truth logs.
+
+\begin{center}
+\begin{tikzpicture}[node distance=3.2mm,
+  b/.style={draw=blue!55!black,fill=blue!6,rounded corners,inner sep=4pt,
+            font=\footnotesize\bfseries,text width=2.0cm,align=center,minimum height=1cm},
+  a/.style={-{Stealth[length=2mm]},thick}]
+  \node[b](1){Condition};
+  \node[b,right=of 1](2){TDMA\\overlay};
+  \node[b,right=of 2](3){Find\\gaps};
+  \node[b,right=of 3](4){Protocol\\+ inject};
+  \node[b,right=of 4](5){Assemble\\+ label};
+  \draw[a](1)--(2);\draw[a](2)--(3);\draw[a](3)--(4);\draw[a](4)--(5);
+\end{tikzpicture}
+\end{center}
+
+\section{The pipeline --- what each step does and its status}
+\textbf{Input:} two real single-drone recordings.
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=5pt]
+  \item \textbf{Conditioning} \done\\
+        Read each recording and detect, sample by sample, when the drone is
+        actually transmitting versus silent. Produces a clean signal plus an
+        on/off ``activity mask''.
+  \item \textbf{TDMA overlay} \done\\
+        Force the two drones to take strict, non-overlapping turns on one shared
+        channel (drone A in odd time-slots, drone B in even), then add them into a
+        single stream. Verified: 249 gaps, matching the earlier hand-built result.
+  \item \textbf{Gap identification} \done\\
+        Locate every stretch where neither drone is transmitting. These silent
+        gaps are the only places a synthetic message may be inserted.
+  \item \textbf{Inter-drone protocol \& injection} \done\\
+        The messages are not random noise --- they follow a small, purpose-built
+        protocol with \textbf{five message types}: \emph{beacon} (``I am here''),
+        \emph{acknowledgement}, \emph{position report}, \emph{collision warning},
+        and \emph{task assignment}. Each message has a header (type, sender,
+        receiver, sequence number), a payload, and a checksum, and is sent with a
+        short sync preamble followed by a few repeats for reliability --- sized so
+        every message lands at a consistent on-air length ($\sim$0.2\,ms). These
+        messages are turned into real radio waveforms and injected into
+        \emph{some} of the gaps (not all) at varying signal strengths, so the data
+        contains both ``message present'' and ``message absent'' cases. Every
+        insertion is logged as ground truth.
+  \item \textbf{Assembly \& labeling} \done\\
+        Slice the whole stream into short fixed-length examples, each labeled with
+        which drone(s) are active and whether a hidden inter-drone message is
+        present. Multiple drone pairs are merged into one dataset, tracking which
+        recording each example came from.
+\end{enumerate}
+
+\textbf{Output:} labeled examples + \texttt{labels.csv}, \texttt{insertion\_log.csv}
+(ground truth), \texttt{metadata.json}, and \texttt{DATA\_CARD.md}.
+
+\section{Evidence (real sample)}
+Left: a gap with an injected inter-drone message (note the narrow, structured
+band). Right: an empty gap. This is the difference a detector must learn.
+\begin{center}
+\includegraphics[width=0.9\linewidth]{spectrogram_present_vs_absent.png}
+\end{center}
+
+\section{Next step}
+Add more clean recordings so the dataset covers several different drone pairs, then
+run the pipeline at scale to produce the final large dataset.
+
+\end{document}

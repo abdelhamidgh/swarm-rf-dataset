@@ -103,3 +103,23 @@ change made after seeing data; it comes **before** the official run on the team'
 
 The SNR in the labels (`msg_snr_db`) is over the **full 60 MHz**; this is stated in the data card.
 
+### 6.1 Result of V2'/V5' (19 Dec), extra held-out pair (the 12 still to do)
+Same 2 local hovering recordings as section 3 (so **not new data**: they were seen in section 3 before these
+rules were written; the official run on the team's 12 is the gate). Loudness from `floor_first_half`, checked on
+the second half. Script `scripts/validate_loudness.py` (commit 87af00f). Evidence: `A2_v2prime_extra_evidence.json`.
+
+| Check | AIR_0001_00 | MA1_0001_00 | Rule | Result |
+|---|---|---|---|---|
+| V2' within ±0.5 dB | **100%** (n = 78), median 19.80 dB | **100%** (n = 69), median 19.98 dB | ≥ 95% | **PASS** |
+| SINR (reported) | median 19.75 dB (offset 0.06 dB) | median 19.02 dB (offset 0.96 dB) | — | reported |
+| Floor first vs second half | +0.197 dB | +0.023 dB | — | explains AIR's 19.80 |
+| V4a floor × 2 | 0% | 0% | must fail | caught |
+| V4b floors swapped | 0% | 0% | must fail | caught |
+| V5' spread | with 0.17 dB, without 18.18 dB | | ≤ 0.5 / ≥ 3 dB | **PASS** |
+
+AIR's median of 19.80 dB is the receiver noise itself changing by 0.2 dB between the two halves of the
+recording (the loudness uses one half, the check the other): this is the floor's real drift, not an error of the
+step.
+
+**Verdict on this pair: PASS** under the revised rules. Gate verdict: after the official run on the 12.
+

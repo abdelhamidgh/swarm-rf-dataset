@@ -1,0 +1,128 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{mathptmx}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{arrows.meta,positioning}
+
+\titleformat{\section}{\large\bfseries\color{blue!45!black}}{\thesection}{0.6em}{}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Synthetic Multi-Drone RF Dataset}\\[3pt]
+{\large A Simple Overview of What the Pipeline Does}\\[6pt]
+{\small Pipeline Version One}
+\end{center}
+
+\vspace{4pt}
+\hrule
+\vspace{8pt}
+
+\section{The idea in one paragraph}
+Public drone radio datasets only ever record \textbf{one drone at a time}. We
+wanted data that looks like \textbf{several drones sharing the air and talking to
+each other} (a ``swarm''). Since we cannot legally capture that, we \textbf{build}
+it from real single-drone recordings: we make two recordings take strict turns on
+one channel, find the silent moments between their transmissions, and insert short
+synthetic ``drone-to-drone'' messages into those silences. The result is a labeled
+dataset for training swarm-detection models. It is clearly documented as
+\textbf{simulated}.
+
+\section{The pipeline, step by step}
+\textbf{Input:} two real single-drone recordings (from the public DroneDetect dataset).
+
+\begin{enumerate}[leftmargin=1.5em,itemsep=4pt]
+  \item \textbf{Conditioning} --- read each recording and mark exactly \emph{when}
+        the drone is transmitting versus silent (a clean signal + an on/off
+        ``activity mask'').
+  \item \textbf{TDMA overlay} --- make the two drones take \textbf{strict turns} on
+        one shared channel (drone A in odd slots, drone B in even), then add them
+        together. Because they never transmit at the same instant, the combined
+        stream is clean.
+  \item \textbf{Gap identification} --- find every stretch where \textbf{neither}
+        drone is transmitting. These silent gaps are the only place we may add new
+        signals.
+  \item \textbf{Message synthesis \& injection} --- build small synthetic messages
+        (beacon, position, command, acknowledgement$\ldots$), turn them into real
+        radio waveforms, and drop them into \emph{some} gaps at varying signal
+        strengths with realistic noise. Other gaps stay empty on purpose, giving
+        both ``message present'' and ``message absent'' examples. Every insertion is
+        logged as ground truth.
+  \item \textbf{Assembly \& labeling} --- slice the stream into short fixed-length
+        examples; label each with which drones are active and whether a hidden
+        inter-drone message is present.
+  \item \textbf{Validation} --- check label balance and run a baseline classifier
+        that must be \emph{learnable but not trivial}.
+\end{enumerate}
+
+\begin{center}
+\begin{tikzpicture}[node distance=3.3mm,
+  b/.style={draw=blue!55!black,fill=blue!6,rounded corners,inner sep=4pt,
+            font=\footnotesize\bfseries,text width=2.05cm,align=center,minimum height=1cm},
+  a/.style={-{Stealth[length=2mm]},thick}]
+  \node[b] (1){Condition};
+  \node[b,right=of 1](2){TDMA\\overlay};
+  \node[b,right=of 2](3){Find\\gaps};
+  \node[b,right=of 3](4){Synthesize\\+ inject};
+  \node[b,right=of 4](5){Assemble\\+ label};
+  \node[b,right=of 5](6){Validate};
+  \draw[a](1)--(2);\draw[a](2)--(3);\draw[a](3)--(4);\draw[a](4)--(5);\draw[a](5)--(6);
+\end{tikzpicture}
+\end{center}
+
+\textbf{Output:} a folder of labeled examples plus \texttt{labels.csv},
+\texttt{insertion\_log.csv} (ground truth), \texttt{metadata.json} (all settings),
+\texttt{DATA\_CARD.md} (what it is + limitations), and \texttt{validation\_report.md}.
+
+\section{Visual proof (real sample)}
+The two panels below are real examples from our dataset (DJI Mavic Air + Mavic
+Pro). \textbf{Left:} a gap with an injected inter-drone message --- note the
+narrow, structured band. \textbf{Right:} an empty gap --- no such band. This is
+exactly the difference a detector must learn.
+
+\begin{center}
+\includegraphics[width=\linewidth]{spectrogram_present_vs_absent.png}
+\end{center}
+
+\section{How to reproduce it}
+\begin{verbatim}
+pip install -e .            # install the package
+swarmrf demo --outdir out   # build a full sample dataset end-to-end
+pytest                      # run automated tests (protocol, SNR, pipeline)
+\end{verbatim}
+
+\section{How we validate it}
+\begin{enumerate}[leftmargin=1.5em,itemsep=3pt]
+  \item \textbf{Structural} --- inserted messages fall only inside silent gaps;
+        the two drones never overlap in time.
+  \item \textbf{Label integrity} --- labels come from the ground-truth insertion
+        log; the dataset is split \textbf{by source pair} (never randomly), so we
+        test generalization, not memorization.
+  \item \textbf{Learnable but not trivial} --- a baseline classifier should land in
+        a healthy middle range. Near-100\% means the signal is too easy (a leak);
+        near-chance means a labeling bug.
+  \item \textbf{Permutation control (independent check)} --- retrain on
+        \textbf{shuffled} labels. If accuracy collapses to chance with shuffled
+        labels but stays high with real labels, the model is learning the real
+        injected signal, not an artifact.
+\end{enumerate}
+
+\section{Honest limitations}
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+  \item It is a \textbf{simulated} swarm, not a real multi-drone capture.
+  \item ``Strict turns'' (TDMA) simplifies how real drones share a channel.
+  \item The inter-drone message format is our own research design, not a real
+        manufacturer protocol.
+  \item Activity labels are only as accurate as the Stage-1 transmit/silent detector.
+\end{itemize}
+
+\end{document}

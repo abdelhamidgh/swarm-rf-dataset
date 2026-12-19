@@ -1,0 +1,84 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{mathptmx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{titlesec}
+
+\titleformat{\section}{\large\bfseries\color{blue!45!black}}{}{0em}{}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Validation Notes (Internal)}\\[3pt]
+{\large How we check the dataset is correct and useful}
+\end{center}
+\vspace{2pt}\hrule\vspace{8pt}
+
+Validation happens in layers. Each layer answers a different question; run the
+cheap ones every time and the heavier ones once there is enough data.
+
+\section{1. Structural checks --- is it built right?}
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item Every injected message falls \textbf{only inside a silent gap}, never on
+        top of a drone burst (cross-check \texttt{insertion\_log} against
+        \texttt{slot\_map}).
+  \item The two drones never occupy the same instant (spectrogram check).
+  \item Slot boundaries and the gap list are consistent; output IQ has the
+        expected sample rate and length.
+  \item Sanity anchor: the overlay reproduces the same \textbf{249 gaps} as the
+        earlier hand-built result.
+\end{itemize}
+
+\section{2. Label integrity --- are the labels honest?}
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item \texttt{interdrone\_present} and \texttt{snr\_db} come straight from the
+        ground-truth insertion log.
+  \item \textbf{Balance}: enough present vs.\ absent examples, and a spread across
+        drones and SNR values.
+  \item \textbf{No leakage}: the dataset is split \textbf{by source pair}, never
+        randomly, so correlated slices from one recording cannot appear in both
+        training and test.
+\end{itemize}
+
+\section{3. Learnable but not trivial --- the baseline classifier}
+Train a simple classifier on basic power/spectral features:
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item \textbf{$\sim$100\% instantly} $\Rightarrow$ bad: the synthetic packet is
+        too easy to spot (a leak). Fix by widening the SNR range / adding realism.
+  \item \textbf{$\sim$50\% (chance)} $\Rightarrow$ bad: labels are wrong or the
+        signal is invisible.
+  \item \textbf{Middle (e.g.\ 75--85\%)} $\Rightarrow$ good: learnable, not trivial,
+        and it generalizes to a drone pair never seen in training.
+\end{itemize}
+\textit{Blocked until we have $\geq 3$ recordings} (so a whole pair can be held out).
+
+\section{4. Permutation control --- independent check}
+Retrain the same baseline on \textbf{randomly shuffled labels}, repeated $\sim$100
+times to build a null distribution.
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item If accuracy \textbf{collapses to chance} with shuffled labels but stays
+        high with the real labels, the model is learning the \textbf{real injected
+        signal}, not an artifact.
+  \item Report it as: real accuracy beats all shuffled runs $\Rightarrow$ $p<0.01$.
+\end{itemize}
+
+\section{5. Ablations --- does each design choice matter?}
+Re-run the build with one knob changed and compare accuracy: easy vs.\ hard
+variant, narrow vs.\ wide SNR, real messages vs.\ random bits. If accuracy is
+identical no matter what, the model is cheating on an artifact.
+
+\section{What is automated vs.\ still to do}
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+  \item Automated now: label balance + baseline classifier (in
+        \texttt{validation\_report.md}); split-by-pair enforced in code; protocol
+        and SNR-reference covered by \texttt{pytest}.
+  \item To add: a structural-check script (layer 1) and the permutation test
+        (layer 4); both need running once the catalog has $\geq 3$ recordings.
+\end{itemize}
+
+\end{document}
