@@ -86,3 +86,40 @@ behave as required. The gate run on the team's 12 recordings is still to do.
 - Measured: each recording's noise floor (Member 1); the achieved SNR of every message.
 - Assumed: the target SNR value (`msg_snr_db`, a setting). The same SNR for every message is a Phase A
   choice; Phase B changes it with distance.
+
+## 6. Change after the data (19 Dec, team decision P1 = A), written BEFORE the official run
+Team decision (Phase_A_Decisions answers, 19 Dec): **SNR = message power over the receiver noise only**
+(other radios count as interference, reported as SINR). The extra held-out run (section 3) showed the old V2
+estimator measured the SNR against everything in the gap, so V2 and V5 change as follows. Disclosed as a
+change made after seeing data; it comes **before** the official run on the team's 12 recordings.
+
+| Check | Metric (new) | Pass rule |
+|---|---|---|
+| **V2'** | per message: SNR_hiss = (mean power in the message window − mean power of the gap's quiet samples outside it) ÷ **the held-out half's receiver noise floor, measured with Member 1's `measure_floor`** (band and other-radio packets left out, `find_band`'s masks, second half only). Loudness set from the **first half's** floor (`floor_first_half`). Band-off gaps only | ≥ 95% of messages within ±0.5 dB of the target, on every recording (95% block-bootstrap interval reported) |
+| **V2'-SINR** | per message: (same message power) ÷ the gap's quiet power outside the message | reported per recording, no pass rule (the SINR offset = SNR − SINR) |
+| **V4** | unchanged: floor × 2, floors swapped, fixed power | must FAIL V2' |
+| **V5'** | spread (max − min) of the median SNR_hiss across recordings, with vs without the step | with ≤ 0.5 dB; without ≥ 3 dB |
+| **In-band SNR** | Member 1 computes it per recording from the noise spectrum in the measurement files | reported |
+
+The SNR in the labels (`msg_snr_db`) is over the **full 60 MHz**; this is stated in the data card.
+
+### 6.1 Result of V2'/V5' (19 Dec), extra held-out pair (the 12 still to do)
+Same 2 local hovering recordings as section 3 (so **not new data**: they were seen in section 3 before these
+rules were written; the official run on the team's 12 is the gate). Loudness from `floor_first_half`, checked on
+the second half. Script `scripts/validate_loudness.py` (commit 87af00f). Evidence: `A2_v2prime_extra_evidence.json`.
+
+| Check | AIR_0001_00 | MA1_0001_00 | Rule | Result |
+|---|---|---|---|---|
+| V2' within ±0.5 dB | **100%** (n = 78), median 19.80 dB | **100%** (n = 69), median 19.98 dB | ≥ 95% | **PASS** |
+| SINR (reported) | median 19.75 dB (offset 0.06 dB) | median 19.02 dB (offset 0.96 dB) | — | reported |
+| Floor first vs second half | +0.197 dB | +0.023 dB | — | explains AIR's 19.80 |
+| V4a floor × 2 | 0% | 0% | must fail | caught |
+| V4b floors swapped | 0% | 0% | must fail | caught |
+| V5' spread | with 0.17 dB, without 18.18 dB | | ≤ 0.5 / ≥ 3 dB | **PASS** |
+
+AIR's median of 19.80 dB is the receiver noise itself changing by 0.2 dB between the two halves of the
+recording (the loudness uses one half, the check the other): this is the floor's real drift, not an error of the
+step.
+
+**Verdict on this pair: PASS** under the revised rules. Gate verdict: after the official run on the 12.
+

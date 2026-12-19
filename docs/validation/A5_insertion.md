@@ -52,9 +52,36 @@ Run 15 Dec, `tests/test_a5_insertion.py` (17 tests) + full suite (829 pass) + re
 Effect size of the order fix: up to 0.04 dB on the measured flaws (small, but the SNR is now exact).
 
 ## 4. Verdict
-**V1 PASS, V4 controls behave as required.** V2 (reported, no pass rule) consistent on the extra run; limit: 27–29% of messages get `unknown` because they fall outside Member 1's checked time.
+**V1 PASS, V4 controls behave as required.** V2 (reported, no pass rule) consistent on the extra run; limit: 36.5% of messages got `overlaps_band` unknown (outside Member 1's checked time; the 27–29% quoted earlier was the time-only `band_on_during_msg`, corrected 19 Dec) → fixed by section 6.
 
 ## 5. Measured vs assumed
 - Measured: band on-times and frequencies (Member 1).
 - Assumed: the message occupies ±(1+β)/2 of its symbol rate around its shifted centre (the RRC pulse's
   bandwidth); a band counts as overlapping if any of its frequencies fall inside that range.
+
+## 6. Change after the data (19 Dec, team decision P4.2), written BEFORE the re-run
+The extra run gave `unknown` for 27–29% of messages although no band of those recordings is ever near the
+message's frequencies. New rule for `overlaps_band`: **frequency first** — if no band of the recording (any
+"on" row, at any time) overlaps the message's frequencies, the answer is **False**, even outside the checked
+time. Only bands that do share frequencies need the time check (as before). `band_on_during_msg` (time only)
+is unchanged. Assumption (stated): `find_band` lists every band a recording has. Disclosed as a change after
+seeing data; the risk is low because this is extra information, not the swarm label.
+
+| Check | Pass rule |
+|---|---|
+| **V1c'** known truth: the 7 old cases (answers unchanged: the one outside the checked time stays `None`, because band B at −3…+3 MHz does share the centred message's frequencies; corrected 19 Dec before any run, the first text said it would become False) + new cases: outside the checked time with a band at the same frequencies elsewhere in time → `None`; outside the checked time, band only at other frequencies → `False`; a recording with no bands at all → `False` everywhere | 100% equal to the known answer |
+| **V4c'** | the old rule (time check first) on the new cases must give a different answer than the truth on at least one case |
+| **V2'** (reported) | re-run on the extra held-out pair: share of `unknown` `overlaps_band` (expected near 0%: both bands are outside ±2.1 MHz) |
+
+### 6.1 Result (19 Dec)
+`tests/test_a5_insertion.py`: 21 pass (V1c' known-truth cases all equal to the truth; V4c': the old rule gives
+`None` where the truth is `False`). Re-run on the extra held-out pair (same builds, same seed):
+
+| A recording | Messages | `overlaps_band` unknown before → after | True | Messages unchanged |
+|---|---|---|---|---|
+| AIR_0001_00 | 583 | 36.5% → **0.0%** | 0 | yes |
+| MA1_0001_00 | 589 | 36.5% → **0.0%** | 0 | yes |
+
+`band_on_during_msg` (time only) is unchanged (155 / 171 unknown), as intended.
+**Verdict: PASS.**
+

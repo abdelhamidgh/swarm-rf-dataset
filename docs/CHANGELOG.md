@@ -1,3 +1,14 @@
+# 2026-12-19 — Team decisions P1 and P4.2 (Member 3)
+
+- **P1 = A (SNR = over the receiver noise):** `scripts/validate_loudness.py` now measures each message's power
+  from the data and divides by the held-out half's receiver noise (Member 1's `measure_floor`); the loudness
+  uses the other half's floor; SINR (other radios included) is reported. Rules (A2 section 6) committed before
+  the run. Extra held-out pair: V2' 100% / 100% within ±0.5 dB, V5' 0.17 dB, controls caught. SINR offset
+  0.06 dB (AIR) and 0.96 dB (MA1).
+- **P4.2 (frequency first):** `overlaps_band` is False when no band of the recording ever shares the
+  message's frequencies; `unknown` 36.5% → 0% on the extra pair. Rules (A5 section 6) committed first.
+
+---
 
 # 2026-12-16 — A4 receiver flaws: the held-out checks V2-V5 (Member 1)
 
