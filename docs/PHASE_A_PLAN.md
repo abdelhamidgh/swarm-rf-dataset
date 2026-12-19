@@ -13,7 +13,7 @@ written down so they can go straight into the paper.
 
 **The chain (what happens to one message):**
 
-message → **frequency shift** → **loudness set from this file's noise** → **receiver flaws** →
+message → **frequency shift** → **receiver flaws** → **loudness set from this file's noise** (last, so the SNR is exact) →
 **added in a real gap** → **12-bit rounding (once, at the end)**
 
 Background: **one real receiver noise, at one level, in every sample.** Recording B is scaled so its noise floor equals recording A's; A is kept everywhere; where only B transmits, B's samples are used instead of A's; where both transmit at once, both are kept (real overlap). No double noise, no jump in noise level at burst edges, and no synthetic noise in the base.

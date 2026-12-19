@@ -1,3 +1,17 @@
+# 2026-12-15 — A5 chain order + `overlaps_band` label (Member 3)
+
+- Chain order is now frequency shift → receiver flaws → **loudness last**, so the SNR the receiver sees is
+  exactly `msg_snr_db` (the old order was up to 0.04 dB off with the measured filter shapes).
+- New `realism/overlap.py`: every inserted message gets `overlaps_band` (a band signal such as the video
+  link is on at the same time **and** in the same frequencies, from Member 1's band times) and
+  `band_on_during_msg` (time only). Zero gaps → False; `one_real` → A's bands; `both_real` → A's and B's;
+  outside Member 1's checked time → unknown. The label `overlaps_band` comes from it.
+- Validation (pass rules committed first): `docs/validation/A5_insertion.md`, V1 all PASS, V4 controls fail
+  as required; `tests/test_a5_insertion.py` (17). Default builds bit-identical (except `overlaps_band` = False
+  in zero mode). 829 tests pass.
+
+---
+
 
 # 2026-12-13 — A2 message loudness (Member 3)
 
