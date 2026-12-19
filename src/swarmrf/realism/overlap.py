@@ -54,12 +54,21 @@ class BandTimes:
                 return True
         return pos >= e
 
-    def overlap(self, s, e, f_lo_mhz, f_hi_mhz, use_frequency=True):
-        """True / False / None for a message on samples [s, e) at f_lo..f_hi MHz."""
+    def overlap(self, s, e, f_lo_mhz, f_hi_mhz, use_frequency=True, frequency_first=True):
+        """True / False / None for a message on samples [s, e) at f_lo..f_hi MHz.
+
+        Frequency first (team decision P4.2, 19 Dec): if no band of this recording, at any
+        time, shares the message's frequencies, the answer is False even outside the checked
+        time (assumes find_band lists every band of the recording). Only bands that share
+        frequencies need the time check. `frequency_first=False` gives the old rule (V4c')."""
         on = self.on
-        t = (on[:, 0] < e) & (on[:, 1] > s) if len(on) else np.zeros(0, bool)
         if use_frequency and len(on):
-            t &= (on[:, 2] <= f_hi_mhz) & (on[:, 3] >= f_lo_mhz)
+            on = on[(on[:, 2] <= f_hi_mhz) & (on[:, 3] >= f_lo_mhz)]
+            if frequency_first and not len(on):
+                return False
+        elif use_frequency and frequency_first:
+            return False                               # the recording has no band at all
+        t = (on[:, 0] < e) & (on[:, 1] > s) if len(on) else np.zeros(0, bool)
         if t.any():
             return True
         return False if self._checked_fully(s, e) else None

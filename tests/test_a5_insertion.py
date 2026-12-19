@@ -99,7 +99,13 @@ CASES = [  # (start, end, shift_hz, expected overlaps_band, expected band_on_dur
 ]
 
 
-@pytest.mark.parametrize("s,e,shift,exp_both,exp_time", CASES)
+NEW_CASES = [  # frequency first (P4.2): (start, end, shift_hz, expected overlaps_band, expected time only)
+    (9000, 9100, 8.0e6, None, None),         # outside checked, band A shares freq (on elsewhere) -> None
+    (9000, 9100, -20.0e6, False, None),      # outside checked, no band near -20 MHz -> False
+]
+
+
+@pytest.mark.parametrize("s,e,shift,exp_both,exp_time", CASES + NEW_CASES)
 def test_v1c_overlap_matches_the_known_answer(s, e, shift, exp_both, exp_time):
     cfg = Config()
     rec = [{"inserted": True, "pkt_start": s, "pkt_end": e, "freq_shift_hz": shift}]
@@ -121,6 +127,24 @@ def test_v1c_background_modes():
     assert r[0]["overlaps_band"] is True                    # A's and B's
     r = rec(); label_overlaps(r, band_sources("both_real", clean, None), cfg, 60e6)
     assert r[0]["overlaps_band"] is None                    # B unknown -> unknown
+
+
+def test_v1c_recording_without_bands_is_false_everywhere():
+    cfg = Config()
+    none = BandTimes([], [(0, 100)])                       # checked only 0..100, no band at all
+    rec = [{"inserted": True, "pkt_start": 5000, "pkt_end": 5100, "freq_shift_hz": 0.0}]
+    label_overlaps(rec, band_sources("one_real", none, None), cfg, 60e6)
+    assert rec[0]["overlaps_band"] is False                # frequency first: no band anywhere
+    assert rec[0]["band_on_during_msg"] is None            # time only: still unknown there
+
+
+def test_v4c_old_rule_differs_on_the_new_cases():
+    t = _times()
+    half = message_half_width_mhz(Config(), 60e6)
+    c = -20.0
+    old = t.overlap(9000, 9100, c - half, c + half, frequency_first=False)
+    new = t.overlap(9000, 9100, c - half, c + half)
+    assert old is None and new is False
 
 
 def test_v1c_message_width():

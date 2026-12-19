@@ -10,14 +10,15 @@
                 for a practice run)
 
 For every recording on its own, messages are put into its real quiet gaps at the target
-SNR (snr_mode floor, floor_power from the measurement file), then the SNR is estimated
-BLIND from the data, without the measurement file:
-    local floor   = mean power of the gap's quiet samples outside the message
-    message power = mean power in the message window - local floor
-V2 passes if >= 95% of the messages are within +-0.5 dB of the target on every recording.
+SNR (snr_mode floor, loudness from the OTHER half's floor), then measured from the data
+(rules V2'/V5', section 6 of docs/validation/A2_loudness.md; team decision P1 = A):
+    message power = mean power in the message window - the gap's quiet power outside it
+    SNR           = message power / the held-out half's receiver noise (Member 1's measure_floor)
+    SINR          = message power / the gap's quiet power (reported: other radios included)
+V2' passes if >= 95% of the messages are within +-0.5 dB of the target on every recording.
 V4 runs the same check on broken versions (floor x2, floors swapped between recordings,
-fixed power) which must fail. V5 compares the spread of the achieved SNR across recordings
-with and without the step. The pass rules were committed before the first run.
+fixed power) which must fail. V5' compares the spread of the achieved SNR across recordings
+with and without the step. Band-off gaps only (find_band).
 Exit code 0 only when every check passes.
 """
 import argparse
@@ -47,21 +48,47 @@ V4C_MIN_SPREAD = 3.0  # V4 (c) / V5: spread without the step must exceed this
 V5_MAX_SPREAD = 0.5   # V5: spread with the step must stay below this
 
 
-def blind_snr(iq, log, gap_of, fs):
-    """Blind SNR estimate per inserted message (dB), from the data only."""
+def blind_snr(iq, log, gap_of, fs, floor_hiss):
+    """Per inserted message, from the data: (SNR vs the receiver noise, SINR), both in dB.
+
+    message power = mean power in the message window - mean power of the gap's quiet samples
+                    outside it (other radios' packets are in both, so they cancel);
+    SNR  (V2', team decision P1 = A) = message power / `floor_hiss`, the held-out half's receiver
+         noise measured with Member 1's measure_floor;
+    SINR (reported)                  = message power / the gap's quiet power (everything there)."""
     need = int(MIN_QUIET_MS * 1e-3 * fs)
-    out = []
+    snr, sinr = [], []
     for r in log:
         s, e = r["pkt_start"], r["pkt_end"]
         g0, g1 = gap_of[r["gap_id"]]
         quiet = np.concatenate([iq[g0:s], iq[e:g1]])
         if len(quiet) < need:
-            out.append(np.nan)
+            snr.append(np.nan)
+            sinr.append(np.nan)
             continue
-        floor = float(np.mean(np.abs(quiet.astype(np.complex128)) ** 2))
+        local = float(np.mean(np.abs(quiet.astype(np.complex128)) ** 2))
         total = float(np.mean(np.abs(iq[s:e].astype(np.complex128)) ** 2))
-        out.append(10 * np.log10(max(total - floor, 1e-30) / floor) if floor > 0 else np.nan)
-    return np.array(out)
+        msg = max(total - local, 1e-30)
+        snr.append(10 * np.log10(msg / floor_hiss))
+        sinr.append(10 * np.log10(msg / local) if local > 0 else np.nan)
+    return np.array(snr), np.array(sinr)
+
+
+def held_out_floor(iq, mask, fs, band, checked, held_out):
+    """The held-out half's receiver noise floor, with Member 1's measure_floor and find_band's
+    masks: the other half is treated as busy, so only the held-out half's quiet time counts."""
+    from swarmrf.realism.measure import measure_floor
+    n, half = len(iq), len(iq) // 2
+    keep = np.zeros(n, bool)
+    if held_out == "second":
+        keep[half:] = True
+    elif held_out == "first":
+        keep[:half] = True
+    else:
+        keep[:] = True
+    busy = np.asarray(mask, bool) | ~keep
+    chk = None if checked is None else (np.asarray(checked, bool) & keep)
+    return float(measure_floor(iq, busy, band, fs, chk))
 
 
 def block_bootstrap_share(ok, block=10, n_boot=2000, seed=0):
@@ -79,19 +106,16 @@ def block_bootstrap_share(ok, block=10, n_boot=2000, seed=0):
     return (float(np.percentile(shares, 2.5)), float(np.percentile(shares, 97.5)))
 
 
-def band_on_mask(iq, mask, fs):
-    """Where the band signal is on, from Member 1's find_band (None while it is not built:
-    then V2 cannot leave out band-on messages and says so)."""
+def band_masks(iq, mask, fs):
+    """Member 1's find_band masks: (band_on_mask, band_checked_mask)."""
     from swarmrf.realism.measure import find_band
-    try:
-        return np.asarray(find_band(iq, mask, fs)["band_on_mask"], bool)
-    except NotImplementedError:
-        return None
+    fb = find_band(iq, mask, fs)
+    return np.asarray(fb["band_on_mask"], bool), np.asarray(fb["band_checked_mask"], bool)
 
 
-def run_recording(iq, mask, fs, floor, snr_db, snr_mode, held_out, seed, band=None):
-    """Insert messages into one recording's real gaps; return blind SNRs of the checked ones
-    (band-off messages only when the band times are known)."""
+def run_recording(iq, mask, fs, floor, snr_db, snr_mode, held_out, seed, band, floor_hiss):
+    """Insert messages into one recording's real gaps (loudness from `floor`); return the blind
+    (SNR, SINR) of the held-out, band-off messages."""
     cfg = Config(fs_hz=fs, snr_mode=snr_mode, msg_snr_db=snr_db, insert_prob=1.0,
                  receiver_flaws_dir="x" if snr_mode == "floor" else "")
     gaps = find_joint_gaps(mask, mask, fs, cfg.min_gap_ms)
@@ -104,12 +128,12 @@ def run_recording(iq, mask, fs, floor, snr_db, snr_mode, held_out, seed, band=No
         sent = [r for r in sent if r["pkt_start"] >= half]
     elif held_out == "first":
         sent = [r for r in sent if r["pkt_end"] <= half]
-    if band is not None:                     # V2 judges band-off messages only
-        sent = [r for r in sent                # the whole gap: its quiet samples give the local floor
-                if not band[gaps[r["gap_id"]]["start_sample"]:gaps[r["gap_id"]]["end_sample"]].any()]
+    sent = [r for r in sent                  # band-off gaps only (the whole gap: its quiet samples
+            if not band[gaps[r["gap_id"]]["start_sample"]:gaps[r["gap_id"]]["end_sample"]].any()]
     gap_of = {i: (g["start_sample"], g["end_sample"]) for i, g in enumerate(gaps)}
-    est = blind_snr(after, sent, gap_of, fs)
-    return est[np.isfinite(est)]
+    snr, sinr = blind_snr(after, sent, gap_of, fs, floor_hiss)
+    ok = np.isfinite(snr)
+    return snr[ok], sinr[ok]
 
 
 def v2_rule(est, snr_db):
@@ -138,30 +162,41 @@ def main(argv=None):
     cat = read_catalog(a.catalog).reset_index(drop=True)
     names = recording_model_names(cat)
     recs = []
+    key = {"second": "floor_first_half", "first": "floor_second_half", "all": "floor_power"}[a.held_out]
     for k, row in cat.iterrows():
         iq, mask, meta = load_conditioned(row["conditioned_npz_path"])
+        mask = np.asarray(mask, bool)
         m = load_measurements(a.measurements, names[k])
         fs_k = int(meta.get("fs_hz", row["fs_hz"]))
-        recs.append({"name": names[k], "iq": iq, "mask": np.asarray(mask, bool),
-                     "band": band_on_mask(iq, np.asarray(mask, bool), fs_k),
-                     "fs": int(meta.get("fs_hz", row["fs_hz"])), "floor": float(m["floor_power"]),
+        band, checked = band_masks(iq, mask, fs_k)
+        if m.get(key) is None:
+            sys.exit(f"{names[k]}: the measurement file has no {key} (needed for --held-out {a.held_out})")
+        recs.append({"name": names[k], "iq": iq, "mask": mask, "band": band, "fs": fs_k,
+                     "floor": float(m[key]),
+                     "floor_hiss": held_out_floor(iq, mask, fs_k, band, checked, a.held_out),
                      "dummy": bool(m.get("dummy", False))})
     if any(r["dummy"] for r in recs) and not a.practice:
         sys.exit("dummy measurement files: this can only be a --practice run")
 
     res = {"v2": {}, "v4a_floor_x2": {}, "v4b_swapped": {}, "v4c_fixed": {}, "v5": {}}
     for r in recs:
-        est = run_recording(r["iq"], r["mask"], r["fs"], r["floor"], a.snr, "floor", a.held_out, a.seed,
-                            band=r["band"])
-        res["v2"][r["name"]] = {**v2_rule(est, a.snr), "band_times_known": r["band"] is not None}
-        est = run_recording(r["iq"], r["mask"], r["fs"], 2 * r["floor"], a.snr, "floor", a.held_out, a.seed)
+        args = (r["iq"], r["mask"], r["fs"])
+        kw = dict(held_out=a.held_out, seed=a.seed, band=r["band"], floor_hiss=r["floor_hiss"])
+        est, sinr = run_recording(*args, r["floor"], a.snr, "floor", **kw)
+        res["v2"][r["name"]] = {**v2_rule(est, a.snr),
+                                "sinr_median_db": float(np.median(sinr)) if len(sinr) else None,
+                                "sinr_offset_db": (float(np.median(est) - np.median(sinr)) if len(est) else None),
+                                "loudness_floor": r["floor"], "held_out_floor": r["floor_hiss"],
+                                "floor_halves_diff_db": float(10 * np.log10(r["floor_hiss"] / r["floor"]))}
+        est, _ = run_recording(*args, 2 * r["floor"], a.snr, "floor", **kw)
         res["v4a_floor_x2"][r["name"]] = v2_rule(est, a.snr)
-        est = run_recording(r["iq"], r["mask"], r["fs"], r["floor"], a.snr, "fixed", a.held_out, a.seed)
+        est, _ = run_recording(*args, r["floor"], a.snr, "fixed", **kw)
         res["v4c_fixed"][r["name"]] = {"median_db": float(np.median(est)) if len(est) else None}
     for i, r in enumerate(recs):                 # V4 (b): the next recording's floor
         o = recs[(i + 1) % len(recs)]
         if len(recs) > 1 and abs(10 * np.log10(o["floor"] / r["floor"])) > 1.0:
-            est = run_recording(r["iq"], r["mask"], r["fs"], o["floor"], a.snr, "floor", a.held_out, a.seed)
+            est, _ = run_recording(r["iq"], r["mask"], r["fs"], o["floor"], a.snr, "floor", held_out=a.held_out,
+                                   seed=a.seed, band=r["band"], floor_hiss=r["floor_hiss"])
             res["v4b_swapped"][r["name"]] = {**v2_rule(est, a.snr), "floor_from": o["name"]}
 
     with_step = [v["median_db"] for v in res["v2"].values() if v["median_db"] is not None]
@@ -180,12 +215,13 @@ def main(argv=None):
     }
     commit = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", "HEAD"],
                             capture_output=True, text=True).stdout.strip()
-    doc = {"step": "A2 loudness", "practice_run": a.practice, "commit": commit,
+    doc = {"step": "A2 loudness", "rules": "V2'/V5' (section 6 of A2_loudness.md: SNR vs receiver noise)",
+           "practice_run": a.practice, "commit": commit, "loudness_floor_key": key,
            "date": datetime.now(timezone.utc).isoformat(), "target_snr_db": a.snr,
            "held_out": a.held_out, "seed": a.seed, "tolerance_db": TOL_DB, "min_share": MIN_SHARE,
            "recordings": [r["name"] for r in recs],
            "floors": {r["name"]: r["floor"] for r in recs},
-           "band_times_known": all(r["band"] is not None for r in recs), "results": res, "verdict": verdict}
+           "band_times_known": True, "results": res, "verdict": verdict}
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(doc, f, indent=2)
@@ -196,7 +232,8 @@ def main(argv=None):
     for name, v in res["v2"].items():
         print(f"  V2 {name:24s} n={v['n']:4d}  within +-{TOL_DB} dB: {100 * v['share_within']:5.1f}% "
               f"(CI {100 * v['share_ci95'][0]:.1f}-{100 * v['share_ci95'][1]:.1f})  median {v['median_db']:.2f} dB "
-              f"-> {'PASS' if v['pass'] else 'FAIL'}")
+              f"-> {'PASS' if v['pass'] else 'FAIL'}   | SINR median {v['sinr_median_db']:.2f} dB "
+              f"(offset {v['sinr_offset_db']:.2f}) | floor halves differ {v['floor_halves_diff_db']:+.3f} dB")
     for name, v in res["v4a_floor_x2"].items():
         print(f"  V4a floor x2 {name:16s} within: {100 * v['share_within']:5.1f}%  "
               f"-> {'caught (FAIL as required)' if not v['pass'] else 'NOT caught'}")
