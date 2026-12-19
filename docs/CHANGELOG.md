@@ -13,6 +13,19 @@
   the DC formula exactly; bad input refused; the script on a folder (files without a noise
   shape left out and named, no local paths in the report).
 
+---
+
+# 2026-12-19 — Phase A closed; Phase B plan (Member 3)
+
+- Phase A merged into `main` (#45). Status of every step: `docs/validation/PHASE_A_STATUS.md`.
+- Phase B plan (draft for the team): `docs/PHASE_B_PLAN.md` + `docs/Phase_B_Team_Plan.pdf`: layers B1 distance,
+  B2 shadowing, B3 fading, B4 echoes, B5 extra noise, B6 Wi-Fi / Bluetooth (real BLUE / WIFI / BOTH recordings),
+  B8 packet loss (B7 more drones moved to a later phase); one-week timeline (20–26 Dec); independent validation
+  (each member's work validated by the next member in a ring, PRs merged only with the validator's approval);
+  the Project-1 report (KASIT handbook, research-based: chapters 1–4) split between the four members.
+
+---
+
 # 2026-12-19 — Team decisions P1 and P4.2 (Member 3)
 
 - **P1 = A (SNR = over the receiver noise):** `scripts/validate_loudness.py` now measures each message's power
