@@ -84,6 +84,24 @@ class Config:
     adc_full_scale: float = 1.0      # not used: each recording's limits are in its converter file
                                      # (kept so older config files still load)
 
+    # --- Phase B scenarios (docs/PHASE_B_PLAN.md, src/swarmrf/scenario/) ---
+    # Every default below is OFF, so the output stays exactly as before.
+    scenario: str = ""               # scenario name (configs/scenarios/<name>.yaml), label only
+    background_condition: str = ""   # B6 (Member 4): "" = every recording | clean | blue | wifi | both
+    distance_model: str = "off"      # B1 (Member 3): off | free_space | two_ray | tr38901_rma | tr38901_uma
+    ref_distance_m: float = 100.0    # B1: msg_snr_db is the SNR at this sender-receiver distance
+    drone_altitude_m: tuple = (30.0, 120.0)     # B1: altitude range of the drones
+    drone_horizontal_m: tuple = (50.0, 500.0)   # B1: horizontal distance range to the receiver
+    rx_height_m: float = 1.5         # B1: ground receiver antenna height
+    shadow_sigma_db: float = 0.0     # B2 (Member 3): 0 = off; 4 clear view, 6-8 blocked (3GPP)
+    shadow_decorr_s: float = 1.0     # B2: time over which the shadowing changes
+    fading: str = "off"              # B3 (Member 2): off | rician
+    rician_k_db: float = 10.0        # B3: Rician K factor
+    echoes: str = "off"              # B4 (Member 2): off | two_ray | taps
+    extra_noise_db: float = 0.0      # B5 (Member 2): floor rise of the whole signal (0 = off)
+    extra_noise_type: str = "awgn"   # B5: awgn | fitted
+    loss_model: str = "off"          # B8 (Member 3): off | a2a_qpsk (drone-to-drone packet loss)
+
     # --- assembly + labeling (Stage 5) ---
     example_ms: float = 5.0          # length of each labeled example (swarm patterns need
                                      # hundreds of ms; team decision pending, see TRAFFIC_SPEC)
@@ -97,6 +115,7 @@ class Config:
     seed: int = 7
 
     def __post_init__(self):
+        self._check_phase_b()
         if self.background_mode not in BACKGROUND_MODES:
             raise ValueError(f"background_mode must be one of {BACKGROUND_MODES}, "
                              f"got {self.background_mode!r}")
@@ -125,6 +144,30 @@ class Config:
         if self.noise_type == "fitted" and not self.noise_model_path:
             raise ValueError("noise_type 'fitted' needs noise_model_path (make it with "
                              "scripts/fit_noise_model.py)")
+
+    def _check_phase_b(self):
+        from .scenario.background import CONDITIONS
+        from .scenario.extra_noise import EXTRA_NOISE_TYPES
+        from .scenario.fading import ECHO_MODELS, FADING_MODELS
+        from .scenario.loss import LOSS_MODELS
+        from .scenario.pathloss import PATHLOSS_MODELS
+        for name, value, allowed in (("background_condition", self.background_condition, CONDITIONS),
+                                     ("distance_model", self.distance_model, PATHLOSS_MODELS),
+                                     ("fading", self.fading, FADING_MODELS),
+                                     ("echoes", self.echoes, ECHO_MODELS),
+                                     ("extra_noise_type", self.extra_noise_type, EXTRA_NOISE_TYPES),
+                                     ("loss_model", self.loss_model, LOSS_MODELS)):
+            if value not in allowed:
+                raise ValueError(f"{name} must be one of {allowed}, got {value!r}")
+        if self.shadow_sigma_db < 0 or self.extra_noise_db < 0:
+            raise ValueError("shadow_sigma_db and extra_noise_db must be >= 0")
+        if self.ref_distance_m <= 0 or self.rx_height_m < 0:
+            raise ValueError("ref_distance_m must be > 0 and rx_height_m >= 0")
+        if self.extra_noise_db > 0 and self.adc_bits:
+            raise ValueError("extra_noise_db with adc_bits is not decided yet (Phase B plan, design "
+                             "point 1: the 12-bit rounding only rounds our messages)")
+        if self.loss_model != "off" and self.traffic_mode != "simulated":
+            raise ValueError("loss_model needs traffic_mode: simulated (per_gap has no ACKs)")
 
     @classmethod
     def from_yaml(cls, path):

@@ -20,6 +20,10 @@ from .realism.overlap import band_sources, label_overlaps, load_band_times
 from .realism.params import load_measurements, pair_floor_power
 from .realism.converter import load_converter, snap_other_recording
 from .realism.receiver import quantize
+from .scenario import ScenarioChannel
+from .scenario.background import select_background
+from .scenario.channel import channel_active
+from .scenario.extra_noise import raise_floor
 from .synthesis import synthesize_and_insert
 from .traffic import simulate_traffic
 from .protocol.messages import BROADCAST_ID, GCS_ID
@@ -191,6 +195,17 @@ def _snr_label(counted_packets):
     return ";".join(f"{v:.1f}" for v in vals)
 
 
+def _value_label(counted_packets, key):
+    """A Phase B per-message value as a label: ';'-joined per counted message, 'none' when no
+    message is counted, 'off' when the layer did not give this value."""
+    if not counted_packets:
+        return "none"
+    vals = [p.get(key) for p in counted_packets]
+    if all(v is None or v != v for v in vals):
+        return "off"
+    return ";".join("off" if (v is None or v != v) else f"{v:.1f}" for v in vals)
+
+
 def _band_label(counted_packets):
     """`overlaps_band` label: True / False, None while the band times are unknown."""
     vals = [p.get("overlaps_band") for p in counted_packets]
@@ -290,6 +305,10 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
                      "interdrone_overlap_frac": best_frac,
                      "interdrone_partial": partial and not counted,
                      "msg_snr_db": _snr_label(counted_pkts),
+                     "distance_m": _value_label(counted_pkts, "distance_m"),
+                     "shadow_db": _value_label(counted_pkts, "shadow_db"),
+                     "fade_db": _value_label(counted_pkts, "fade_db"),
+                     "scenario": cfg.scenario or "none",
                      "overlaps_band": _band_label(counted_pkts),
                      **noise_cols,
                      "noise_model": noise_model_names[k] if noise_rng is not None else "none"})
@@ -301,6 +320,8 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
     Returns (labels_df, insertions_df, fs)."""
     os.makedirs(iq_dir, exist_ok=True)
     catalog = read_catalog(catalog_path).reset_index(drop=True)
+    # Phase B (B6): one DroneDetect subset as the background ("" = every recording, as before)
+    catalog = select_background(catalog, cfg.background_condition).reset_index(drop=True)
     catalog["recording_id"] = recording_ids(catalog)
 
     model_of = (None if cfg.allow_same_drone_pairs
@@ -354,8 +375,13 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
         rng = np.random.default_rng(pair_seed(pair_id, cfg.seed))
         # Phase A message chain (realism.chain), with its own random stream so it never
         # changes which messages are sent or where
+        floor = pair_floor_power(mode, meas_a, meas_b)
+        # Phase B: the scenario channel (distance, shadowing, fading, echoes, packet loss), with
+        # its own random stream; None while every layer is off
+        channel = (ScenarioChannel(cfg, fs, rng=np.random.default_rng([pair_seed(pair_id, cfg.seed), 4]))
+                   if channel_active(cfg) else None)
         chain = MessageChain(cfg, fs, rng=np.random.default_rng([pair_seed(pair_id, cfg.seed), 2]),
-                             floor_power=pair_floor_power(mode, meas_a, meas_b), flaws=meas_a)
+                             floor_power=floor, flaws=meas_a, channel=channel)
         if cfg.traffic_mode == "simulated":     # timers, events, ACKs, TDMA/CSMA
             injected, insertions = simulate_traffic(combined, gap_list, cfg, rng, fs, chain=chain)
         else:                                   # one message in some gaps (coin flip)
@@ -369,6 +395,10 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
                        cfg, fs)
         # the receiver's ADC rounds the TOTAL once (adc_bits 0 = off): only where our messages
         # were added, on recording A's own codes; every real sample stays as recorded
+        # Phase B (B5): extra noise on the whole signal (0 dB = off)
+        if cfg.extra_noise_db:
+            injected = raise_floor(injected, cfg.extra_noise_db, floor, cfg.extra_noise_type,
+                                   np.random.default_rng([pair_seed(pair_id, cfg.seed), 5]))
         if cfg.adc_bits:
             injected = quantize(injected, cfg.adc_bits,
                                 load_converter(cfg.adc_converter_dir, model_names[i]),

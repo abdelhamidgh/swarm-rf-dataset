@@ -216,6 +216,13 @@ def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2), chain=N
         ready = [m for m in q if m["ready"] <= t]
         return min(ready, key=lambda m: (PRIORITY[m["type"]], m["ready"])) if ready else None
 
+    def heard(sender, receiver, m):
+        """Does `receiver` decode message m? Phase B (loss_model on): drone-to-drone link (B8);
+        otherwise the old fixed loss_prob draw, exactly as before."""
+        if cfg.loss_model == "off" or chain.channel is None:
+            return rng.random() >= cfg.loss_prob
+        return chain.channel.received(sender, receiver, m["n_bits"])
+
     def transmit(m, start):
         node, mt = m["node"], m["type"]
         if m["seq_no"] is None:                            # a resend keeps its seq_no
@@ -232,7 +239,8 @@ def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2), chain=N
         bits = np.array([int(b) for b in msg.build_on_air_bits()])
         pkt = _qpsk_shape(bits, cfg.sps, cfg.rrc_beta)
         end = start + len(pkt)
-        add, info = chain.apply(pkt, node)
+        add, info = chain.apply(pkt, node, dst_id=m["dst"], start=start)
+        m["n_bits"] = len(bits)
         iq[start:end] += add
         chan.free_at = end + guard
         rec = {"inserted": True, "skip_reason": "", "msg_id": m["id"], "msg_type": mt.value,
@@ -254,12 +262,12 @@ def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2), chain=N
             m["awaiting"] = set(receivers)
             push(end + int(cfg.ack_timeout_ms * 1e-3 * fs), "timeout", m)
             for r in receivers:
-                if rng.random() >= cfg.loss_prob:          # received -> reply after a short delay
+                if heard(node, r, m):                       # received -> reply after a short delay
                     delay = rng.uniform(*cfg.ack_delay_ms) * 1e-3
                     request(end / fs + delay, r, MsgType.ACK, node, ref=m)
         elif mt is MsgType.ACK:
             orig = m["ref"]
-            if rng.random() >= cfg.loss_prob:              # the ACK itself can be lost too
+            if heard(node, orig["node"], m):              # the ACK itself can be lost too
                 acked_by.setdefault(orig["id"], set()).add(node)
         return end
 
