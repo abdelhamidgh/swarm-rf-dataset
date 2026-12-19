@@ -1,3 +1,12 @@
+# 2026-12-19 — Phase A closed; Phase B plan (Member 3)
+
+- Phase A merged into `main` (#45). Status of every step: `docs/validation/PHASE_A_STATUS.md`.
+- Phase B plan (draft for the team): `docs/PHASE_B_PLAN.md` + `docs/Phase_B_Team_Plan.pdf`: layers B1 distance,
+  B2 shadowing, B3 fading, B4 echoes, B5 extra noise, B6 Wi-Fi / Bluetooth (real BLUE / WIFI / BOTH recordings),
+  B7 more drones, B8 packet loss; same validation protocol; owners; timeline; design points to agree first.
+
+---
+
 # 2026-12-19 — Team decisions P1 and P4.2 (Member 3)
 
 - **P1 = A (SNR = over the receiver noise):** `scripts/validate_loudness.py` now measures each message's power
