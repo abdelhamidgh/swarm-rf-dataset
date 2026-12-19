@@ -1,3 +1,45 @@
+
+# 2026-12-16 — A4 receiver flaws: the held-out checks V2-V5 (Member 1)
+
+`scripts/gate_a4_heldout.py`: V2-V5 of `apply_receiver_flaws` (V1 is Member 2's), as agreed in
+section 1c of `docs/validation/A4_receiver_flaws.md`. Report: `docs/validation/A4_receiver_flaws_heldout.md`
+(rules first: `--write-rules`, commit, then the run). It needs only the measurement files: about
+10 minutes.
+
+1. **What is compared.** Our messages get recording X's flaws; their mirror is measured blind
+   (the mirror ratio of `realism.measure`, 0.6-2.2 MHz) and compared with the OTHER recording Y
+   of the same drone, and back: 5 drones x 2 = 10 cases (AIR is left out: AIR_0010_00 has no
+   near-centre value). The distance is the complex distance between mirror ratios.
+2. **The checks.** V2: distance(ours X, real Y) <= distance(real X, real Y) + K x our
+   measurement's spread (each drone its own margin; one margin for all would fail DIS on real
+   data alone). V2e: ours, measured blind, within K spreads of X's own value (end to end, filter
+   included). V3: each drone's real-vs-real distance. V4a: messages without flaws (11 recordings)
+   and V4b: X's flaws with the phase sign flipped must FAIL. V5: without flaws / with flaws > 1
+   in every case.
+3. **Random-bit messages.** The pipeline's real protocol messages carry a mirror of their own
+   (|rho| 0.0157 without any flaws, more than the receivers' 0.005-0.011); random-bit QPSK of the
+   same length and shape (`use_real_messages` off) gives 0.0008, measurement noise. The step is
+   linear in the message and its conjugate, so the mirror it adds does not depend on the content.
+4. **The noise factor K = 3.0 and 10,000 messages per case**, set on simulated data only (300
+   repeats, no real recording) before the rules: 1.73 per case would fail a correct step in at
+   least one of 10 cases about 40% of the time, and this measurement's errors have heavier tails
+   than a 2-D normal (beyond 2.30 spreads: 1.7%, not 0.5%; 1 in 300 beyond 3.0), so K = 3.0 keeps
+   a false failure in the 20 rows of V2 and V2e at about 6%. With K = 3.0, 3,000 messages would
+   leave "no flaws" for the weakest real mirror (Mavic 2, 0.0054) on the line; 10,000 detect it
+   clearly. No bias found (mean error 0.0001; the bootstrap spread within 2% of the true one).
+5. **`gates.ratio_bootstrap`**: a ratio of sums with its spread, resampling whole groups (one
+   message, one burst); the numerator may be complex.
+6. **Checks** (`tests/test_gate_a4_heldout.py`, 7 tests, made-up measurement files): the ratio
+   bootstrap's spread; the blind mirror comes back; checks pass and both controls fail; a drone
+   whose recordings are far apart still passes with its own margin; a broken step (no flaws
+   applied) is caught; rules first; and Mavic 2's mirror with the official 10,000 messages
+   (controls clearly beyond their thresholds).
+7. **Found on the way** (for later): the real protocol messages' own mirror could be a clue a
+   detector learns (whole-base check); and in `phaseA`, `tests/test_loudness.py::test_v1a_snr_
+   comes_back_exactly` fails here (24 cases): its message has samples that are exactly 0, and
+   0/0 is NaN in its angle check; the scaling itself is exact (to tell Member 3).
+
+
 # 2026-12-15 — A5 chain order + `overlaps_band` label (Member 3)
 
 - Chain order is now frequency shift → receiver flaws → **loudness last**, so the SNR the receiver sees is
@@ -9,6 +51,7 @@
 - Validation (pass rules committed first): `docs/validation/A5_insertion.md`, V1 all PASS, V4 controls fail
   as required; `tests/test_a5_insertion.py` (17). Default builds bit-identical (except `overlaps_band` = False
   in zero mode). 829 tests pass.
+
 
 ---
 
