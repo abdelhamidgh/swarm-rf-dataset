@@ -20,6 +20,7 @@ report **before** the check is run, so the result cannot be tuned afterwards.
 - Reproducible: seed, commit and config saved with every result.
 
 ## Files
+- `PHASE_A_STATUS.md`: what every step's validation has shown so far, and what is still open.
 - `TEMPLATE.md`: copy it to `<step>.md` (e.g. `A2_loudness.md`) for each step.
 - Toolkit: `src/swarmrf/realism/gates.py` (Member 1). It is itself calibrated: real-vs-real must PASS,
   AWGN must FAIL, a known-shifted copy must FAIL.
