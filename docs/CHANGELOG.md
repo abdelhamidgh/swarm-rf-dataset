@@ -1,3 +1,20 @@
+# 2026-12-19 — In-band SNR per recording (Member 1; team decision P1)
+
+- `scripts/inband_snr.py`: the SNR inside the message's own band (centre +-2.025 MHz with the
+  defaults) per recording, from the measurement files alone (A0: `floor_power`,
+  `floor_power_no_dc`, and the noise spectrum's shape `filter_shape_db`). The pipeline's
+  `msg_snr_db` is over the receiver noise of the full 60 MHz; in-band SNR = `msg_snr_db` +
+  the "extra dB" in the table. Reported two ways: noise only (the P1 meaning) and with the DC
+  offset counted as a tone inside the band (like A2's SINR). Also reports how much a 20 ppm
+  transmitter offset changes it. Writes `docs/validation/inband_snr.md`; no pass rule (a
+  reported number, validated by rerunning the script).
+- Tests (`tests/test_inband_snr.py`, known truth): flat noise gives exactly 10 log10(span /
+  width); noise louder inside the band gives a smaller extra; part of a step counts its part;
+  the DC formula exactly; bad input refused; the script on a folder (files without a noise
+  shape left out and named, no local paths in the report).
+
+---
+
 # 2026-12-19 — Phase A closed; Phase B plan (Member 3)
 
 - Phase A merged into `main` (#45). Status of every step: `docs/validation/PHASE_A_STATUS.md`.
