@@ -705,9 +705,15 @@
    false
   ],
   "clipped_share": 0.0,
-  "noise_mean": 18.667145613215368,
-  "noise_sd_codes": 3.109236837204928,
-  "noise_sd_analog": 3.095806902327529
+  "noise_mean": 18.517049135167486,
+  "noise_sd_codes": 3.0965166359540954,
+  "noise_sd_analog": 3.0552481881992595,
+  "noise_quiet_windows": {
+   "noise_mean": 18.667145613215368,
+   "noise_sd_codes": 3.109236837204928,
+   "noise_sd_analog": 3.095806902327529
+  },
+  "rounding_var": 0.2538737852456112
  },
  "q": {
   "kmin": -296,
@@ -1390,8 +1396,20 @@
    false
   ],
   "clipped_share": 0.0,
-  "noise_mean": 31.581882752799675,
-  "noise_sd_codes": 3.031649750879144,
-  "noise_sd_analog": 3.0178745631109725
+  "noise_mean": 31.58761896663064,
+  "noise_sd_codes": 3.0227750145712178,
+  "noise_sd_analog": 2.9638410477076045,
+  "noise_quiet_windows": {
+   "noise_mean": 31.581882752799675,
+   "noise_sd_codes": 3.031649750879144,
+   "noise_sd_analog": 3.0178745631109725
+  },
+  "rounding_var": 0.35281503263951564
+ },
+ "noise_method": "clean_windows_through_boxes",
+ "noise_clean_windows": {
+  "n_windows": 159635,
+  "n_kept": 159071,
+  "window_samples": 480
  }
 }

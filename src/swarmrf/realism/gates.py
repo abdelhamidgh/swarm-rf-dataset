@@ -205,6 +205,32 @@ def held_out_check(metric, ours, real, block=None, n_boot=1000, rng=None):
     return out
 
 
+def ratio_bootstrap(num, den, n_boot=1000, rng=None):
+    """A ratio of sums, sum(num) / sum(den), with its uncertainty, resampling whole groups
+    (e.g. one group = one message or one burst: the pieces of one message are not independent).
+    num, den: one value per group (num may be complex, e.g. a mirror ratio's numerator).
+    Returns {"estimate", "rms_spread" (RMS distance of the bootstrap ratios from the estimate,
+    for a complex ratio the distance in the complex plane), "draws", "n_groups"}. Fewer than 10
+    groups: no spread (None)."""
+    num = np.asarray(num).ravel()
+    den = np.asarray(den, dtype=np.float64).ravel()
+    if num.shape != den.shape or len(num) == 0:
+        raise ValueError("num and den need one value per group, the same number of each")
+    est = num.sum() / den.sum()
+    out = {"estimate": est, "rms_spread": None, "draws": None, "n_groups": int(len(num))}
+    if len(num) < MIN_BLOCKS:
+        return out
+    rng = rng if rng is not None else np.random.default_rng(0)
+    g = len(num)
+    draws = np.empty(n_boot, dtype=np.result_type(num.dtype, np.float64))
+    for i in range(0, n_boot, BOOT_CHUNK):
+        b = min(BOOT_CHUNK, n_boot - i)
+        w = np.stack([np.bincount(rng.integers(0, g, g), minlength=g) for _ in range(b)]).astype(float)
+        draws[i:i + b] = (w @ num) / (w @ den)
+    out.update(rms_spread=float(np.sqrt(np.mean(np.abs(draws - est) ** 2))), draws=draws)
+    return out
+
+
 def leave_one_out(build, metric, recordings, **kw):
     """V2 for every recording: build(training, held_out) makes OUR result for recording
     `held_out` from the measurements of `training` only (every other recording), and it is
