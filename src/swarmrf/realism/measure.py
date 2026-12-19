@@ -758,11 +758,17 @@ DC_MIN_DB = -60.0         # a DC offset below this (relative to the floor) reads
 FLOOR_MAX_SPECTRA = 60000  # the per-frequency medians use at most this many windows (evenly)
 
 
-def _clean_windows(n, mask, fs, band_mask, checked_mask, w):
-    """Start samples of the clean windows: quiet time (checked_mask, or the quiet stretches of
-    noise_model.quiet_segments) at least FLOOR_MARGIN_US from any moment band_mask is on, cut
-    into whole windows of w samples. Returns (starts, run): run = which clean stretch each
-    window is in."""
+def clean_windows(n, mask, fs, band_mask, checked_mask, w):
+    """Start samples of the clean receiver-noise windows (the ones measure_floor and the
+    flaws' noise correction use). Public: other steps (e.g. the converter's noise values) use
+    the same windows so their noise agrees with the floor.
+
+    Clean = quiet time (`checked_mask` from find_band, or, when it is None, the quiet
+    stretches of noise_model.quiet_segments of `mask`) at least FLOOR_MARGIN_US from any
+    moment `band_mask` (find_band's band_on_mask) is on, cut into whole windows of `w` samples
+    (FLOOR_WIN_US in measure_floor). `n` = number of samples, `fs` in Hz.
+    Returns (starts, run): int64 window start samples, and which clean stretch (0, 1, ...)
+    each window is in; both empty when nothing is clean."""
     clean = np.zeros(n, bool)
     if checked_mask is not None:
         clean[:] = np.asarray(checked_mask, bool)[:n]
@@ -782,6 +788,9 @@ def _clean_windows(n, mask, fs, band_mask, checked_mask, w):
     if not starts:
         return np.zeros(0, np.int64), np.zeros(0, np.int64)
     return np.concatenate(starts).astype(np.int64), np.concatenate(runs)
+
+
+_clean_windows = clean_windows  # old private name, kept so existing imports keep working
 
 
 def _window_batches(iq, starts, w):
@@ -838,7 +847,7 @@ def _floor_core(iq, mask, band_mask=None, fs=60e6, checked_mask=None):
     iq = np.asarray(iq)
     n = len(iq)
     w = max(NFFT, int(round(FLOOR_WIN_US * 1e-6 * fs)))
-    starts, run = _clean_windows(n, mask, fs, band_mask, checked_mask, w)
+    starts, run = clean_windows(n, mask, fs, band_mask, checked_mask, w)
     nan = float("nan")
     out = {k: nan for k in ("floor_power", "floor_density", "floor_power_no_dc", "dc_offset_db",
                             "dc_first_half_db", "dc_second_half_db",
@@ -1210,7 +1219,7 @@ def measure_receiver_flaws(iq, mask, fs, band_mask=None, checked_mask=None, seed
         out["burst_ms_used"] = round(len(st) * NFFT / fs * 1e3, 1)
         out["clipped_share"] = round(1 - len(st) / max(n_all, 1), 4)
     w = max(NFFT, int(round(FLOOR_WIN_US * 1e-6 * fs)))
-    nst, nrun = _clean_windows(n, mask, fs, band_mask, checked_mask, w) if n else ([], [])
+    nst, nrun = clean_windows(n, mask, fs, band_mask, checked_mask, w) if n else ([], [])
     nst, nrun = np.asarray(nst, int), np.asarray(nrun, int)
     nsum = _group_sums(iq, nst, nrun, fs) if len(nst) >= MIN_PIECES else None
     out["noise_ms_used"] = round(len(nst) * NFFT / fs * 1e3, 1)

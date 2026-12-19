@@ -13,6 +13,19 @@
 ---
 
 
+# 2026-12-18 — `measure.clean_windows` made public (Member 1)
+
+- `realism/measure.clean_windows`: the clean receiver-noise windows that `measure_floor` and the
+  flaws' noise correction use (quiet time at least 16 us from any band signal, cut into 8 us
+  windows), now under a public name with its inputs and outputs described. Other steps that
+  need noise values agreeing with the floor (e.g. the converter files' noise in Member 2's
+  re-snap) can use it without relying on a private name.
+- The old name `_clean_windows` stays as an alias of the same function, so existing imports keep
+  working. The code that picks the windows is unchanged: no measured number changes.
+- Tests (`tests/test_measure.py`): the alias is the same function; known truth (windows inside
+  quiet time, at least the margin from a band signal, tiling each clean stretch from its start
+  without overlap, numbered per stretch); nothing clean gives empty int64 arrays.
+
 # 2026-12-13 — A2 message loudness (Member 3)
 
 - `realism/loudness.scale_to_snr`: one real positive gain per message so its power is
