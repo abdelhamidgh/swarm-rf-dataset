@@ -1,0 +1,581 @@
+{
+  "step": "A3 frequency shift",
+  "commit_of_src": "b599e45e3bd981557458e8a6565d05d7476965d2",
+  "src_modified": false,
+  "config": {
+    "freq_shift_ppm": 20.0,
+    "background_mode": "both_real",
+    "builds_seed_and_traffic": [
+      [
+        7,
+        "simulated"
+      ],
+      [
+        8,
+        "per_gap"
+      ]
+    ],
+    "range_test_ppm_and_seed": [
+      [
+        5.0,
+        9
+      ],
+      [
+        10.0,
+        10
+      ],
+      [
+        25.0,
+        11
+      ]
+    ],
+    "other_checks_seed": 2026
+  },
+  "versions": {
+    "python": "3.14.6",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1"
+  },
+  "recordings": [
+    "AIR_0010_00",
+    "AIR_0010_01",
+    "DIS_0010_00",
+    "DIS_0010_01",
+    "INS_0010_02",
+    "INS_0010_03",
+    "MIN_0010_00",
+    "MIN_0010_01",
+    "MA1_0010_00",
+    "MA1_0010_01",
+    "MAV_0010_00",
+    "MAV_0010_01"
+  ],
+  "V1a": {
+    "pass": true,
+    "cases": 6048,
+    "worst": {
+      "error_hz": 0.010102254724188242,
+      "error_percent": 0.00017585376859585722,
+      "phase_rad": 4.2236535213964345e-06,
+      "power_change": 1.717213704566234e-09,
+      "amplitude": 3.5762786865234375e-07
+    },
+    "length_dtype_and_off_ok": true
+  },
+  "V1b": {
+    "pass": true,
+    "messages_per_snr": 500,
+    "snr_db": {
+      "0": {
+        "median_hz": 45.59701395640536,
+        "p95_hz": 128.22865559230036,
+        "max_hz": 220.80456961599612
+      },
+      "10": {
+        "median_hz": 8.103210006610425,
+        "p95_hz": 22.554280440490583,
+        "max_hz": 38.87115830695984
+      },
+      "20": {
+        "median_hz": 6.0573964639879705,
+        "p95_hz": 16.93406011290043,
+        "max_hz": 28.76566117629045
+      },
+      "30": {
+        "median_hz": 6.400302012317525,
+        "p95_hz": 16.85525172645466,
+        "max_hz": 30.19200119072775
+      }
+    }
+  },
+  "V1e": {
+    "pass": true,
+    "draws": 20000,
+    "ks_statistic": 0.0046765202585684895,
+    "ks_p": 0.7723493846876168,
+    "min_max_ppm": [
+      -19.993837959208882,
+      19.999424053038613
+    ],
+    "std_ppm": 11.546811083265219,
+    "correlation_between_the_two_senders": 0.0023649026709966657,
+    "share_caught_if_the_range_were": {
+      "15": 1.0,
+      "19": 1.0,
+      "20": 0.01,
+      "21": 1.0,
+      "25": 1.0
+    }
+  },
+  "V1c": {
+    "pass": true,
+    "rules": {
+      "1_within_200_hz": true,
+      "2_one_offset_per_sender": true,
+      "3_spread_is_uniform": true
+    },
+    "messages": 7390,
+    "excluded_touching_a_burst": 0,
+    "share_within_200_hz": 1.0,
+    "median_error_hz": 6.896545811395299,
+    "p95_error_hz": 23.07000552038953,
+    "max_error_hz": 101.35944627594,
+    "offset_draws": 138,
+    "offset_ppm_min_max": [
+      -19.72615887411039,
+      19.910896321691425
+    ],
+    "ks_statistic": 0.06620886873699466,
+    "ks_p": 0.5580286271589862,
+    "per_build": {
+      "seed 7 (simulated)": {
+        "pass": true,
+        "rules": {
+          "1_within_200_hz": true,
+          "2_one_offset_per_sender": true,
+          "3_spread_is_uniform": true
+        },
+        "messages": 753,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.749668273077987,
+        "p95_error_hz": 21.547866287417307,
+        "max_error_hz": 44.68428845612243,
+        "offset_draws": 84,
+        "offset_ppm_min_max": [
+          -19.72615887411039,
+          19.910896321691425
+        ],
+        "ks_statistic": 0.09312398260863025,
+        "ks_p": 0.4338199787395892
+      },
+      "seed 8 (per_gap)": {
+        "pass": true,
+        "rules": {
+          "1_within_200_hz": true,
+          "2_one_offset_per_sender": true,
+          "3_spread_is_uniform": true
+        },
+        "messages": 6637,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.909216970962007,
+        "p95_error_hz": 23.261995780678987,
+        "max_error_hz": 101.35944627594,
+        "offset_draws": 54,
+        "offset_ppm_min_max": [
+          -19.1432282815068,
+          19.825793576210767
+        ],
+        "ks_statistic": 0.0694220250668619,
+        "ks_p": 0.940934785093249
+      }
+    }
+  },
+  "V1d": {
+    "pass": true,
+    "rules": {
+      "1_within_0.05_rad": true,
+      "2_spread_is_uniform": true
+    },
+    "messages": 7390,
+    "share_within_0.05_rad": 1.0,
+    "median_error_rad": 0.0016102190680693518,
+    "p95_error_rad": 0.008105358866554562,
+    "max_error_rad": 0.020196583132196633,
+    "ks_statistic": 0.009143436336361777,
+    "ks_p": 0.5638725353445685
+  },
+  "V1c_V1d_per_recording": {
+    "pass": true,
+    "recordings": {
+      "AIR_0010_00": {
+        "messages": 1590,
+        "blocks": 30,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.451375268584684,
+        "median_error_hz_95": [
+          5.788915186021768,
+          7.235295119173088
+        ],
+        "share_within_0.05_rad": 1.0,
+        "median_phase_error_rad": 0.001302056773214222,
+        "median_phase_error_rad_95": [
+          0.0010998372919439384,
+          0.0017845090107104656
+        ]
+      },
+      "AIR_0010_01": {
+        "messages": 1638,
+        "blocks": 30,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.248370326095028,
+        "median_error_hz_95": [
+          5.659533804044258,
+          7.123935678348943
+        ],
+        "share_within_0.05_rad": 1.0,
+        "median_phase_error_rad": 0.0011044762637958281,
+        "median_phase_error_rad_95": [
+          0.0008641851822051015,
+          0.001570029906220943
+        ]
+      },
+      "DIS_0010_00": {
+        "messages": 1600,
+        "blocks": 33,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 10.350761261277512,
+        "median_error_hz_95": [
+          9.50519897545746,
+          11.25822662349674
+        ],
+        "share_within_0.05_rad": 1.0,
+        "median_phase_error_rad": 0.0036718775419140037,
+        "median_phase_error_rad_95": [
+          0.003467482537796379,
+          0.004078269037786888
+        ]
+      },
+      "DIS_0010_01": {
+        "messages": 1442,
+        "blocks": 15,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.471332402610642,
+        "median_error_hz_95": [
+          6.352182059014081,
+          6.839478106265516
+        ],
+        "share_within_0.05_rad": 1.0,
+        "median_phase_error_rad": 0.001570249368892174,
+        "median_phase_error_rad_95": [
+          0.001373595660174832,
+          0.0018345652150668634
+        ]
+      },
+      "INS_0010_02": {
+        "messages": 236,
+        "blocks": 5,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.677010020021044,
+        "median_error_hz_95": [
+          5.6110392106766085,
+          7.547843073447439
+        ],
+        "share_within_0.05_rad": 1.0,
+        "median_phase_error_rad": 0.0018563089310524976,
+        "median_phase_error_rad_95": [
+          0.0017289532668192107,
+          0.0025526049879616153
+        ]
+      },
+      "INS_0010_03": {
+        "messages": 1724,
+        "blocks": 35,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 7.67639871261531,
+        "median_error_hz_95": [
+          7.259465081056919,
+          8.488587161860778
+        ],
+        "share_within_0.05_rad": 1.0,
+        "median_phase_error_rad": 0.002926029277208908,
+        "median_phase_error_rad_95": [
+          0.0025524359391211567,
+          0.003394390361763682
+        ]
+      },
+      "MIN_0010_00": {
+        "messages": 1726,
+        "blocks": 30,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.456574176466347,
+        "median_error_hz_95": [
+          5.874142025582842,
+          7.310251441168565
+        ],
+        "share_within_0.05_rad": 1.0,
+        "median_phase_error_rad": 0.0014232534646305695,
+        "median_phase_error_rad_95": [
+          0.0010883308127697248,
+          0.001962547488463006
+        ]
+      },
+      "MIN_0010_01": {
+        "messages": 1864,
+        "blocks": 30,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.669681533420999,
+        "median_error_hz_95": [
+          6.0162642569848686,
+          7.286846762244295
+        ],
+        "share_within_0.05_rad": 1.0,
+        "median_phase_error_rad": 0.0014117417743464422,
+        "median_phase_error_rad_95": [
+          0.0011918782624056553,
+          0.0018633733530966899
+        ]
+      },
+      "MA1_0010_00": {
+        "messages": 1966,
+        "blocks": 35,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.348011235921149,
+        "median_error_hz_95": [
+          5.869003993087972,
+          7.060714429531799
+        ],
+        "share_within_0.05_rad": 1.0,
+        "median_phase_error_rad": 0.0011934380880513791,
+        "median_phase_error_rad_95": [
+          0.0009387078231275263,
+          0.001556922572827707
+        ]
+      },
+      "MA1_0010_01": {
+        "messages": 295,
+        "blocks": 5,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.5080232138352585,
+        "median_error_hz_95": [
+          5.857487573061917,
+          8.041916696914996
+        ],
+        "share_within_0.05_rad": 1.0,
+        "median_phase_error_rad": 0.0016484296846155607,
+        "median_phase_error_rad_95": [
+          0.0016344352295017078,
+          0.001921162915818897
+        ]
+      },
+      "MAV_0010_00": {
+        "messages": 400,
+        "blocks": 23,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.940565685479669,
+        "median_error_hz_95": [
+          6.216478909958914,
+          7.917391725211928
+        ],
+        "share_within_0.05_rad": 1.0,
+        "median_phase_error_rad": 0.002090383380832228,
+        "median_phase_error_rad_95": [
+          0.0018181190565711642,
+          0.002720065822854779
+        ]
+      },
+      "MAV_0010_01": {
+        "messages": 299,
+        "blocks": 5,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.3148456226899725,
+        "median_error_hz_95": [
+          5.6110392106766085,
+          6.871843606722678
+        ],
+        "share_within_0.05_rad": 1.0,
+        "median_phase_error_rad": 0.0016970382036791687,
+        "median_phase_error_rad_95": [
+          0.0016350415322714756,
+          0.0025526049879616153
+        ]
+      }
+    }
+  },
+  "V1f": {
+    "values": {
+      "5": {
+        "seed": 9,
+        "pass": true,
+        "rules": {
+          "1_within_200_hz": true,
+          "2_one_offset_per_sender": true,
+          "3_spread_is_uniform": true
+        },
+        "messages": 775,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.529314765267372,
+        "p95_error_hz": 19.977126562362614,
+        "max_error_hz": 59.657238367839454,
+        "offset_draws": 84,
+        "offset_ppm_min_max": [
+          -4.964747302022803,
+          4.991783110898605
+        ],
+        "ks_statistic": 0.0881428979048254,
+        "ks_p": 0.5035023675161481
+      },
+      "10": {
+        "seed": 10,
+        "pass": true,
+        "rules": {
+          "1_within_200_hz": true,
+          "2_one_offset_per_sender": true,
+          "3_spread_is_uniform": true
+        },
+        "messages": 749,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.529716589404416,
+        "p95_error_hz": 21.272705981624863,
+        "max_error_hz": 41.9505181427503,
+        "offset_draws": 84,
+        "offset_ppm_min_max": [
+          -9.31194981607627,
+          9.770554620061233
+        ],
+        "ks_statistic": 0.08023445819147201,
+        "ks_p": 0.6226355333963348
+      },
+      "25": {
+        "seed": 11,
+        "pass": true,
+        "rules": {
+          "1_within_200_hz": true,
+          "2_one_offset_per_sender": true,
+          "3_spread_is_uniform": true
+        },
+        "messages": 754,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.362839748591796,
+        "p95_error_hz": 21.749383319002664,
+        "max_error_hz": 81.01322961992355,
+        "offset_draws": 84,
+        "offset_ppm_min_max": [
+          -24.639913955396416,
+          24.793114480952823
+        ],
+        "ks_statistic": 0.12096494497832844,
+        "ks_p": 0.15755759077925502
+      }
+    },
+    "pass": true
+  },
+  "V4": {
+    "pass": true,
+    "versions": {
+      "a_step_off": {
+        "pass": false,
+        "rules": {
+          "1_within_200_hz": true,
+          "2_one_offset_per_sender": true,
+          "3_spread_is_uniform": false
+        },
+        "messages": 753,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.558663681001198,
+        "p95_error_hz": 23.85791423796739,
+        "max_error_hz": 46.07028331913232,
+        "offset_draws": 84,
+        "offset_ppm_min_max": [
+          -0.010675503347406029,
+          0.00625915913345748
+        ],
+        "ks_statistic": 0.49984352102166363,
+        "ks_p": 6.248170754230727e-20,
+        "caught": true
+      },
+      "b_sign_flipped": {
+        "pass": false,
+        "rules": {
+          "1_within_200_hz": false,
+          "2_one_offset_per_sender": true,
+          "3_spread_is_uniform": true
+        },
+        "messages": 753,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 0.0,
+        "median_error_hz": 53797.45881849661,
+        "p95_error_hz": 86163.13052069624,
+        "max_error_hz": 97080.9058487759,
+        "offset_draws": 84,
+        "offset_ppm_min_max": [
+          -19.906671248101667,
+          19.724938532081413
+        ],
+        "ks_statistic": 0.09311145942735277,
+        "ks_p": 0.43398839205416606,
+        "caught": true
+      },
+      "c_ppm_times_sample_rate": {
+        "pass": false,
+        "rules": {
+          "1_within_200_hz": true,
+          "2_one_offset_per_sender": true,
+          "3_spread_is_uniform": false
+        },
+        "messages": 753,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.390175019924641,
+        "p95_error_hz": 22.846312621265202,
+        "max_error_hz": 65.63546407145816,
+        "offset_draws": 84,
+        "offset_ppm_min_max": [
+          -0.486013911517602,
+          0.4932716840860008
+        ],
+        "ks_statistic": 0.48784965221205995,
+        "ks_p": 6.008790508659973e-19,
+        "caught": true
+      },
+      "d_new_offset_every_message": {
+        "pass": false,
+        "rules": {
+          "1_within_200_hz": true,
+          "2_one_offset_per_sender": false,
+          "3_spread_is_uniform": false
+        },
+        "messages": 753,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.545174660127486,
+        "p95_error_hz": 22.372412519242786,
+        "max_error_hz": 61.102669534208474,
+        "offset_draws": 84,
+        "offset_ppm_min_max": [
+          -12.583253581084813,
+          15.516767285721436
+        ],
+        "ks_statistic": 0.2504027661899183,
+        "ks_p": 3.9717085329782234e-05,
+        "caught": true
+      },
+      "e_start_phase_always_0": {
+        "pass": false,
+        "rules": {
+          "1_within_0.05_rad": true,
+          "2_spread_is_uniform": false
+        },
+        "messages": 753,
+        "share_within_0.05_rad": 1.0,
+        "median_error_rad": 0.0018872191329443416,
+        "p95_error_rad": 0.009249338884556832,
+        "max_error_rad": 0.02054372817046161,
+        "ks_statistic": 0.5013784384813247,
+        "ks_p": 1.2505604777808511e-175,
+        "caught": true
+      },
+      "f_start_phase_logged_not_applied": {
+        "pass": false,
+        "rules": {
+          "1_within_0.05_rad": false,
+          "2_spread_is_uniform": false
+        },
+        "messages": 753,
+        "share_within_0.05_rad": 0.01859229747675963,
+        "median_error_rad": 1.6316088956423365,
+        "p95_error_rad": 2.9792245849261803,
+        "max_error_rad": 3.1398444356496507,
+        "ks_statistic": 0.5013784384813247,
+        "ks_p": 1.2505604777808511e-175,
+        "caught": true
+      }
+    }
+  },
+  "all_pass": true
+}

@@ -77,8 +77,12 @@ class Config:
     receiver_flaws_dir: str = ""     # folder of per-recording measurement JSON files ("" = off);
                                      # used for floor_power and receiver flaws (Members 1 + 2)
     apply_receiver_flaws: bool = False   # apply the measured I/Q imbalance + filter edge to messages
-    adc_bits: int = 0                # 0 = no rounding | 12 = round the total to 12-bit steps (Member 2)
-    adc_full_scale: float = 1.0      # value of the largest ADC step (12-bit data: 2047/2048)
+    adc_bits: int = 0                # 0 = no rounding | 12 = round our messages the way recording A's
+                                     # 12-bit receiver rounds (Member 2, docs/validation/A6_rounding.md)
+    adc_converter_dir: str = ""      # folder of per-recording converter files (adc_bits > 0), made by
+                                     # scripts/measure_converter.py
+    adc_full_scale: float = 1.0      # not used: each recording's limits are in its converter file
+                                     # (kept so older config files still load)
 
     # --- assembly + labeling (Stage 5) ---
     example_ms: float = 5.0          # length of each labeled example (swarm patterns need
@@ -98,13 +102,26 @@ class Config:
                              f"got {self.background_mode!r}")
         if self.snr_mode not in SNR_MODES:
             raise ValueError(f"snr_mode must be one of {SNR_MODES}, got {self.snr_mode!r}")
+        if not 0 <= self.freq_shift_ppm <= 100:      # real radios: about 20; catches a value in Hz
+            raise ValueError("freq_shift_ppm is in parts per million (0 = off, 20 = typical, "
+                             f"at most 100), got {self.freq_shift_ppm!r}")
         if self.adc_bits < 0:
             raise ValueError("adc_bits must be 0 (off) or the number of ADC bits, e.g. 12")
+        if self.adc_bits and not self.adc_converter_dir:
+            raise ValueError("adc_bits > 0 needs adc_converter_dir (the converter files made by "
+                             "scripts/measure_converter.py)")
         if self.snr_mode == "floor" and not self.receiver_flaws_dir:
             raise ValueError("snr_mode 'floor' needs receiver_flaws_dir (the measurement files "
                              "that hold each recording's floor_power)")
+        if self.apply_receiver_flaws and not self.receiver_flaws_dir:
+            raise ValueError("apply_receiver_flaws needs receiver_flaws_dir (the measurement files "
+                             "that hold each recording's flaws); without it no flaws would be applied")
         if self.noise_type not in NOISE_TYPES:
             raise ValueError(f"noise_type must be one of {NOISE_TYPES}, got {self.noise_type!r}")
+        if self.adc_bits and self.noise_type != "none":
+            raise ValueError("adc_bits > 0 with added noise (noise_type) is not supported yet: the "
+                             "noise is added after the rounding, so the examples would not be on "
+                             "the receiver's codes (the fitted-noise version needs its own wiring)")
         if self.noise_type == "fitted" and not self.noise_model_path:
             raise ValueError("noise_type 'fitted' needs noise_model_path (make it with "
                              "scripts/fit_noise_model.py)")
