@@ -63,15 +63,17 @@ frozen run on a new seed; every change after seeing data disclosed.
 
 # 4. Independent validation: every piece is checked by a second member
 
-**Rule:** nobody validates their own work. Each member's layers and report chapter are validated by the next
-member in the ring below. A step counts as **done** only when its validator has signed it off.
+**Rule:** nobody validates their own work. Each member's layers and report chapters are validated by one other
+member, in the ring below. A step counts as **done** only when its validator has signed it off.
 
 | Builder | Validated by | What the validator checks |
 |---|---|---|
-| Mohammad Maali (M1) | Ahmad Milhem (M4) | B6 measurements; carried-over whole-dataset checks |
-| Mohammad Ghabboun (M2) | Mohammad Maali (M1) | B3, B4, B5; A6 new-recordings test |
-| Abdelhamid (M3) | Mohammad Ghabboun (M2) | B1, B2, B8, presets; official A2 / A5 runs |
-| Ahmad Milhem (M4) | Abdelhamid (M3) | B6 data and catalog; A1 noise-shape test; self-check runner |
+| Mohammad Ghabboun (M2) | Abdelhamid (M3) | B3, B4, B5; A6 new-recordings test |
+| Ahmad Milhem (M4) | Mohammad Ghabboun (M2) | B6 data and catalog; A1 noise-shape test; self-check runner |
+| Mohammad Maali (M1) | Ahmad Milhem (M4) | B6 measurements; carried-over whole-dataset checks; A4 fit; in-band SNR |
+| Abdelhamid (M3) | Mohammad Maali (M1) | B1, B2, B8, presets; official A2 / A5 runs |
+
+The ring: M3 → M2 → M4 → M1 → M3 (each member validates the next one's work).
 
 **What the validator does (for every step):**
 
@@ -93,9 +95,9 @@ member in the ring below. A step counts as **done** only when its validator has 
 
 | Member | Builds | Validates | Report (section 8) |
 |---|---|---|---|
-| **Mohammad Maali (M1)** | B6 measurements on BLUE / WIFI / BOTH (bands, floors, burst statistics); carried-over whole-dataset checks; A4 known-message fit; in-band SNR | M2's work | Ch 2.3, Ch 3.5 |
-| **Mohammad Ghabboun (M2)** | B3 fading, B4 echoes, B5 extra noise (with the 12-bit rounding); A6 new-recordings test | M3's work | Ch 2.2, Ch 3.3, Ch 3.6 (B3–B5) |
-| **Abdelhamid (M3)** | Phase B skeleton (first); B1 distance, B2 shadowing, B8 packet loss; scenario presets; labels; official A2 / A5 runs | M4's work | Ch 1, Ch 3.1, Ch 3.4, Ch 3.6 (B1, B2, B8); compiles the report |
+| **Mohammad Maali (M1)** | B6 measurements on BLUE / WIFI / BOTH (bands, floors, burst statistics); carried-over whole-dataset checks; A4 known-message fit; in-band SNR | M3's work | Ch 2.3, Ch 3.5 |
+| **Mohammad Ghabboun (M2)** | B3 fading, B4 echoes, B5 extra noise (with the 12-bit rounding); A6 new-recordings test | M4's work | Ch 2.2, Ch 3.3, Ch 3.6 (B3–B5) |
+| **Abdelhamid (M3)** | Phase B skeleton (first); B1 distance, B2 shadowing, B8 packet loss; scenario presets; labels; official A2 / A5 runs | M2's work | Ch 1, Ch 3.1, Ch 3.4, Ch 3.6 (B1, B2, B8); compiles the report |
 | **Ahmad Milhem (M4)** | B6 data (download + condition BLUE / WIFI / BOTH, catalog); A1 rerun + noise-shape test; the self-check runner | M1's work | Ch 2.1, Ch 3.2, Ch 3.7, Ch 4 |
 
 # 6. Working in parallel
@@ -138,22 +140,22 @@ chapters 1–3; chapter 4 (system design) is optional and we include it because 
 
 | Part | Content | Writer | Reviewed by |
 |---|---|---|---|
-| Front matter | cover, title page, abstract, acknowledgements, contents, lists of figures, tables, abbreviations | M3 (compiles; each member sends their abbreviations and figures) | M2 |
-| **Ch 1 Introduction** | motivation, problem statement, aim and objectives, scope, software and hardware, limitations, expected output, schedule, report outline | M3 | M2 |
+| Front matter | cover, title page, abstract, acknowledgements, contents, lists of figures, tables, abbreviations | M3 (compiles; each member sends their abbreviations and figures) | M1 |
+| **Ch 1 Introduction** | motivation, problem statement, aim and objectives, scope, software and hardware, limitations, expected output, schedule, report outline | M3 | M1 |
 | **Ch 2 Background and literature review** | | | |
-| 2.1 | RF drone detection and datasets (DroneRF, DroneDetect, RadioML, TorchSig), what they lack for swarms | M4 | M3 |
-| 2.2 | drone and swarm communication (MAVLink, PX4 rates, TDMA, RFC 5148 jitter, ACK and resend) | M2 | M1 |
+| 2.1 | RF drone detection and datasets (DroneRF, DroneDetect, RadioML, TorchSig), what they lack for swarms | M4 | M2 |
+| 2.2 | drone and swarm communication (MAVLink, PX4 rates, TDMA, RFC 5148 jitter, ACK and resend) | M2 | M3 |
 | 2.3 | receiver noise, channel models (3GPP, AERPAW) and validating synthetic RF data | M1 | M4 |
-| 2.4 | comparison table of related work and the gap we address | all (one row each), compiled by M3 | M2 |
+| 2.4 | comparison table of related work and the gap we address | all (one row each), compiled by M3 | M1 |
 | **Ch 3 Proposed research methodology** | | | |
-| 3.1 | flowchart of the full pipeline; tools and environment | M3 | M2 |
-| 3.2 | dataset collection and pre-processing (DroneDetect subsets, conditioning, activity masks, gaps, overlay) | M4 | M3 |
-| 3.3 | message protocol and modulation (message types, framing, QPSK / RRC) | M2 | M1 |
-| 3.4 | traffic rules, message insertion and labels | M3 | M2 |
+| 3.1 | flowchart of the full pipeline; tools and environment | M3 | M1 |
+| 3.2 | dataset collection and pre-processing (DroneDetect subsets, conditioning, activity masks, gaps, overlay) | M4 | M2 |
+| 3.3 | message protocol and modulation (message types, framing, QPSK / RRC) | M2 | M3 |
+| 3.4 | traffic rules, message insertion and labels | M3 | M1 |
 | 3.5 | Phase A realism: measurements, background, loudness, frequency shift, receiver flaws, 12-bit rounding | M1 (A0, A1 with M4), M2 (A3, A4, A6), M3 (A2, A5) | rotation of section 4 |
 | 3.6 | Phase B environment layers and scenarios | each layer's builder | rotation of section 4 |
-| 3.7 | the validation protocol (V1–V5, real-vs-real margin, controls, statistics, independent validation) | M4 (with M1) | M3 |
-| **Ch 4 System design** (optional) | pipeline architecture, data flow, configuration, file formats (labels, insertion log, measurement files) | M4 | M3 |
+| 3.7 | the validation protocol (V1–V5, real-vs-real margin, controls, statistics, independent validation) | M4 (with M1) | M2 |
+| **Ch 4 System design** (optional) | pipeline architecture, data flow, configuration, file formats (labels, insertion log, measurement files) | M4 | M2 |
 | References | one shared reference list; each member adds their sources in the same style | all, compiled by M3 | — |
 | **Contribution table** | per step and chapter: built by, validated by, written by | M3, from the git history and signed lines | all |
 
@@ -167,10 +169,10 @@ the starting point for sections 3.1–3.4.
 
 See `docs/validation/PHASE_A_STATUS.md`. Each one follows the rotation of section 4.
 
-1. Official A2 and A5 runs on the 12 recordings (M3; validated by M2).
+1. Official A2 and A5 runs on the 12 recordings (M3; validated by M1).
 2. Whole-dataset shortcut checks (M1; validated by M4).
-3. A1 rerun with the committed script + noise-shape test (M4; validated by M3).
-4. A6 new-recordings test with the unused files in `FY.zip` (M2; validated by M1).
+3. A1 rerun with the committed script + noise-shape test (M4; validated by M2).
+4. A6 new-recordings test with the unused files in `FY.zip` (M2; validated by M3).
 5. A4 known-message fit; in-band SNR per recording (M1; validated by M4).
 
 # 10. Design points to agree on 20 Dec (before the skeleton)
