@@ -1,3 +1,18 @@
+# 2026-12-19 — A4 receiver flaws: known-message fit with the real protocol messages (Member 1; P4.1)
+
+- `scripts/gate_a4_known_message.py`: checks that `apply_receiver_flaws` applies exactly the
+  measurement file's I/Q imbalance and filter to the REAL protocol messages (every message type),
+  without a blind measurement: the clean message is known, so the output is fitted as
+  `mu H(x) + nu H(conj x)` (H = the file's filter, computed independently of the step), and
+  q_gain and the phase come back from mu and from nu. V1: back within 1e-4 / 0.01 deg with a
+  leftover <= 1e-6 of the message power; V4a no flaws, V4b phase sign flipped, V4c imbalance
+  without the filter must fail. Also reports the blind mirror measurement on the same messages,
+  which the messages' own mirror hides (why the held-out check used random-bit messages).
+  Rules first (`--write-rules`, commit, then the run); needs only the measurement files.
+- Tests (`tests/test_gate_a4_known_message.py`): the formulas, the fit on made-up files, the
+  broken versions failing, q_gain exactly 1 still caught, a file without flaw values left out,
+  rules first.
+
 # 2026-12-19 — Team decisions P1 and P4.2 (Member 3)
 
 - **P1 = A (SNR = over the receiver noise):** `scripts/validate_loudness.py` now measures each message's power
