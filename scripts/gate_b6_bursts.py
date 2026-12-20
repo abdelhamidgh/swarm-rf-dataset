@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """B6 measurements: does burst_statistics find other radios' bursts correctly? (Member 1;
-validated by Member 4.) V1 on made-up recordings with known bursts, before any real data.
+validated by Member 4.) V1 on made-up recordings with known bursts. Version 2: after the CLEAN
+baseline (20 Dec) showed the receiver's DC offset wandering at 0 Hz and the drones' own bands
+counted as bursts, the detector no longer judges +-0.5 MHz around 0 Hz and labels bursts inside
+the recording's own bands (find_band's band times); version 1's report stays as it was.
 
 Made-up recordings (realism.testsignals.planted_bursts): receiver-like noise with Wi-Fi-like
 bursts (16.6 MHz, 28 us - 2 ms, on 2.4 GHz channels) and Bluetooth-like hops (1 MHz, 80 - 400 us,
-anywhere), 3 - 30 dB over the noise, at known times; some with a drone's activity mask.
+anywhere), 3 - 30 dB over the noise, at known times, plus the DC offset wandering (6 dB, 0.5 MHz,
+on half the time); some with a drone's activity mask, some with a switching band of their own.
+Bursts at least half inside +-0.5 MHz of 0 Hz are not expected; those within 1.5 MHz of 0 Hz are
+judged for being found only.
 
   V1a found: >= 95% of the bursts >= 6 dB, each kind
   V1b time: start and end within 5 us for >= 95% of those >= 10 dB, within 15 us for >= 90% of
@@ -16,9 +22,11 @@ anywhere), 3 - 30 dB over the noise, at known times; some with a drone's activit
   V4b with bursts: at most 1 found burst per second matching none
   V4c kinds told apart: Wi-Fi only -> >= 90% wide; Bluetooth only -> >= 90% narrow
   V4d drone activity: no burst reported inside it; quiet time as the mask says (within 1%)
+  V4e own bands: bursts inside the recording's own band labelled in_known_band (>= 95%); planted
+       bursts away from it labelled not (>= 95%)
 V2, V3, V5 belong to the B6 gate on real BLUE / WIFI / BOTH recordings (Member 4).
 
-The detector's settings were tuned on made-up recordings with seeds 100-105, 500 and 600-615 (and
+The detector's settings were tuned on made-up recordings with seeds 100-105, 500, 600-615, 700 and 900-917 (and
 pure noise with seed 20261321, an earlier choice of this gate's seed, which was then changed); this
 gate uses seeds from SEED on, which the tuning never saw.
 
@@ -38,12 +46,17 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 from swarmrf.realism import gates, testsignals                          # noqa: E402
 from swarmrf.realism.measure import burst_statistics, json_ready        # noqa: E402
 
-STEP = "B6_burst_statistics_v1"
+STEP = "B6_burst_statistics_v2"
 TITLE = "B6 measurements: burst statistics, known truth (Member 1)"
 FS = 60e6
 DUR_S = 0.5
-N_MIXED, N_NOISE, N_KIND, N_MASKED = 10, 10, 3, 3
-SEED = 20261222
+N_MIXED, N_NOISE, N_KIND, N_MASKED, N_BAND = 10, 10, 3, 3, 3
+DC_DB = 6.0               # every made-up recording also holds the receiver's DC offset wandering
+DC_ZONE_MHZ = 0.5         # = BURST_DC_MHZ: not judged; a burst at least half inside is not expected
+NEAR_DC_MHZ = 1.5         # a burst within this of 0 Hz is judged for being found only (edges and
+#                           level are filled in across the unjudged zone)
+BAND = (24.6, 26.0)       # V4e: a switching band of the recording itself, with its band times
+SEED = 20261223
 MIN_DB = 6.0
 STRONG_DB = 10.0
 TOL = {"found": 0.95, "time_us": 5.0, "time_weak_us": 15.0, "weak_share": 0.90, "centre_mhz": 0.25, "bw_mhz": 0.3, "bw_rel": 0.05, "share": 0.95,
@@ -73,6 +86,12 @@ RULES = [
      "Bluetooth-only recordings", "rule": f">= {TOL['kind_share']:.0%} each"},
     {"check": "V4d drone activity", "metric": "with a drone's activity mask: bursts reported inside it; "
      "quiet_s vs the mask's quiet time", "rule": f"none inside; quiet_s within {TOL['quiet_rel']:.0%}"},
+    {"check": "V4e own bands", "metric": f"with a switching band of the recording itself at {BAND[0]:g}-{BAND[1]:g} "
+     "MHz and its band times: share of found bursts centred in it labelled in_known_band True; share of the "
+     "planted bursts found labelled False", "rule": f">= {TOL['share']:.0%} each"},
+    {"check": "Scope", "metric": f"made-up recordings all hold the DC offset wandering ({DC_DB:g} dB); planted bursts "
+     f"at least half inside +-{DC_ZONE_MHZ:g} MHz are not expected, those within {NEAR_DC_MHZ:g} MHz of 0 Hz are "
+     "judged in V1a only", "rule": "applies to every check above"},
 ]
 
 
@@ -104,13 +123,26 @@ def _union(intervals):
     return tot
 
 
+def _dc_share(t):
+    """Share of a planted burst's band inside the unjudged zone around 0 Hz."""
+    lo, hi = t["centre_mhz"] - t["bandwidth_mhz"] / 2, t["centre_mhz"] + t["bandwidth_mhz"] / 2
+    return max(0.0, min(hi, DC_ZONE_MHZ) - max(lo, -DC_ZONE_MHZ)) / t["bandwidth_mhz"]
+
+
+def _near_dc(t):
+    lo, hi = t["centre_mhz"] - t["bandwidth_mhz"] / 2, t["centre_mhz"] + t["bandwidth_mhz"] / 2
+    return lo < NEAR_DC_MHZ and hi > -NEAR_DC_MHZ and t["bandwidth_mhz"] < 2 * NEAR_DC_MHZ
+
+
 def recording(seed, kinds=("wifi", "bt"), mask=False, bursts=True):
     rng = np.random.default_rng(seed)
     n = int(DUR_S * FS)
     if bursts:
-        x, truth = testsignals.planted_bursts(n, FS, rng, kinds=kinds)
+        x, truth = testsignals.planted_bursts(n, FS, rng, kinds=kinds, dc_db=DC_DB)
     else:
         x, truth = testsignals.receiver_noise(n, FS, rng), []
+        x = x + testsignals.dc_wobble(n, FS, rng, level_db=DC_DB, noise_density=float(np.mean(np.abs(x) ** 2)) / FS)
+    truth = [t for t in truth if _dc_share(t) < 0.5]
     m = testsignals.burst_mask(n, FS, burst_ms=1.0, gap_ms=6.0, rng=rng) if mask else np.zeros(n, bool)
     if mask:                                         # the drone's own bursts replace the samples there
         x = x.copy()
@@ -157,11 +189,28 @@ def run_checks(seed=SEED, log=print):
             s0, s1 = int(b["start_s"] * FS), int(b["end_s"] * FS)
             inside += int(m[s0:s1].mean() > 0.5)
         quiet_err = max(quiet_err, abs(summ["quiet_s"] - (~m).sum() / FS) / ((~m).sum() / FS))
+    band_in, band_in_ok, band_out, band_out_ok = 0, 0, 0, 0
+    for i in range(N_BAND):
+        x, m, truth = recording(seed + 400 + i)
+        rng = np.random.default_rng(seed + 450 + i)
+        dens = float(np.mean(np.abs(x) ** 2)) / FS
+        x, on = testsignals.add_band(x, FS, BAND[0], BAND[1], 10.0, 0.3, rng, noise_density=dens)
+        bands = testsignals.band_times_of(on, FS, *BAND)
+        table, _ = burst_statistics(x, m, FS, bands=bands)
+        for b in table:
+            if BAND[0] <= b["centre_mhz"] <= BAND[1]:
+                band_in += 1
+                band_in_ok += b["in_known_band"] is True
+        for t, b in match(truth, table)[0]:
+            if b is not None:
+                band_out += 1
+                band_out_ok += b["in_known_band"] is False
     rows = []
     for kind, name in (("wifi", "Wi-Fi-like"), ("bt", "Bluetooth-like")):
         strong = [(t, b) for t, b in pairs if t["kind"] == kind and t["level_db"] >= MIN_DB]
-        found = [(t, b) for t, b in strong if b is not None]
-        share = len(found) / max(len(strong), 1)
+        share = sum(b is not None for t, b in strong) / max(len(strong), 1)
+        n_found_all = sum(b is not None for t, b in strong)
+        found = [(t, b) for t, b in strong if b is not None and not _near_dc(t)]     # edges and level
         timed = [(t, b) for t, b in found if not b["touches_activity"]]
         te = np.array([max(abs(b["start_s"] - t["start_s"]), abs(b["end_s"] - t["end_s"])) * 1e6 for t, b in timed
                        if t["level_db"] >= STRONG_DB])
@@ -178,7 +227,9 @@ def run_checks(seed=SEED, log=print):
         l_share = float(np.mean(np.abs(le) <= TOL["level_db"])) if le.size else 0.0
         rows += [
             {"check": "V1a found", "recording": name, "value": share, "margin": f">= {TOL['found']:.0%}",
-             "result": "PASS" if share >= TOL["found"] else "FAIL", "note": f"{len(found)} of {len(strong)} (>= {MIN_DB:g} dB)"},
+             "result": "PASS" if share >= TOL["found"] else "FAIL",
+             "note": f"{n_found_all} of {len(strong)} (>= {MIN_DB:g} dB); {len(strong) - len([1 for t, b in strong if not _near_dc(t)])} "
+                     f"within {NEAR_DC_MHZ:g} MHz of 0 Hz"},
             {"check": "V1b time", "recording": name, "value": t_share,
              "margin": f">= {TOL['share']:.0%} within {TOL['time_us']:g} us (>= {STRONG_DB:g} dB); >= {TOL['weak_share']:.0%} "
                        f"within {TOL['time_weak_us']:g} us (weaker)",
@@ -208,8 +259,14 @@ def run_checks(seed=SEED, log=print):
          "margin": f">= {TOL['kind_share']:.0%}", "result": "PASS" if min(kinds.values()) >= TOL["kind_share"] else "FAIL",
          "note": f"share wide {kinds['wifi']:.2f}; share narrow {kinds['bt']:.2f}"},
         {"check": "V4d drone activity", "recording": "with an activity mask", "value": inside, "margin": "0 inside; quiet within 1%",
-         "result": "PASS" if inside == 0 and quiet_err <= TOL["quiet_rel"] else "FAIL", "note": f"quiet_s off by {quiet_err:.2%}"}]
-    ev.update({"kinds": kinds, "noise_false": noise_false, "noise_quiet_s": noise_quiet, "unmatched": unmatched,
+         "result": "PASS" if inside == 0 and quiet_err <= TOL["quiet_rel"] else "FAIL", "note": f"quiet_s off by {quiet_err:.2%}"},
+        {"check": "V4e own bands", "recording": "with a band of their own",
+         "value": min(band_in_ok / max(band_in, 1), band_out_ok / max(band_out, 1)), "margin": f">= {TOL['share']:.0%} each",
+         "result": "PASS" if band_in and band_in_ok / band_in >= TOL["share"] and band_out_ok / max(band_out, 1) >= TOL["share"]
+         else "FAIL", "note": f"in the band: {band_in_ok} of {band_in} labelled; planted elsewhere: {band_out_ok} of {band_out} "
+                              "labelled not"}]
+    ev.update({"band_in": band_in, "band_in_ok": band_in_ok, "band_out": band_out, "band_out_ok": band_out_ok,
+               "kinds": kinds, "noise_false": noise_false, "noise_quiet_s": noise_quiet, "unmatched": unmatched,
                "quiet_s": quiet, "rate_true": rate_true, "rate_found": rate_found, "masked_inside": inside,
                "quiet_err": quiet_err})
     return rows, ev
@@ -229,7 +286,8 @@ def main(argv=None):
     rows, ev = run_checks(a.seed)
     data = (f"Made-up recordings of {DUR_S:g} s at {FS / 1e6:g} MS/s (realism.testsignals.planted_bursts), new seeds "
             f"from {a.seed}: {N_MIXED} with Wi-Fi-like and Bluetooth-like bursts, {N_NOISE} of noise only, "
-            f"{N_KIND} + {N_KIND} with one kind, {N_MASKED} with a drone's activity mask.")
+            f"{N_KIND} + {N_KIND} with one kind, {N_MASKED} with a drone's activity mask, {N_BAND} with a switching band "
+            f"of their own; all with the DC offset wandering ({DC_DB:g} dB).")
     res = gates.write_gate_report(STEP, {
         "title": TITLE, "rules": RULES, "rows": rows, "data": data, "seed": a.seed,
         "effect_sizes": f"{ev['rate_found']} bursts found of {ev['rate_true']} planted (all levels); "
@@ -237,8 +295,10 @@ def main(argv=None):
         "measured": ["nothing real: known truth only"],
         "assumed": ["Wi-Fi and Bluetooth bursts look like flat noise over their band at this resolution (OFDM and "
                     "narrow FSK); real recordings are judged by the B6 gate (Member 4)"],
-        "notes": ("The detector's constants (realism.measure BURST_*) were tuned on made-up recordings with seeds "
-                  "100-105, 500 and 600-615 before these rules; this run uses other seeds. Known: 1 MHz bursts read about 0.1 MHz wide "
+        "notes": ("Version 2 (after seeing the CLEAN baseline of 20 Dec: the DC offset and the drones' own bands): "
+                  "+-0.5 MHz around 0 Hz not judged, bursts in known bands labelled. The detector's constants were "
+                  "tuned on made-up recordings with seeds 100-105, 500, 600-615, 700 and 900-917 before these rules; this "
+                  "run uses other seeds. Known: 1 MHz bursts read about 0.1 MHz wide "
                   "and 0.5 dB low (the analysis window's spread); bursts under about 6 dB are found less often."),
         "fix": "find which part failed (detection, edges or the noise level) before changing anything"}, a.out)
     ev_path = os.path.join(os.path.dirname(os.path.abspath(res["path"])), f"{STEP}_evidence.json")

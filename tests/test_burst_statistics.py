@@ -145,7 +145,7 @@ def test_summary_script(tmp_path):
                                                 "activity_fraction": 0.0}])
     ms = _load("measure_bursts")
     out = tmp_path / "bursts"
-    rows = ms.main(["--catalog", str(tmp_path / "cat.csv"), "--out", str(out)])
+    rows = ms.main(["--catalog", str(tmp_path / "cat.csv"), "--out", str(out), "--measured", ""])
     assert len(rows) == 1 and rows[0]["n_bursts"] == 1
     name = rows[0]["recording"]
     assert (out / f"{name}_bursts.csv").is_file() and (out / "summary.md").is_file()
@@ -154,3 +154,38 @@ def test_summary_script(tmp_path):
     assert rows[0]["activity_share_clean_twin"] == pytest.approx(rows[0]["activity_share"])
     assert str(tmp_path) not in (out / "summary.md").read_text()
     assert ms.twin_key("AIR_0010_00") == "AIR_00" and ms.twin_key("odd name") is None
+
+
+def test_dc_offset_wandering_is_not_a_burst_and_wifi_across_0_hz_stays_whole():
+    rng = np.random.default_rng(5)
+    n = int(0.1 * FS)
+    x = ts.receiver_noise(n, FS, rng)
+    dens = float(np.mean(np.abs(x) ** 2)) / FS
+    x = x + ts.dc_wobble(n, FS, rng, level_db=8.0, noise_density=dens)
+    table, _ = m.burst_statistics(x, np.zeros(n, bool), FS)
+    assert table == []
+    x[int(0.03 * FS):int(0.0305 * FS)] += ts.burst_wave(int(0.0005 * FS), FS, 0.0, 16.6, 15.0, dens, rng)
+    table, _ = m.burst_statistics(x, np.zeros(n, bool), FS)
+    assert len(table) == 1
+    assert table[0]["centre_mhz"] == pytest.approx(0.0, abs=0.25)
+    assert table[0]["bandwidth_mhz"] == pytest.approx(16.6, abs=0.5)
+
+
+def test_known_band_labels():
+    rng = np.random.default_rng(6)
+    n = int(0.1 * FS)
+    x = ts.receiver_noise(n, FS, rng)
+    dens = float(np.mean(np.abs(x) ** 2)) / FS
+    x, on = ts.add_band(x, FS, 20.0, 22.0, 12.0, 0.3, rng, noise_density=dens)
+    s0 = int(0.05 * FS)
+    x[s0:s0 + int(0.0004 * FS)] += ts.burst_wave(int(0.0004 * FS), FS, -8.0, 1.0, 15.0, dens, rng)
+    bands = ts.band_times_of(on, FS, 20.0, 22.0)
+    table, s = m.burst_statistics(x, np.zeros(n, bool), FS, bands=bands)
+    own = [b for b in table if 20.0 <= b["centre_mhz"] <= 22.0]
+    other = [b for b in table if abs(b["centre_mhz"] + 8.0) < 0.5]
+    assert own and all(b["in_known_band"] is True for b in own)
+    assert len(other) == 1 and other[0]["in_known_band"] is False
+    assert s["bands_given"] and s["n_in_known_band"] == len(own)
+    assert s["outside_known_bands"]["n_bursts"] == len(table) - len(own) - s["n_band_unknown"]
+    without, s2 = m.burst_statistics(x, np.zeros(n, bool), FS)
+    assert all(b["in_known_band"] is None for b in without) and not s2["bands_given"]

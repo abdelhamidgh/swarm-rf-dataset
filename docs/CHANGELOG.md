@@ -1,3 +1,26 @@
+# 2026-12-20 — B6 burst statistics, version 2: 0 Hz not judged, own bands labelled (Member 1)
+
+- Why (disclosed): the first CLEAN baseline (not committed) showed that most "bursts" in the 12
+  CLEAN recordings were the receiver's DC offset wandering at 0 Hz (about 0.6 MHz wide, 25-57% of
+  them) and the drones' own weak band signals in the quiet time (at exactly the bands find_band
+  lists, e.g. AIR -19.8..-17.9 MHz, MAV -16.3..-14.9, MA1 +6..+15.6).
+- `burst_statistics`: +-0.5 MHz around 0 Hz is not judged (as find_band and the filter shape); a
+  burst across 0 Hz is still found whole (the 0 Hz bins filled from their neighbours, its sides
+  joined). New `bands=` (the recording's BandTimes): each burst gets `in_known_band` True / False /
+  None (unknown) and the summary `outside_known_bands`; bursts are labelled, not removed (in a
+  WIFI recording find_band may list a Wi-Fi channel as a band). The side-by-side join now runs
+  before the duplicate merge.
+- `testsignals`: `dc_wobble` (the DC offset wandering), `band_times_of` (BandTimes of a known band);
+  `planted_bursts(dc_db=...)`.
+- `scripts/gate_b6_bursts.py` is now version 2 (`B6_burst_statistics_v2`, new seeds): every made-up
+  recording holds the DC wobble; bursts at least half inside +-0.5 MHz are not expected, those within
+  1.5 MHz of 0 Hz are judged for being found only; new V4e (own-band labels). Version 1's report
+  stays as it was (it judged the earlier code).
+- `scripts/measure_bursts.py`: reads each recording's band times (`--measured`) and reports the
+  bursts outside the recording's own bands next to all of them.
+
+---
+
 # 2026-12-20 — B6 measurements: burst statistics of other radios (Member 1; validated by Member 4)
 
 - `realism/measure.burst_statistics(iq, mask, fs, noise=None)` (the skeleton's stub, now built):

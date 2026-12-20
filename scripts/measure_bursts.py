@@ -32,9 +32,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 from swarmrf.io import load_conditioned, read_catalog                   # noqa: E402
 from swarmrf.noise_model import recording_model_names                   # noqa: E402
 from swarmrf.realism.measure import burst_statistics, json_ready        # noqa: E402
+from swarmrf.realism.overlap import load_band_times                      # noqa: E402
 
 COLUMNS = ["start_s", "end_s", "duration_us", "low_mhz", "high_mhz", "centre_mhz", "bandwidth_mhz", "level_db",
-           "power_over_floor_db", "touches_activity", "at_edge"]
+           "power_over_floor_db", "touches_activity", "at_edge", "in_known_band"]
 
 
 def twin_key(name):
@@ -45,14 +46,19 @@ def twin_key(name):
 
 
 def summary_row(name, condition, s):
-    def p50(key):
-        v = s.get(key)
+    def p50(d, key):
+        v = d.get(key)
         return None if v is None else v[1]
+    o = s.get("outside_known_bands") or {}
     return {"recording": name, "condition": condition, "quiet_s": s["quiet_s"], "activity_share": s["activity_share"],
             "n_bursts": s["n_bursts"], "rate_per_s": s["rate_per_s"], "duty_cycle": s["duty_cycle"],
-            "occupancy": s["occupancy"], "duration_us_median": p50("duration_us_p10_50_90"),
-            "bandwidth_mhz_median": p50("bandwidth_mhz_p10_50_90"), "level_db_median": p50("level_db_p10_50_90"),
-            "share_narrow": s["share_narrow"], "share_wide": s["share_wide"]}
+            "occupancy": s["occupancy"], "duration_us_median": p50(s, "duration_us_p10_50_90"),
+            "bandwidth_mhz_median": p50(s, "bandwidth_mhz_p10_50_90"), "level_db_median": p50(s, "level_db_p10_50_90"),
+            "share_narrow": s["share_narrow"], "share_wide": s["share_wide"],
+            "n_in_known_band": s.get("n_in_known_band"), "n_band_unknown": s.get("n_band_unknown"),
+            "outside_n": o.get("n_bursts"), "outside_rate_per_s": o.get("rate_per_s"),
+            "outside_duty_cycle": o.get("duty_cycle"), "outside_bandwidth_mhz_median": p50(o, "bandwidth_mhz_p10_50_90"),
+            "outside_share_narrow": o.get("share_narrow"), "outside_share_wide": o.get("share_wide")}
 
 
 def _fmt(v):
@@ -67,6 +73,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--catalog", default="corpus_catalog.csv")
     ap.add_argument("--out", default=os.path.join("..", "configs", "realism", "bursts"))
+    ap.add_argument("--measured", default=os.path.join("..", "configs", "realism", "measured"),
+                    help="the measurement files with each recording's band times (find_band); '' = none")
     a = ap.parse_args(argv)
     cat = read_catalog(a.catalog).reset_index(drop=True)
     names = recording_model_names(cat)
@@ -76,8 +84,9 @@ def main(argv=None):
         t0 = time.time()
         iq, mask, meta = load_conditioned(r["conditioned_npz_path"])
         fs = float(meta.get("fs_hz", r.get("fs_hz", 60e6)))
-        table, summ = burst_statistics(iq, mask, fs)
         name, cond = names[i], str(r.get("condition", "") or "")
+        bands = load_band_times(a.measured, name) if a.measured else None
+        table, summ = burst_statistics(iq, mask, fs, bands=bands)
         fn = name.replace("#", "_")
         with open(os.path.join(a.out, f"{fn}_bursts.csv"), "w", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, COLUMNS)
@@ -88,8 +97,9 @@ def main(argv=None):
             json.dump(json_ready({"recording": name, "condition": cond, **summ}), fh, indent=1, allow_nan=False)
             fh.write("\n")
         rows.append(summary_row(name, cond, summ))
-        print(f"  {name} ({cond or '-'}): {summ['n_bursts']} bursts in {summ['quiet_s']:.2f} s of quiet time "
-              f"({time.time() - t0:.0f} s)")
+        out_n = (summ.get("outside_known_bands") or {}).get("n_bursts")
+        print(f"  {name} ({cond or '-'}): {summ['n_bursts']} bursts in {summ['quiet_s']:.2f} s of quiet time, "
+              f"{'no band times' if bands is None else f'{out_n} outside its own bands'} ({time.time() - t0:.0f} s)")
     clean = {twin_key(r["recording"]): r["activity_share"] for r in rows if r["condition"].lower() == "clean"}
     for r in rows:
         c = clean.get(twin_key(r["recording"]))
@@ -101,9 +111,11 @@ def main(argv=None):
         w.writerows(rows)
     with open(os.path.join(a.out, "summary.md"), "w", encoding="utf-8") as fh:
         fh.write("# Burst statistics per recording (B6 measurements, Member 1)\n\n"
-                 "Made by `scripts/measure_bursts.py` (realism.measure.burst_statistics). Other radios' bursts in "
-                 "the quiet time; reported, not judged (the B6 gate judges them). Durations in us, bandwidths in "
-                 "MHz, levels in dB over the noise per Hz.\n\n")
+                 "Made by `scripts/measure_bursts.py` (realism.measure.burst_statistics). Bursts in the quiet time "
+                 "(+-0.5 MHz around 0 Hz not judged); reported, not judged (the B6 gate judges them). The outside_* "
+                 "columns: only the bursts outside the recording's own bands (find_band's band times; in a CLEAN "
+                 "recording, the bands are the drone's own weak signal). Durations in us, bandwidths in MHz, levels "
+                 "in dB over the noise per Hz.\n\n")
         fh.write("| " + " | ".join(keys) + " |\n|" + "---|" * len(keys) + "\n")
         for r in rows:
             fh.write("| " + " | ".join(_fmt(r[k]) for k in keys) + " |\n")

@@ -180,13 +180,14 @@ def burst_wave(n, fs, centre_mhz, width_mhz, level_db, noise_density, rng):
 
 
 def planted_bursts(n, fs, rng, kinds=("wifi", "bt"), per_s=200.0, levels_db=(3.0, 30.0),
-                   noise_power=1.0, edge_mhz=24.0, min_gap_us=20.0):
+                   noise_power=1.0, edge_mhz=24.0, min_gap_us=20.0, dc_db=None):
     """Receiver-like noise with other radios' bursts at known places. Returns (signal, truth):
     truth = list of dicts start_s, end_s, centre_mhz, bandwidth_mhz, level_db, kind. Bursts do
     not overlap each other in time (at least `min_gap_us` apart), so each one can be judged.
       "wifi": 16.6 MHz wide (20 MHz OFDM's occupied band), 28 us - 2 ms (a short acknowledgement), centre one of
               -15 / -10 / -5 / 0 / +5 / +10 / +15 MHz (2.4 GHz channels seen from 2437.5 MHz)
-      "bt":   1 MHz wide, 80 - 400 us, centre anywhere (hopping)"""
+      "bt":   1 MHz wide, 80 - 400 us, centre anywhere (hopping)
+    dc_db: also the receiver's DC offset wandering at this level (dc_wobble), not a burst."""
     noise = receiver_noise(n, fs, rng, power=noise_power)
     f = np.fft.fftfreq(n, 1 / fs)
     flat = np.abs(f) < 20e6                      # the noise's own power per Hz where it is flat
@@ -210,4 +211,30 @@ def planted_bursts(n, fs, rng, kinds=("wifi", "bt"), per_s=200.0, levels_db=(3.0
         truth.append({"start_s": t / fs, "end_s": (t + L) / fs, "centre_mhz": centre,
                       "bandwidth_mhz": width, "level_db": lvl, "kind": kind})
         t += L + gap + int(rng.exponential(fs / per_s))
+    if dc_db is not None:
+        out += dc_wobble(n, fs, rng, level_db=dc_db, noise_density=dens)
     return out.astype(np.complex64), truth
+
+
+def dc_wobble(n, fs, rng, level_db=5.0, width_mhz=0.5, on_frac=0.5, mean_on_ms=0.3, noise_density=None):
+    """The receiver's DC offset wandering: noise-like, `width_mhz` wide around 0 Hz, `level_db`
+    over the noise's power per Hz, switching on and off (on `on_frac` of the time, runs of about
+    `mean_on_ms`): what the real recordings show around 0 Hz in their quiet time."""
+    dens = noise_density if noise_density is not None else 1.0 / fs
+    on = on_pattern(n, fs, on_frac, rng, mean_on_ms)
+    return (burst_wave(n, fs, 0.0, width_mhz, level_db, dens, rng) * on).astype(np.complex64)
+
+
+def band_times_of(on, fs, low_mhz, high_mhz, checked=None):
+    """A realism.overlap.BandTimes for a known switching band: its on runs (bool per sample) at
+    low..high MHz, all of the recording checked unless `checked` (bool per sample) is given."""
+    from .overlap import BandTimes
+
+    def runs(flags):
+        d = np.diff(np.concatenate(([0], flags.astype(np.int8), [0])))
+        return np.flatnonzero(d == 1), np.flatnonzero(d == -1)
+
+    s, e = runs(np.asarray(on, bool))
+    rows = [(a, b, low_mhz, high_mhz) for a, b in zip(s, e)]
+    cs, ce = runs(np.ones(len(on), bool) if checked is None else np.asarray(checked, bool))
+    return BandTimes(rows, list(zip(cs, ce)))
