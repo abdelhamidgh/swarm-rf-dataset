@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 """B6 measurements: does burst_statistics find other radios' bursts correctly? (Member 1;
-validated by Member 4.) V1 on made-up recordings with known bursts. Version 2: after the CLEAN
+validated by Member 4.) V1 on made-up recordings with known bursts.
+
+Version 3 (the detector unchanged since version 2): version 2 FAILED V4b, 9 found bursts matching
+no planted one in 5 s; looked at after its report, 8 of the 9 were real planted Bluetooth hops at
+least half inside the unjudged 0 Hz zone (left out of the truth, still found by their part outside
+it) and 1 a 3 dB fragment beside a strong Wi-Fi burst. V4b and V1e now count every planted burst
+as real; the accuracy checks still leave out those at least half inside the zone. New seeds.
+
+Version 2: after the CLEAN
 baseline (20 Dec) showed the receiver's DC offset wandering at 0 Hz and the drones' own bands
 counted as bursts, the detector no longer judges +-0.5 MHz around 0 Hz and labels bursts inside
 the recording's own bands (find_band's band times); version 1's report stays as it was.
@@ -26,7 +34,8 @@ judged for being found only.
        bursts away from it labelled not (>= 95%)
 V2, V3, V5 belong to the B6 gate on real BLUE / WIFI / BOTH recordings (Member 4).
 
-The detector's settings were tuned on made-up recordings with seeds 100-105, 500, 600-615, 700 and 900-917 (and
+Made-up recordings seen before these rules: seeds 100-105, 500, 600-615, 700-701 and 900-917 (tuning),
+version 2's seeds (the diagnosis above) (and
 pure noise with seed 20261321, an earlier choice of this gate's seed, which was then changed); this
 gate uses seeds from SEED on, which the tuning never saw.
 
@@ -46,7 +55,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 from swarmrf.realism import gates, testsignals                          # noqa: E402
 from swarmrf.realism.measure import burst_statistics, json_ready        # noqa: E402
 
-STEP = "B6_burst_statistics_v2"
+STEP = "B6_burst_statistics_v3"
 TITLE = "B6 measurements: burst statistics, known truth (Member 1)"
 FS = 60e6
 DUR_S = 0.5
@@ -56,7 +65,7 @@ DC_ZONE_MHZ = 0.5         # = BURST_DC_MHZ: not judged; a burst at least half in
 NEAR_DC_MHZ = 1.5         # a burst within this of 0 Hz is judged for being found only (edges and
 #                           level are filled in across the unjudged zone)
 BAND = (24.6, 26.0)       # V4e: a switching band of the recording itself, with its band times
-SEED = 20261223
+SEED = 20261224
 MIN_DB = 6.0
 STRONG_DB = 10.0
 TOL = {"found": 0.95, "time_us": 5.0, "time_weak_us": 15.0, "weak_share": 0.90, "centre_mhz": 0.25, "bw_mhz": 0.3, "bw_rel": 0.05, "share": 0.95,
@@ -76,11 +85,12 @@ RULES = [
     {"check": "V1d level", "metric": "level_db error (power per Hz over the noise's)",
      "rule": f"median within +-{TOL['level_median_db']:g} dB and >= {TOL['share']:.0%} within "
              f"+-{TOL['level_db']:g} dB, each kind"},
-    {"check": "V1e rate and duty cycle", "metric": "summary rate_per_s and duty_cycle vs the planted truth "
-     "(all levels), mixed recordings pooled", "rule": f"each within {TOL['rate_rel']:.0%} of the truth"},
+    {"check": "V1e rate and duty cycle", "metric": "summary rate_per_s and duty_cycle vs all planted bursts "
+     "(all levels, the 0 Hz zone included), mixed recordings pooled", "rule": f"each within {TOL['rate_rel']:.0%} of the truth"},
     {"check": "V4a pure noise", "metric": "bursts found in recordings without any", "rule":
      f"<= {TOL['false_per_s']:g} per second of quiet time"},
-    {"check": "V4b no made-up bursts", "metric": "found bursts matching no planted one, mixed recordings",
+    {"check": "V4b no made-up bursts", "metric": "found bursts matching no planted burst at all (those in the 0 Hz "
+     "zone included: they are real bursts, only not judged for accuracy), mixed recordings",
      "rule": f"<= {TOL['false_per_s']:g} per second of quiet time"},
     {"check": "V4c kinds told apart", "metric": "share_wide of Wi-Fi-only recordings; share_narrow of "
      "Bluetooth-only recordings", "rule": f">= {TOL['kind_share']:.0%} each"},
@@ -142,35 +152,36 @@ def recording(seed, kinds=("wifi", "bt"), mask=False, bursts=True):
     else:
         x, truth = testsignals.receiver_noise(n, FS, rng), []
         x = x + testsignals.dc_wobble(n, FS, rng, level_db=DC_DB, noise_density=float(np.mean(np.abs(x) ** 2)) / FS)
-    truth = [t for t in truth if _dc_share(t) < 0.5]
     m = testsignals.burst_mask(n, FS, burst_ms=1.0, gap_ms=6.0, rng=rng) if mask else np.zeros(n, bool)
     if mask:                                         # the drone's own bursts replace the samples there
         x = x.copy()
         x[m] = (testsignals.receiver_noise(int(m.sum()), FS, rng) * 30).astype(np.complex64)
         truth = [t for t in truth if not m[int(t["start_s"] * FS):int(t["end_s"] * FS)].any()]
-    return x, m, truth
+    judged = [t for t in truth if _dc_share(t) < 0.5]
+    return x, m, judged, truth                       # judged for accuracy; all planted are real bursts
 
 
 def run_checks(seed=SEED, log=print):
     ev = {"seed": seed, "recordings": []}
     pairs, unmatched, quiet, rate_true, rate_found, duty_true, duty_found = [], 0, 0.0, 0, 0, 0.0, 0.0
     for i in range(N_MIXED):
-        x, m, truth = recording(seed + i)
+        x, m, truth, planted = recording(seed + i)
         table, summ = burst_statistics(x, m, FS)
-        p, extra = match(truth, table)
+        p, _ = match(truth, table)
+        _, extra = match(planted, table)                 # a burst in the 0 Hz zone is still a real one
         pairs += p
         unmatched += len(extra)
         quiet += summ["quiet_s"]
-        rate_true += len(truth)
+        rate_true += len(planted)
         rate_found += summ["n_bursts"]
-        duty_true += _union([(t["start_s"], t["end_s"]) for t in truth])
+        duty_true += _union([(t["start_s"], t["end_s"]) for t in planted])
         duty_found += summ["duty_cycle"] * summ["quiet_s"]
         ev["recordings"].append({"set": "mixed", "seed": seed + i, "planted": len(truth), "found": len(table),
                                  "unmatched": len(extra), "summary": summ})
         log(f"  mixed {i + 1}/{N_MIXED}: {len(truth)} planted, {len(table)} found")
     noise_false, noise_quiet = 0, 0.0
     for i in range(N_NOISE):
-        x, m, _ = recording(seed + 100 + i, bursts=False)
+        x, m, _, _ = recording(seed + 100 + i, bursts=False)
         table, summ = burst_statistics(x, m, FS)
         noise_false += len(table)
         noise_quiet += summ["quiet_s"]
@@ -178,12 +189,12 @@ def run_checks(seed=SEED, log=print):
     for kind, key in (("wifi", "share_wide"), ("bt", "share_narrow")):
         v = []
         for i in range(N_KIND):
-            x, m, _ = recording(seed + 200 + 10 * len(kinds) + i, kinds=(kind,))
+            x, m, _, _ = recording(seed + 200 + 10 * len(kinds) + i, kinds=(kind,))
             v.append(burst_statistics(x, m, FS)[1][key] or 0.0)
         kinds[kind] = float(np.mean(v))
     inside, quiet_err = 0, 0.0
     for i in range(N_MASKED):
-        x, m, truth = recording(seed + 300 + i, mask=True)
+        x, m, truth, _ = recording(seed + 300 + i, mask=True)
         table, summ = burst_statistics(x, m, FS)
         for b in table:
             s0, s1 = int(b["start_s"] * FS), int(b["end_s"] * FS)
@@ -191,7 +202,7 @@ def run_checks(seed=SEED, log=print):
         quiet_err = max(quiet_err, abs(summ["quiet_s"] - (~m).sum() / FS) / ((~m).sum() / FS))
     band_in, band_in_ok, band_out, band_out_ok = 0, 0, 0, 0
     for i in range(N_BAND):
-        x, m, truth = recording(seed + 400 + i)
+        x, m, truth, _ = recording(seed + 400 + i)
         rng = np.random.default_rng(seed + 450 + i)
         dens = float(np.mean(np.abs(x) ** 2)) / FS
         x, on = testsignals.add_band(x, FS, BAND[0], BAND[1], 10.0, 0.3, rng, noise_density=dens)
@@ -295,9 +306,12 @@ def main(argv=None):
         "measured": ["nothing real: known truth only"],
         "assumed": ["Wi-Fi and Bluetooth bursts look like flat noise over their band at this resolution (OFDM and "
                     "narrow FSK); real recordings are judged by the B6 gate (Member 4)"],
-        "notes": ("Version 2 (after seeing the CLEAN baseline of 20 Dec: the DC offset and the drones' own bands): "
+        "notes": ("Version 3: version 2 failed V4b because bursts half inside the 0 Hz zone were left out of the truth "
+                  "but still found (8 of its 9; found by looking after its report); V4b and V1e now count every planted "
+                  "burst, the detector is unchanged. Version 2 (after seeing the CLEAN baseline of 20 Dec: the DC offset and the drones' own bands): "
                   "+-0.5 MHz around 0 Hz not judged, bursts in known bands labelled. The detector's constants were "
-                  "tuned on made-up recordings with seeds 100-105, 500, 600-615, 700 and 900-917 before these rules; this "
+                  "tuned on made-up recordings with seeds 100-105, 500, 600-615, 700-701 and 900-917, and version 2's seeds were looked at "
+                  "(the diagnosis), before these rules; this "
                   "run uses other seeds. Known: 1 MHz bursts read about 0.1 MHz wide "
                   "and 0.5 dB low (the analysis window's spread); bursts under about 6 dB are found less often."),
         "fix": "find which part failed (detection, edges or the noise level) before changing anything"}, a.out)

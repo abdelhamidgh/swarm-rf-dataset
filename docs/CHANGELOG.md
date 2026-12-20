@@ -1,3 +1,16 @@
+# 2026-12-20 — B6 burst statistics: version 2 FAILED V4b; version 3 of the check (Member 1)
+
+- Version 2's known-truth check FAILED one row, V4b (9 found bursts matching no planted one in 5 s;
+  limit 1 per s). Looked at after its report (disclosed): 8 of the 9 were real planted Bluetooth hops
+  at least half inside the unjudged 0 Hz zone, which the check had left out of its truth although the
+  detector still finds them by their part outside the zone; 1 was a 3 dB fragment beside a strong
+  Wi-Fi burst. The detector is unchanged; the check was wrong to call those 8 made up.
+- `scripts/gate_b6_bursts.py` is now version 3 (`B6_burst_statistics_v3`, new seeds): V4b and V1e
+  count every planted burst as real (the 0 Hz zone included); the accuracy checks still leave out
+  bursts at least half inside the zone. Version 2's report (FAIL) is kept as it was.
+
+---
+
 # 2026-12-20 — B6 burst statistics, version 2: 0 Hz not judged, own bands labelled (Member 1)
 
 - Why (disclosed): the first CLEAN baseline (not committed) showed that most "bursts" in the 12
