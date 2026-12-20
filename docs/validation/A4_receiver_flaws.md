@@ -236,7 +236,7 @@ centre, bursts). `AIR_0010_00`'s own estimates by other methods: 42.09 dB from i
 This is consistency, not proof: on `AIR_0010_01` the noise method and the burst method differ by 7.6 dB (34.70 vs
 42.26 dB).
 
-**Results.** (filled in after the run)
+**Results** (official run 2026-12-20, this branch at commit 4abc786; before = `main` at `8ce8851`; evidence `docs/validation/A4_mirror_borrow_evidence.json`). R1: 17 of 17 tests pass. R2: the whole suite 932 passed, 0 failed, 1 skipped. R3: PASS, all 22 other pairs bit-identical (stream, message list, flaw values). R4: PASS, all 6 pairs with `AIR_0010_00` first stopped before (error names `q_gain`) and finish now with `AIR_0010_01`'s mirror and `AIR_0010_00`'s own floor and filter. All five broken versions failed R1 (checked in Claude's sandbox while writing the code). **Verdict: PASS**, waiting for the validator (Member 3).
 
 **Limit.** The pairs with `AIR_0010_00` first (6 of 28 in the whole-dataset check) carry an assumed, not a measured,
 mirror. It is a small effect: the mirror is about 42 dB below the message, and section 5 found a simple mirror check
