@@ -1341,9 +1341,490 @@ def measure_receiver_flaws(iq, mask, fs, band_mask=None, checked_mask=None, seed
 
 # ---------------------------------------------------------------------------
 # Phase B, layer B6 (owner: Member 1): burst statistics of other radios
-def burst_statistics(iq, mask, fs):
+# ---------------------------------------------------------------------------
+# Other radios (Wi-Fi, Bluetooth) send short bursts at changing frequencies (Bluetooth hops in
+# 1 MHz steps; Wi-Fi fills about 17-20 MHz), so they are found as connected spots in a
+# time x frequency picture of the quiet time, not as fixed bands (find_band).
+BURST_NFFT = 256           # fine picture: 4.3 us x 0.23 MHz at 60 MS/s
+BURST_T_AVG = 4            # coarse cells average 4 frames x 4 fine bins (17 us x 0.94 MHz) for a
+BURST_F_AVG = 4            # steady value, every 2 fine bins (cells overlap by half: a 1 MHz
+BURST_F_STEP = 2           # Bluetooth hop always fills one cell); edges are then sharpened finely
+BURST_EDGE_MHZ = 27.0      # judged up to the receiver filter's edge
+BURST_SEED_FA = 1e-7       # a burst needs a cell this unlikely in pure noise (false-alarm chance)
+BURST_GROW_FA = 1e-3       # ... and grows over its neighbours this unlikely in pure noise
+BURST_MIN_CELLS = 2        # ... with at least this many cells
+BURST_MIN_US = 20.0        # once its edges are placed: at least this long (the shortest
+#                            real ones, Wi-Fi acknowledgements, last about 30 us) ...
+BURST_MIN_LEVEL_DB = 2.0   # ... and at least this far over the noise (a noise blip that passed the
+#                            cell thresholds measures near 0 dB once its edges are placed)
+BURST_JOIN_CELLS = 2       # pieces of one burst at the same frequencies up to this many coarse
+#                            cells apart (34 us) are one burst (a weak narrow burst flickers)
+BURST_NOISE_PCT = 20.0     # the noise level per fine frequency: this percentile of the quiet
+#                            cells (4 frames averaged), corrected for its known bias (calibrated
+#                            on noise); measured twice, the second time without the bursts found
+BURST_NOISE_SMOOTH = 9     # ... then a running median over this many fine frequencies (2 MHz)
+BURST_HALF = 0.5           # edges: where the burst's power falls to half its typical value
+BURST_REACH_MHZ = 6.0      # the frequency edges are looked for up to this far past the coarse cells
+BURST_T_SMOOTH = 5         # time edges: the run is followed on a running mean of this many frames
+BURST_REACH_FRAMES = 32    # ... and the time edges this many fine frames (137 us), or the burst's
+#                            own length, past them
+BURST_F_BRIDGE = 3         # ... bridging up to this many fine bins below half inside a burst (a short
+#                            burst's spectrum wobbles; Wi-Fi has an empty centre carrier)
+BURST_TOGETHER_US = 30.0   # pieces of one weak wide burst start and end within this of each other ...
+BURST_GAP_MHZ = 2.0        # ... with at most this much between them in frequency
+BURST_CHUNK = 16384        # fine frames per FFT batch (memory)
+NARROW_MHZ, WIDE_MHZ = 3.0, 10.0   # summary: narrow (Bluetooth-like) / wide (Wi-Fi-like) bursts
+_BURST_CAL = {}
+
+
+def _burst_frames(iq, f0, f1, nfft):
+    """Power |X|^2 of Hann-windowed fine frames f0..f1 (frequencies in fftshift order)."""
+    x = np.asarray(iq[f0 * nfft:f1 * nfft]).reshape(-1, nfft)
+    X = np.fft.fft(x * np.hanning(nfft).astype(np.float32), axis=1)
+    return np.fft.fftshift((X.real ** 2 + X.imag ** 2).astype(np.float32), axes=1)
+
+
+def _time_avg(p):
+    """Fine frames -> mean of BURST_T_AVG frames (fine frequencies kept)."""
+    t = p.shape[0] // BURST_T_AVG
+    return p[:t * BURST_T_AVG].reshape(t, BURST_T_AVG, -1).mean(axis=1)
+
+
+def _coarse_bins(nfft):
+    """(first fine bin of each coarse cell): cells of BURST_F_AVG fine bins every BURST_F_STEP."""
+    return np.arange(0, nfft - BURST_F_AVG + 1, BURST_F_STEP)
+
+
+def _to_coarse(g):
+    """Time-averaged fine cells -> overlapping coarse cells (mean over BURST_F_AVG fine bins)."""
+    c = np.cumsum(np.concatenate([np.zeros((g.shape[0], 1), g.dtype), g], axis=1), axis=1)
+    b = _coarse_bins(g.shape[1])
+    return ((c[:, b + BURST_F_AVG] - c[:, b]) / BURST_F_AVG).astype(np.float32)
+
+
+def _burst_calibration(nfft):
+    """From seeded white noise (about 2 million coarse cells): the seed / grow thresholds of a
+    coarse cell of pure noise relative to the noise's mean, and the noise percentile's bias on
+    fine cells. The cells' tail is heavier than a gamma law of their measured spread (the Hann
+    window ties neighbouring bins), so the seed threshold comes from a gamma law whose shape is
+    fitted to the measured 1-in-100,000 point, then taken out to BURST_SEED_FA."""
+    if nfft in _BURST_CAL:
+        return _BURST_CAL[nfft]
+    from scipy.optimize import brentq
+    from scipy.stats import gamma
+    rng = np.random.default_rng(12345)
+    n = nfft * BURST_T_AVG * 16384
+    x = ((rng.standard_normal(n) + 1j * rng.standard_normal(n)) / np.sqrt(2)).astype(np.complex64)
+    g = _time_avg(_burst_frames(x, 0, n // nfft, nfft))[:, 4:-4]           # away from the very edges
+    r = (_to_coarse(g) / g.mean()).ravel()
+    q5 = float(np.quantile(r, 1 - 1e-5))
+    k_tail = float(brentq(lambda k: gamma.isf(1e-5, k, scale=1.0 / k) - q5, 0.5, 200.0))
+    gf = g / g.mean()
+    cal = {"k_spread": float(1.0 / r.var()), "k_tail": k_tail,
+           "pct_bias": float(np.mean(gf) / np.percentile(gf, BURST_NOISE_PCT)),
+           "seed": float(gamma.isf(BURST_SEED_FA, k_tail, scale=1.0 / k_tail)),
+           "grow": float(np.quantile(r, 1 - BURST_GROW_FA))}
+    _BURST_CAL[nfft] = cal
+    return cal
+
+
+def _picture(iq, mask, fs):
+    """The time-averaged fine picture of a recording and which of its cells are quiet."""
+    nfft = BURST_NFFT
+    iq = np.asarray(iq)
+    nfr = len(iq) // nfft
+    act = np.asarray(mask[:nfr * nfft], bool).reshape(nfr, nfft).any(axis=1)     # frame not quiet
+    tc = nfr // BURST_T_AVG
+    cq = ~act[:tc * BURST_T_AVG].reshape(tc, BURST_T_AVG).any(axis=1)             # cell quiet
+    g = np.zeros((tc, nfft), np.float32)
+    for f0 in range(0, tc * BURST_T_AVG, BURST_CHUNK):
+        f1 = min(f0 + BURST_CHUNK, tc * BURST_T_AVG)
+        g[f0 // BURST_T_AVG:f1 // BURST_T_AVG] = _time_avg(_burst_frames(iq, f0, f1, nfft))
+    return g, cq, act, nfr
+
+
+def _noise_from(g, use, cal):
+    """Noise per fine frequency from the cells `use` (bool, cells x fine bins)."""
+    from scipy.signal import medfilt
+    v = np.where(use, g, np.nan)
+    with np.errstate(all="ignore"):
+        q = np.nanpercentile(v, BURST_NOISE_PCT, axis=0) * cal["pct_bias"]
+    if np.any(~np.isfinite(q)):                      # a frequency never quiet: its neighbours'
+        ok = np.isfinite(q)
+        q = np.interp(np.arange(len(q)), np.flatnonzero(ok), q[ok]) if ok.any() else np.ones(len(q))
+    return medfilt(q, BURST_NOISE_SMOOTH)
+
+
+def _join_pieces(lab, nlab):
+    """Join pieces of one burst: pieces up to BURST_JOIN_CELLS apart in time whose frequency
+    ranges overlap by at least half of the narrower one and whose centres are at most a cell (or
+    a quarter of the width) apart (a weak burst flickers). Pieces of different radios next to
+    each other (a Bluetooth hop at a Wi-Fi burst's edge, Wi-Fi on another channel) stay apart.
+    Returns (labels renumbered 1..n, n)."""
+    from scipy import ndimage
+    if nlab == 0:
+        return lab, 0
+    sl = ndimage.find_objects(lab)
+    t0 = np.array([s[0].start for s in sl])
+    t1 = np.array([s[0].stop for s in sl])
+    f0 = np.array([s[1].start for s in sl])
+    f1 = np.array([s[1].stop for s in sl])
+    parent = np.arange(nlab)
+
+    def root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    order = np.argsort(t0, kind="stable")
+    active = []                                     # pieces whose end is still near
+    for i in order:
+        active = [j for j in active if t1[j] + BURST_JOIN_CELLS >= t0[i]]
+        for j in active:
+            ov = min(f1[i], f1[j]) - max(f0[i], f0[j])
+            narrow = min(f1[i] - f0[i], f1[j] - f0[j])
+            shift = abs((f0[i] + f1[i]) - (f0[j] + f1[j])) / 2           # centres apart, cells
+            if t0[i] >= t1[j] and ov >= 0.5 * narrow and shift <= max(1.0, 0.25 * narrow):
+                parent[root(i)] = root(j)
+        active.append(i)
+    roots = np.array([root(i) for i in range(nlab)])
+    _, new = np.unique(roots, return_inverse=True)
+    m = np.concatenate(([0], new + 1))
+    return m[lab], int(new.max() + 1)
+
+
+def _first_run(above, start, step, need=2):
+    """From index `start`, walk by `step` while the run of True holds (gaps shorter than `need`
+    bridged); return the last index still inside the run."""
+    i, last, miss = start, start, 0
+    while 0 <= i < len(above):
+        if above[i]:
+            last, miss = i, 0
+        else:
+            miss += 1
+            if miss >= need:
+                break
+        i += step
+    return last
+
+
+def burst_noise_level(iq, mask, fs):
+    """The noise level per fine frequency of a recording's quiet time, in burst_statistics' own
+    units (give it as `noise` to measure another recording of the SAME receiver settings against
+    it, e.g. a busy WIFI recording against its CLEAN twin)."""
+    g, cq, _, _ = _picture(iq, mask, fs)
+    return _noise_from(g, np.broadcast_to(cq[:, None], g.shape), _burst_calibration(BURST_NFFT))
+
+
+def _detect(g, cq, nf, judged_c, cal):
+    """Coarse cells -> labelled bursts (joined pieces), and which labels hold a seed."""
+    from scipy import ndimage
+    c = _to_coarse(g)
+    nc = _to_coarse(nf[None, :])[0]
+    r = c / nc[None, :]
+    r[~cq] = 0.0
+    r[:, ~judged_c] = 0.0
+    grow, seed = r > cal["grow"], r > cal["seed"]
+    lab, nlab = _join_pieces(*ndimage.label(grow))
+    if nlab == 0:
+        return lab, np.zeros(0, int)
+    idx = np.arange(1, nlab + 1)
+    n_seed = ndimage.sum(seed, lab, idx)
+    size = ndimage.sum(grow, lab, idx)
+    return lab, idx[(n_seed >= 1) & (size >= BURST_MIN_CELLS)]
+
+
+def burst_statistics(iq, mask, fs, noise=None):
     """Per recording, the other radios' bursts in the quiet time (Wi-Fi / Bluetooth): a table of
     start, duration, centre frequency, bandwidth and power over the floor, plus summary values
-    (rate, duty cycle). Used to validate B6 against held-out BLUE / WIFI / BOTH recordings."""
-    from ._todo import not_built
-    not_built("burst_statistics", "Member 1")
+    (rate, duty cycle). Used to validate B6 against held-out BLUE / WIFI / BOTH recordings.
+
+    Method (constants BURST_*): a time x frequency picture of the whole recording (Hann-windowed
+    256-sample pieces, 4.3 us x 0.23 MHz), averaged into coarse cells of 4 pieces x 4 bins that
+    overlap by half in frequency; only the quiet time is judged (`mask` off for the whole cell:
+    the drone's own transmissions are left out), up to +-27 MHz. The noise level per frequency
+    comes from the quiet cells themselves (a low percentile, corrected for its bias, smoothed over
+    2 MHz; measured again without the bursts first found), or from `noise` (burst_noise_level of
+    another recording) when given. A burst is a connected group of cells above the grow threshold
+    holding a cell above the seed threshold (both set for a fixed false-alarm chance in pure
+    noise); pieces at the same frequencies a few cells apart are joined. Its edges are then
+    placed on the fine picture: in time where its band's power falls half way (in dB) to the
+    noise, in frequency where its average spectrum falls to half its typical value.
+
+    Returns (table, summary). table: one dict per burst, in time order: start_s, end_s,
+    duration_us, low_mhz, high_mhz, centre_mhz, bandwidth_mhz, level_db (power per Hz over the
+    noise's, inside the burst), power_over_floor_db (the burst's power over the receiver noise of
+    the whole span: the meaning of msg_snr_db), touches_activity (next to the drone's own
+    transmission: its length may be cut), at_edge (at the recording's start / end or the judged
+    span's edge). summary: quiet_s, activity_share, n_bursts, rate_per_s, duty_cycle (share of the
+    quiet time with any burst), occupancy (share of quiet time x judged span inside bursts),
+    10/50/90th percentiles of duration, bandwidth, level and power over the floor, shares narrow
+    (< 3 MHz) and wide (> 10 MHz), a histogram of centre frequencies (5 MHz bins), the
+    calibration and the noise source."""
+    nfft = BURST_NFFT
+    cal = _burst_calibration(nfft)
+    g, cq, act, nfr = _picture(iq, mask, fs)
+    tc = len(cq)
+    f_fine = np.fft.fftshift(np.fft.fftfreq(nfft, 1 / fs)) / 1e6
+    cb = _coarse_bins(nfft)
+    f_c = (f_fine[cb] + f_fine[cb + BURST_F_AVG - 1]) / 2
+    judged_c = np.abs(f_c) <= BURST_EDGE_MHZ
+    judged_f = np.abs(f_fine) <= BURST_EDGE_MHZ
+    summary = {"quiet_s": float(cq.sum() * BURST_T_AVG * nfft / fs), "activity_share": float(act.mean()),
+               "calibration": dict(cal), "noise_source": "given" if noise is not None else "recording"}
+    if cq.sum() == 0:
+        summary.update(_burst_summary([], 0.0, cq, judged_f, None))
+        return [], summary
+    quiet = np.broadcast_to(cq[:, None], g.shape)
+    if noise is not None:
+        nf = np.asarray(noise, float)
+        lab, keep = _detect(g, cq, nf, judged_c, cal)
+    else:
+        nf = _noise_from(g, quiet, cal)
+        lab, keep = _detect(g, cq, nf, judged_c, cal)
+        if keep.size:                                 # again, without the bursts just found
+            busy = _fine_cells(lab, keep, nfft)
+            nf = _noise_from(g, quiet & ~busy, cal)
+            lab, keep = _detect(g, cq, nf, judged_c, cal)
+    from scipy import ndimage
+    slices = ndimage.find_objects(lab)
+    floor_total = float(nf.sum())                     # the receiver noise of the whole span
+    table = []
+    for k in keep:
+        ts, csl = slices[k - 1]
+        fsl = slice(int(cb[csl.start]), int(cb[csl.stop - 1] + BURST_F_AVG))   # fine bins
+        b = _sharpen_burst(iq, ts, fsl, act, nf, f_fine, nfr, fs)
+        if b is None:
+            continue
+        b["touches_activity"] = bool((ts.start > 0 and not cq[ts.start - 1])
+                                     or (ts.stop < tc and not cq[ts.stop]))
+        b["at_edge"] = bool(ts.start == 0 or ts.stop >= tc or not judged_c[max(csl.start - 1, 0)]
+                            or not judged_c[min(csl.stop, len(judged_c) - 1)])
+        b["power_over_floor_db"] = float(10 * np.log10(max(b.pop("_power"), 1e-30) / floor_total))
+        table.append(b)
+    table = _merge_duplicates(table)
+    table = [b for b in table if b["duration_us"] >= BURST_MIN_US and b["level_db"] >= BURST_MIN_LEVEL_DB]
+    table = _merge_wide(table, iq, act, nf, f_fine, nfr, fs, floor_total)
+    in_burst = _fine_cells(lab, keep, nfft)
+    summary.update(_burst_summary(table, summary["quiet_s"], cq, judged_f, in_burst))
+    return table, summary
+
+
+def _merge_duplicates(table):
+    """Two pieces of one burst become one: overlapping in time at the same frequencies (each grown
+    to the burst's full length when its edges were placed; the longer keeps its frequency
+    values), or a piece lying inside a wider burst's band for most of its time (a weak wide
+    burst's fragment; the wider keeps its values). The times are joined."""
+    table = sorted(table, key=lambda d: d["start_s"])
+    out = []
+    for b in table:
+        for a in out[::-1]:
+            if a["end_s"] <= b["start_s"]:
+                continue
+            ov = min(a["high_mhz"], b["high_mhz"]) - max(a["low_mhz"], b["low_mhz"])
+            narrow = min(a["bandwidth_mhz"], b["bandwidth_mhz"])
+            t_ov = min(a["end_s"], b["end_s"]) - max(a["start_s"], b["start_s"])
+            short = min(a["end_s"] - a["start_s"], b["end_s"] - b["start_s"])
+            same = ov >= 0.5 * narrow and abs(a["centre_mhz"] - b["centre_mhz"]) <= max(0.5, 0.25 * narrow)
+            inside = ov >= 0.8 * narrow and t_ov >= 0.5 * short     # a piece of a wider, longer burst
+            if same or inside:
+                keep = (a if a["duration_us"] >= b["duration_us"] else b) if same else \
+                    (a if a["bandwidth_mhz"] >= b["bandwidth_mhz"] else b)
+                merged = dict(keep, start_s=min(a["start_s"], b["start_s"]), end_s=max(a["end_s"], b["end_s"]),
+                              touches_activity=a["touches_activity"] or b["touches_activity"],
+                              at_edge=a["at_edge"] or b["at_edge"])
+                merged["duration_us"] = (merged["end_s"] - merged["start_s"]) * 1e6
+                a.clear()
+                a.update(merged)
+                break
+        else:
+            out.append(b)
+    return out
+
+
+def _merge_wide(table, iq, act, nf, f_fine, nfr, fs, floor_total):
+    """Pieces of one weak wide burst (Wi-Fi a few dB over the noise breaks into side-by-side
+    pieces): pieces that start and end together (within BURST_TOGETHER_US) with at most
+    BURST_GAP_MHZ between them become one, its edges placed again over their joint band."""
+    nfft = BURST_NFFT
+    df = float(f_fine[1] - f_fine[0])
+    changed = True
+    while changed:
+        changed = False
+        table.sort(key=lambda d: d["low_mhz"])
+        for i in range(len(table)):
+            for j in range(i + 1, len(table)):
+                a, b = table[i], table[j]
+                if b["low_mhz"] - a["high_mhz"] > BURST_GAP_MHZ:
+                    break
+                if (abs(a["start_s"] - b["start_s"]) * 1e6 > BURST_TOGETHER_US
+                        or abs(a["end_s"] - b["end_s"]) * 1e6 > BURST_TOGETHER_US):
+                    continue
+                t0 = int(min(a["start_s"], b["start_s"]) * fs) // nfft
+                t1 = int(np.ceil(max(a["end_s"], b["end_s"]) * fs / nfft))
+                lo = int(np.searchsorted(f_fine, min(a["low_mhz"], b["low_mhz"]) - df / 2))
+                hi = int(np.searchsorted(f_fine, max(a["high_mhz"], b["high_mhz"]) + df / 2))
+                m = _sharpen_burst(iq, slice(t0 // BURST_T_AVG, -(-t1 // BURST_T_AVG)), slice(lo, hi),
+                                   act, nf, f_fine, nfr, fs)
+                if m is None:
+                    continue
+                m["touches_activity"] = a["touches_activity"] or b["touches_activity"]
+                m["at_edge"] = a["at_edge"] or b["at_edge"]
+                m["power_over_floor_db"] = float(10 * np.log10(max(m.pop("_power"), 1e-30) / floor_total))
+                table[i] = m
+                del table[j]
+                changed = True
+                break
+            if changed:
+                break
+    return sorted(table, key=lambda d: d["start_s"])
+
+
+def _fine_cells(lab, keep, nfft):
+    """Which (time cell, fine bin) the kept bursts cover."""
+    out = np.zeros((lab.shape[0], nfft), bool)
+    kept = np.isin(lab, keep)
+    for j, b in enumerate(_coarse_bins(nfft)):
+        out[:, b:b + BURST_F_AVG] |= kept[:, j:j + 1]
+    return out
+
+
+def _time_edges(p, b0, b1, nf, core, mid, quiet):
+    """First and last frame of a burst in band b0..b1 of the fine frames p (or None).
+
+    The band's power per frame over its noise. The burst itself is noise-like (its power per frame
+    wobbles), so its run is followed on a running mean of BURST_T_SMOOTH frames against a threshold
+    half way (in dB) between the noise and the burst; each end is then placed as a change point:
+    the frame that best splits the frames around it into "noise" and "burst" (the sum of the
+    frames' excess over that threshold is largest from there on)."""
+    nb = float(nf[b0:b1].sum())
+    band = p[:, b0:b1].sum(axis=1) - nb
+    level = float(np.median(band[core]))
+    if not level > 0:
+        return None
+    thr = float(np.sqrt(nb * (level + nb)) - nb)
+    smooth = np.convolve(band, np.ones(BURST_T_SMOOTH) / BURST_T_SMOOTH, mode="same")
+    above = (smooth > thr) & quiet
+    if not above[mid]:
+        cand = np.flatnonzero(above[core]) + core.start
+        if cand.size == 0:
+            return None
+        mid = int(cand[np.argmin(np.abs(cand - mid))])
+    s = _first_run(above, mid, -1, need=3)
+    e = _first_run(above, mid, +1, need=3)
+    h = BURST_T_SMOOTH + 1
+    x = np.where(quiet, band - thr, -level)                  # a frame of drone activity is never "burst"
+    a0, a1 = max(0, s - h), min(len(band), s + h + 1)
+    cs = np.cumsum(x[a0:a1][::-1])[::-1]                      # sum from each frame to a1
+    s = a0 + int(np.argmax(cs))
+    c0, c1 = max(0, e - h), min(len(band), e + h + 1)
+    ce = np.cumsum(x[c0:c1])                                  # sum from c0 to each frame
+    e = c0 + int(np.argmax(ce))
+    return (s, e) if e >= s else None
+
+
+def _sharpen_burst(iq, ts, fsl, act, nf, f_fine, nfr, fs):
+    """Fine edges, level and power of one coarse component: time edges on the component's band,
+    then the frequency edges, then the time edges again on the burst's own (tighter) band."""
+    nfft = BURST_NFFT
+    b0, b1 = fsl.start, fsl.stop                                            # fine bins
+    t0, t1 = ts.start * BURST_T_AVG, ts.stop * BURST_T_AVG                  # fine frames
+    reach = max(BURST_REACH_FRAMES, t1 - t0)                                # a weak burst's ends
+    w0, w1 = max(0, t0 - reach), min(nfr, t1 + reach)                        # may lie past its cells
+    p = _burst_frames(iq, w0, w1, nfft)
+    core = slice(t0 - w0, t1 - w0)
+    quiet = ~act[w0:w1]
+    mid = (t0 + t1) // 2 - w0
+    se = _time_edges(p, b0, b1, nf, core, mid, quiet)
+    if se is None:
+        return None
+    s, e = se
+    fr = _freq_edges(p, s, e, b0, b1, nf, f_fine, fs)
+    if fr is None:
+        return None
+    lo_b, hi_b = fr["_bins"]
+    se2 = _time_edges(p, lo_b, hi_b + 1, nf, slice(s, e + 1), (s + e) // 2, quiet)
+    if se2 is not None and se2[1] - se2[0] >= 2:
+        s, e = se2
+        fr2 = _freq_edges(p, s, e, b0, b1, nf, f_fine, fs)
+        fr = fr2 if fr2 is not None else fr
+    fr.pop("_bins")
+    return {"start_s": (w0 + s) * nfft / fs, "end_s": (w0 + e + 1) * nfft / fs,
+            "duration_us": (e - s + 1) * nfft / fs * 1e6, **fr}
+
+
+def _freq_edges(p, s, e, b0, b1, nf, f_fine, fs):
+    """Frequency edges, level and power of a burst over frames s..e of p (or None)."""
+    nfft = BURST_NFFT
+    # frequency: the burst's average spectrum over its own frames, over the noise, smoothed over
+    # 3 fine bins (steady even for a short burst); the plateau = the typical value of the upper
+    # half of the bins the coarse cells found; the edges = where it falls to half the plateau
+    inner = slice(s + 1, e) if e - s >= 3 else slice(s, e + 1)     # frames fully inside the burst
+    spec = p[inner].mean(axis=0) - nf
+    sm = np.convolve(spec, np.ones(3) / 3, mode="same")
+    reach = BURST_REACH_MHZ / (fs / nfft / 1e6)                    # the edges may lie beyond the
+    lo_i, hi_i = max(0, b0 - int(reach)), min(nfft, b1 + int(reach))   # coarse cells (short bursts)
+    seg = sm[lo_i:hi_i]
+    raw = spec[lo_i:hi_i]
+    inside = np.sort(sm[b0:b1])[(b1 - b0) // 2:]
+    plateau = float(np.median(inside))
+    if not plateau > 0:
+        return None
+    half = BURST_HALF * plateau
+    on = seg > half
+    pk = int(b0 - lo_i + np.argmax(sm[b0:b1]))
+    lo = _first_run(on, pk, -1, need=BURST_F_BRIDGE + 1)
+    hi = _first_run(on, pk, +1, need=BURST_F_BRIDGE + 1)
+    df = float(f_fine[1] - f_fine[0])
+
+    def cross(i_in, i_out):                     # where the spectrum crosses `half` between two bins
+        if not 0 <= i_out < len(seg):
+            return float(i_in)
+        a, b = raw[i_in], raw[i_out]
+        return i_in + (i_out - i_in) * float(np.clip((a - half) / (a - b), 0, 1)) if a != b else float(i_in)
+
+    lo_x = cross(lo, lo - 1)                    # crossing positions, in bins from lo_i
+    hi_x = cross(hi, hi + 1)
+    low = float(f_fine[lo_i] + lo_x * df)
+    high = float(f_fine[lo_i] + hi_x * df)
+    width_bins = max(hi_x - lo_x, 1.0)
+    # power: the burst's bins plus two on each side (the Hann window spreads a little)
+    a0, a1 = max(0, lo_i + lo - 2), min(nfft, lo_i + hi + 3)
+    power = float(spec[a0:a1].sum())
+    noise_bin = float(nf[lo_i + lo:lo_i + hi + 1].mean())
+    return {"low_mhz": low, "high_mhz": high, "centre_mhz": (low + high) / 2, "bandwidth_mhz": high - low,
+            "level_db": float(10 * np.log10(max(power / width_bins, 1e-30) / noise_bin)),
+            "_power": power, "_bins": (lo_i + lo, lo_i + hi)}
+
+
+def _union_s(table):
+    """Seconds covered by at least one burst."""
+    tot, end = 0.0, -np.inf
+    for d in sorted(table, key=lambda d: d["start_s"]):
+        s0, s1 = d["start_s"], d["end_s"]
+        if s1 > end:
+            tot += s1 - max(s0, end)
+            end = s1
+    return tot
+
+
+def _burst_summary(table, quiet_s, cq, judged, in_burst):
+    def pct(key):
+        v = np.array([d[key] for d in table], float)
+        return [float(x) for x in np.percentile(v, [10, 50, 90])] if v.size else None
+
+    bw = np.array([d["bandwidth_mhz"] for d in table], float)
+    out = {"n_bursts": len(table),
+           "rate_per_s": len(table) / quiet_s if quiet_s > 0 else None,
+           "duty_cycle": _union_s(table) / quiet_s if quiet_s > 0 else None,
+           "occupancy": float(in_burst[cq][:, judged].mean()) if in_burst is not None else 0.0,
+           "duration_us_p10_50_90": pct("duration_us"), "bandwidth_mhz_p10_50_90": pct("bandwidth_mhz"),
+           "level_db_p10_50_90": pct("level_db"), "power_over_floor_db_p10_50_90": pct("power_over_floor_db"),
+           "share_narrow": float(np.mean(bw < NARROW_MHZ)) if bw.size else None,
+           "share_wide": float(np.mean(bw > WIDE_MHZ)) if bw.size else None}
+    edges = np.arange(-27.5, 27.6, 5.0)
+    cen = np.array([d["centre_mhz"] for d in table], float)
+    out["centre_hist_edges_mhz"] = [float(e) for e in edges]
+    out["centre_hist"] = [int(c) for c in np.histogram(cen, edges)[0]]
+    return out

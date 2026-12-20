@@ -1,3 +1,29 @@
+# 2026-12-20 — B6 measurements: burst statistics of other radios (Member 1; validated by Member 4)
+
+- `realism/measure.burst_statistics(iq, mask, fs, noise=None)` (the skeleton's stub, now built):
+  other radios' bursts (Wi-Fi, Bluetooth) in the quiet time, one row per burst (start, duration,
+  centre, bandwidth, level over the noise, power over the floor = the meaning of msg_snr_db,
+  touches_activity, at_edge) plus a summary (rate, duty cycle, occupancy, percentiles, shares
+  narrow / wide, a histogram of centres, the activity share). Method: a 4.3 us x 0.23 MHz
+  picture, coarse cells of 4 x 4 overlapping by half in frequency, thresholds set for a fixed
+  false-alarm chance in pure noise (calibrated on seeded noise, the tail fitted), the noise level
+  per frequency from the quiet time itself (measured twice, the second time without the bursts),
+  pieces of one burst joined, edges placed on the fine picture (change points in time, half
+  power in frequency). `burst_noise_level` gives one recording's noise for another (a busy WIFI
+  recording against its CLEAN twin). Not hopping-band aware on purpose: each hop is one burst.
+- `realism/testsignals`: `burst_wave`, `planted_bursts` (Wi-Fi-like 16.6 MHz on 2.4 GHz channels,
+  Bluetooth-like 1 MHz hops, known times and levels).
+- `scripts/gate_b6_bursts.py`: V1 known truth on made-up recordings (found, time, frequency,
+  level, rate / duty cycle; V4 pure noise, no made-up bursts, kinds told apart, drone activity).
+  Rules first (`--write-rules`, commit, run). The constants were tuned on other seeds (disclosed).
+- `scripts/measure_bursts.py`: the statistics of every recording of a catalog, per recording
+  (`configs/realism/bursts/<recording>_bursts.csv` / `.json`) and a summary table, with the
+  activity share next to the CLEAN twin's. Reported, not judged (Member 4's B6 gate judges).
+- Tests: `tests/test_burst_statistics.py`; `tests/test_scenario_skeleton.py` no longer expects
+  burst_statistics to be unbuilt.
+
+---
+
 # 2026-12-19 — Phase B skeleton: shared interface for parallel work (Member 3)
 
 Plan: `docs/PHASE_B_PLAN.md`. Status: `docs/PHASE_B_STATUS.md`.

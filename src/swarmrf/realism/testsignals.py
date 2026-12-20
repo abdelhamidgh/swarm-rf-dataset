@@ -165,3 +165,49 @@ def random_bursts(n, fs, mask, low_mhz, high_mhz, level_db, rng, noise_power=1.0
     want = noise_power / fs * 10 ** (level_db / 10) * (high_mhz - low_mhz) * 1e6
     y *= np.sqrt(want / np.mean(np.abs(y) ** 2))
     return (y * mask).astype(np.complex64)
+
+
+def burst_wave(n, fs, centre_mhz, width_mhz, level_db, noise_density, rng):
+    """One burst of another radio: noise-like and flat over centre +- width/2 (Wi-Fi's OFDM and
+    Bluetooth's narrow FSK both look like this at our resolution), its power per Hz `level_db`
+    above the noise's (`noise_density`, power per Hz)."""
+    x = (rng.standard_normal(n) + 1j * rng.standard_normal(n)) / np.sqrt(2)
+    f = np.fft.fftfreq(n, 1 / fs)
+    keep = np.abs(f - centre_mhz * 1e6) <= width_mhz * 1e6 / 2
+    y = np.fft.ifft(np.fft.fft(x) * keep)
+    want = noise_density * 10 ** (level_db / 10) * width_mhz * 1e6
+    return (y * np.sqrt(want / max(np.mean(np.abs(y) ** 2), 1e-30))).astype(np.complex64)
+
+
+def planted_bursts(n, fs, rng, kinds=("wifi", "bt"), per_s=200.0, levels_db=(3.0, 30.0),
+                   noise_power=1.0, edge_mhz=24.0, min_gap_us=20.0):
+    """Receiver-like noise with other radios' bursts at known places. Returns (signal, truth):
+    truth = list of dicts start_s, end_s, centre_mhz, bandwidth_mhz, level_db, kind. Bursts do
+    not overlap each other in time (at least `min_gap_us` apart), so each one can be judged.
+      "wifi": 16.6 MHz wide (20 MHz OFDM's occupied band), 28 us - 2 ms (a short acknowledgement), centre one of
+              -15 / -10 / -5 / 0 / +5 / +10 / +15 MHz (2.4 GHz channels seen from 2437.5 MHz)
+      "bt":   1 MHz wide, 80 - 400 us, centre anywhere (hopping)"""
+    noise = receiver_noise(n, fs, rng, power=noise_power)
+    f = np.fft.fftfreq(n, 1 / fs)
+    flat = np.abs(f) < 20e6                      # the noise's own power per Hz where it is flat
+    dens = float(np.mean(np.abs(np.fft.fft(noise)[flat]) ** 2) / (n * fs))
+    out, truth = noise.copy(), []
+    t = int(rng.exponential(fs / per_s))
+    gap = int(min_gap_us * 1e-6 * fs)
+    while True:
+        kind = kinds[int(rng.integers(len(kinds)))]
+        if kind == "wifi":
+            dur, width = rng.uniform(28e-6, 2e-3), 16.6
+            centre = float(rng.choice([-15.0, -10.0, -5.0, 0.0, 5.0, 10.0, 15.0]))
+        else:
+            dur, width = rng.uniform(80e-6, 400e-6), 1.0
+            centre = float(rng.uniform(-edge_mhz, edge_mhz))
+        L = int(dur * fs)
+        if t + L >= n:
+            break
+        lvl = float(rng.uniform(*levels_db))
+        out[t:t + L] += burst_wave(L, fs, centre, width, lvl, dens, rng)
+        truth.append({"start_s": t / fs, "end_s": (t + L) / fs, "centre_mhz": centre,
+                      "bandwidth_mhz": width, "level_db": lvl, "kind": kind})
+        t += L + gap + int(rng.exponential(fs / per_s))
+    return out.astype(np.complex64), truth

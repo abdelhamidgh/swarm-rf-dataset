@@ -14,7 +14,6 @@ import pytest
 
 from swarmrf.config import Config
 from swarmrf.realism import MessageChain
-from swarmrf.realism import measure
 from swarmrf.scenario import ScenarioChannel, background, extra_noise, fading, geometry, loss, pathloss
 from swarmrf.scenario.channel import channel_active
 from swarmrf.scenario.presets import apply_scenario, load_scenario
@@ -69,7 +68,6 @@ NOT_BUILT = {
     "apply_echoes (Member 2)": lambda: fading.apply_echoes(_pkt(), [(0, 1.0)], 60e6),
     "raise_floor (Member 2)": lambda: extra_noise.raise_floor(_pkt(), 3.0, 1e-3, "awgn", np.random.default_rng(0)),
     "select_background (Member 4)": lambda: background.select_background(pd.DataFrame(), "blue"),
-    "burst_statistics (Member 1)": lambda: measure.burst_statistics(np.zeros(10), np.zeros(10, bool), 60e6),
 }
 
 
