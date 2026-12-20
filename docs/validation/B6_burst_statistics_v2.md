@@ -2,6 +2,8 @@
 
 Owner: Member 1 (Mohammad Maali) · Rules written: 2026-12-20 · Commit: 409fcba
 
+Report written: 2026-12-20 · Commit: a3f4f5b · Config: - · Seed: 20261223
+
 ## 1. Pass rules (written BEFORE running)
 
 | Check | Metric | Pass rule |
@@ -20,4 +22,44 @@ Owner: Member 1 (Mohammad Maali) · Rules written: 2026-12-20 · Commit: 409fcba
 
 Rules fingerprint: sha256:e1911ae229690c8922d7e1afda955fd5d5e772a565e2b858926a27977101a8cb
 
-(Sections 2-5 are written by write_gate_report after the run.)
+## 2. Data
+
+Made-up recordings of 0.5 s at 60 MS/s (realism.testsignals.planted_bursts), new seeds from 20261223: 10 with Wi-Fi-like and Bluetooth-like bursts, 10 of noise only, 3 + 3 with one kind, 3 with a drone's activity mask, 3 with a switching band of their own; all with the DC offset wandering (6 dB).
+
+## 3. Results
+
+| Check | Recording | Value | 95% interval | Margin / tolerance | Result | Note |
+|---|---|---|---|---|---|---|
+| V1a found | Wi-Fi-like | 1 |  | >= 95% | PASS | 411 of 411 (>= 6 dB); 0 within 1.5 MHz of 0 Hz |
+| V1b time | Wi-Fi-like | 1 |  | >= 95% within 5 us (>= 10 dB); >= 90% within 15 us (weaker) | PASS | strong: 95th percentile 2.8 us; weaker: 100.0% within 15 us (64) |
+| V1c frequency | Wi-Fi-like | 0.9976 |  | >= 95% | PASS | centre 95th pct 0.039 MHz |
+| V1d level | Wi-Fi-like | -0.01205 |  | median +-1 dB, >= 95% within +-2 dB | PASS | 100.0% within +-2 dB |
+| V1a found | Bluetooth-like | 0.9973 |  | >= 95% | PASS | 366 of 367 (>= 6 dB); 19 within 1.5 MHz of 0 Hz |
+| V1b time | Bluetooth-like | 0.9864 |  | >= 95% within 5 us (>= 10 dB); >= 90% within 15 us (weaker) | PASS | strong: 95th percentile 2.9 us; weaker: 100.0% within 15 us (54) |
+| V1c frequency | Bluetooth-like | 0.977 |  | >= 95% | PASS | centre 95th pct 0.049 MHz |
+| V1d level | Bluetooth-like | -0.5365 |  | median +-1 dB, >= 95% within +-2 dB | PASS | 99.7% within +-2 dB |
+| V1e rate and duty cycle | mixed | 0.002493 |  | <= 10% | PASS | rate 176.6 vs 176.2 per s; duty 0.110 vs 0.110 |
+| V4a pure noise | noise only | 0.2 |  | <= 1 per s | PASS | 1 in 5.0 s |
+| V4b no made-up bursts | mixed | 1.8 |  | <= 1 per s | FAIL | 9 in 5.0 s |
+| V4c kinds told apart | Wi-Fi only / Bluetooth only | 0.9913 |  | >= 90% | PASS | share wide 0.99; share narrow 1.00 |
+| V4d drone activity | with an activity mask | 0 |  | 0 inside; quiet within 1% | PASS | quiet_s off by 0.28% |
+| V4e own bands | with a band of their own | 1 |  | >= 95% each | PASS | in the band: 428 of 428 labelled; planted elsewhere: 241 of 241 labelled not |
+
+Effect sizes:
+
+883 bursts found of 881 planted (all levels); 9 matching none; 1 in pure noise.
+
+## 4. Verdict
+
+**FAIL** (1 of 14 rows not as required)
+
+What changes before the next run: find which part failed (detection, edges or the noise level) before changing anything
+
+## 5. Measured vs assumed
+
+- Measured from the data: nothing real: known truth only
+- Assumed (with source or range): Wi-Fi and Bluetooth bursts look like flat noise over their band at this resolution (OFDM and narrow FSK); real recordings are judged by the B6 gate (Member 4)
+
+## Notes
+
+Version 2 (after seeing the CLEAN baseline of 20 Dec: the DC offset and the drones' own bands): +-0.5 MHz around 0 Hz not judged, bursts in known bands labelled. The detector's constants were tuned on made-up recordings with seeds 100-105, 500, 600-615, 700 and 900-917 before these rules; this run uses other seeds. Known: 1 MHz bursts read about 0.1 MHz wide and 0.5 dB low (the analysis window's spread); bursts under about 6 dB are found less often.
