@@ -1,3 +1,22 @@
+# 2026-12-20 — The drone's own bursts, one by one, for the B3 fading check (Member 1)
+
+- Asked by Member 2 (B3): per recording, the drone's own bursts in time order with their power over
+  the floor, to compare our messages' jumps from one to the next with real bursts' jumps.
+- `realism.measure.own_burst_levels(iq, mask, fs, floor_power)`: runs of the activity mask; per
+  burst start, duration, `level_db` = (power - floor) / floor in dB (the meaning of msg_snr_db),
+  gap to the previous burst, `trimmed`, `at_edge`. The power is taken over the burst's core: the
+  activity mask reaches up to 0.1 ms past a burst's edges, so 0.1 ms is left out at each end (whole
+  runs read short strong bursts up to 1.8 dB low). `own_burst_summary`: counts, level percentiles,
+  burst-to-burst jumps (only consecutive usable bursts).
+- `scripts/measure_own_bursts.py`: per catalog, `configs/realism/own_bursts/<recording>_own_bursts.csv`
+  and summary.csv / summary.md; the floor from the A0 measurement file (floor_power).
+- `tests/test_own_bursts.py` (7 tests): planted bursts at 8-30 dB with the pipeline's own activity
+  mask come back within 0.1 dB; without the trim they read low (negative control); flags, summary,
+  bad input, the script on a folder. Reported, not judged. Note: A0's burst_db_above_floor_p10/50/90
+  use whole runs, so they read short bursts low the same way (not used by any gate; unchanged).
+
+---
+
 # 2026-12-20 — B6 burst statistics: version 2 FAILED V4b; version 3 of the check (Member 1)
 
 - Version 2's known-truth check FAILED one row, V4b (9 found bursts matching no planted one in 5 s;

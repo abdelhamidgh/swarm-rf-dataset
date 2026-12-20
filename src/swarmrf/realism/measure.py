@@ -1862,3 +1862,75 @@ def _burst_summary(table, quiet_s, cq, judged, in_burst):
     out["centre_hist_edges_mhz"] = [float(e) for e in edges]
     out["centre_hist"] = [int(c) for c in np.histogram(cen, edges)[0]]
     return out
+
+
+# B3 support: the drone's own bursts, one by one (Member 1, for Member 2's fading check)
+OWN_TRIM_MS = 0.1         # the activity mask (conditioning.activity_mask, a 0.2 ms box) reaches up to
+                          # half its box past a burst's real edges: the power is taken this far inside
+OWN_MIN_CORE = NFFT       # a core shorter than this many samples: the whole run is used and the burst
+                          # flagged (its level then reads low by the noise taken in at the edges)
+
+
+def own_burst_levels(iq, mask, fs, floor_power):
+    """The drone's own bursts (runs of its activity mask), each with its power over the receiver
+    noise floor, in time order: what the drone's transmissions look like burst after burst.
+
+    level_db = (burst power - floor) / floor in dB, the meaning of msg_snr_db (the floor is A0's
+    floor_power, the noise over the full band with the DC offset, on the same scale as iq). The
+    power is the mean |iq|^2 over the burst's core: OWN_TRIM_MS left out at each end, because the
+    activity mask is smoothed and reaches past the real edges (whole runs would read short bursts
+    low). Reported, not judged: from one burst to the next the level changes with fading, but also
+    with the drone's own power changes and anything else inside the mask.
+
+    Returns a list of dicts, one per burst in time order:
+      start_s, end_s, duration_us   the mask run
+      core_us                       the part the power is taken over
+      level_db                      power over the floor (dB); None when not above the floor
+      gap_before_ms                 time since the previous burst ended (None for the first)
+      trimmed                       False: the run is too short for the trim (whole run used,
+                                    level biased low); leave such bursts out of jump statistics
+      at_edge                       the run touches the start or end of the recording (cut)"""
+    iq = np.asarray(iq)
+    if iq.ndim != 1 or not len(iq):
+        raise ValueError("iq must be a non-empty one-dimensional array")
+    m = np.asarray(mask, bool)
+    if m.shape != iq.shape:
+        raise ValueError("mask must have the same length as iq")
+    if not fs > 0 or not (floor_power is not None and np.isfinite(floor_power) and floor_power > 0):
+        raise ValueError("fs and floor_power must be positive")
+    n = len(iq)
+    trim = int(round(OWN_TRIM_MS * 1e-3 * fs))
+    out, prev_end = [], None
+    for a, b in _runs(m):
+        trimmed = (b - a) - 2 * trim >= OWN_MIN_CORE
+        s, e = (a + trim, b - trim) if trimmed else (a, b)
+        x = iq[s:e].astype(np.complex128)
+        p = float(np.mean(x.real ** 2 + x.imag ** 2))
+        out.append({"start_s": a / fs, "end_s": b / fs, "duration_us": (b - a) / fs * 1e6,
+                    "core_us": (e - s) / fs * 1e6,
+                    "level_db": float(10 * np.log10((p - floor_power) / floor_power)) if p > floor_power else None,
+                    "gap_before_ms": None if prev_end is None else (a - prev_end) / fs * 1e3,
+                    "trimmed": bool(trimmed), "at_edge": bool(a == 0 or b == n)})
+        prev_end = b
+    return out
+
+
+def own_burst_summary(bursts):
+    """Counts and burst-to-burst jumps of own_burst_levels' list. The jumps use consecutive bursts
+    that are both trimmed, not at the edge and above the floor (a burst left out breaks the chain:
+    no jump across it)."""
+    ok = [b["trimmed"] and not b["at_edge"] and b["level_db"] is not None for b in bursts]
+    lv = np.array([b["level_db"] if k else np.nan for b, k in zip(bursts, ok)], float)
+    d = np.diff(lv)
+    d = d[np.isfinite(d)]
+    good = lv[np.isfinite(lv)]
+
+    def q(v, p):
+        return float(np.percentile(v, p)) if len(v) else None
+    return {"n_bursts": len(bursts), "n_used": int(np.isfinite(lv).sum()),
+            "n_not_trimmed": int(sum(not b["trimmed"] for b in bursts)),
+            "n_at_edge": int(sum(b["at_edge"] for b in bursts)),
+            "n_below_floor": int(sum(b["level_db"] is None for b in bursts)),
+            "level_db_p10": q(good, 10), "level_db_p50": q(good, 50), "level_db_p90": q(good, 90),
+            "n_jumps": int(len(d)), "jump_abs_db_p50": q(np.abs(d), 50), "jump_abs_db_p90": q(np.abs(d), 90),
+            "jump_db_std": float(np.std(d)) if len(d) > 1 else None}
