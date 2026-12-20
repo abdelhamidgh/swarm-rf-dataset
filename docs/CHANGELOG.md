@@ -1,3 +1,25 @@
+# 2026-12-20 — Whole-dataset shortcut checks: rules and tooling (Member 1; validated by Member 4)
+
+- `assembly.run_batch`: optional `on_pair` hook (called once per pair with the streams the
+  pipeline already holds: recording A, the masks, the stream before our messages, before and
+  after the 12-bit rounding, the insertion log, the labels) and `iq_dir=None` (labels only, no
+  example files). Both off by default: the output is unchanged (test).
+- `scripts/check_whole_dataset.py`: can a model find our messages from side effects? W1 the
+  "invisible messages" build (the stream before the messages: same examples, positions, labels)
+  -> a classifier on IQ-only features must stay at chance within quiet-time groups (plain AUC
+  reported); W2a outside B's region and our messages the final stream equals recording A bit for
+  bit; W2b windows just before / after messages vs far gap windows matched on distance to the
+  nearest activity; W3 Member 2's 12-bit check (off-grid and empty-code shares). Controls: a
+  planted 0.5 dB lift must be caught, the visible messages and the unrounded messages must be
+  found. Gradient-boosted classifier, folds and bootstrap by pair, margin 0.5 +- max(0.05,
+  2 x shuffled spread). Rules first (`--write-rules`, commit, run); `--dry-run` = one pair, time only.
+- `configs/whole_dataset_check.yaml`: the paper's Phase A settings for the check.
+- Tests (`tests/test_check_whole_dataset.py`): AUC and strata, the classifier check on noise and on
+  a real difference, the features, the exact check, the window matching, the hook changing nothing,
+  end to end (clean passes, a planted leak fails W1), rules first.
+
+---
+
 # 2026-12-19 — A4 receiver flaws: known-message fit with the real protocol messages (Member 1; P4.1)
 
 - `scripts/gate_a4_known_message.py`: checks that `apply_receiver_flaws` applies exactly the
