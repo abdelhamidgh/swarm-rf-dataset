@@ -21,7 +21,7 @@ from swarmrf.scenario.presets import apply_scenario, load_scenario
 from swarmrf.scenario.shadowing import ShadowProcess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PHASE_B_FIELDS = ("scenario", "background_condition", "distance_model", "ref_distance_m",
+PHASE_B_FIELDS = ("scenario", "background_condition", "distance_model", "ref_distance_m", "ref_altitude_m",
                   "drone_altitude_m", "drone_horizontal_m", "rx_height_m", "shadow_sigma_db",
                   "shadow_decorr_s", "fading", "rician_k_db", "echoes", "extra_noise_db",
                   "extra_noise_type", "loss_model")
@@ -58,8 +58,6 @@ def test_off_values_pass_through_unchanged():
 
 # --- 2. switched on but not built yet -> NotImplementedError with the owner ----------------
 NOT_BUILT = {
-    "draw_positions (Member 3)": lambda: geometry.draw_positions(Config(), np.random.default_rng(0), [1]),
-    "path_loss_db (Member 3)": lambda: pathloss.path_loss_db(100.0, 2.4375e9, "free_space"),
     "shadow_db (Member 3)": lambda: ShadowProcess(Config(shadow_sigma_db=4.0),
                                                   np.random.default_rng(0)).shadow_db((1, "rx"), 0.0),
     "packet_error_rate (Member 3)": lambda: loss.packet_error_rate(10.0, 1000),
@@ -80,8 +78,7 @@ def test_not_built_layers_stop_and_name_their_owner(name):
         NOT_BUILT[name]()
 
 
-@pytest.mark.parametrize("kw,owner", [({"distance_model": "free_space"}, "Member 3"),
-                                      ({"fading": "rician"}, "Member 2"),
+@pytest.mark.parametrize("kw,owner", [({"fading": "rician"}, "Member 2"),
                                       ({"shadow_sigma_db": 4.0}, "Member 3")])
 def test_a_layer_switched_on_in_the_chain_is_never_skipped_silently(kw, owner):
     cfg = Config(**kw)

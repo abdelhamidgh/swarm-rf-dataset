@@ -6,3 +6,4 @@ without a status line is handed to another member. Validators add their sign-off
 | Date | Member | Done | Doing | Blocked by |
 |---|---|---|---|---|
 | 19 Dec | Abdelhamid (M3) | Phase B skeleton PR (scenario/ files, settings, labels, status page) | — | — |
+| 21 Dec | Abdelhamid (M3) | B1 distance: pass rules, 4 path-loss models (free space, two-ray, TR 36.777 RMa/UMa-AV), V1 tests, end-to-end check (practice PASS) | B1 gate run; B2 shadowing next | AERPAW data download (Dryad login) for the B1 real-data check |
