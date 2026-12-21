@@ -103,6 +103,10 @@ class Config:
     extra_noise_db: float = 0.0      # B5 (Member 2): floor rise of the whole signal (0 = off)
     extra_noise_type: str = "awgn"   # B5: awgn | fitted
     loss_model: str = "off"          # B8 (Member 3): off | a2a_qpsk (drone-to-drone packet loss)
+    a2a_tx_power_dbm: float = 16.0   # B8: e.i.r.p. (ETSI EN 300 328: 20 dBm, 10 dBm/MHz x 4.05 MHz)
+    a2a_noise_figure_db: float = 8.0 # B8: receiver noise figure (USRP B210 < 8 dB; AD9361 3 dB)
+    a2a_ple: float = 2.0             # B8: air-to-air path-loss exponent (2 = free space)
+    gcs_position_m: tuple = (20.0, 0.0, 1.5)    # B8: where the GCS (id 255) stands on the ground
 
     # --- assembly + labeling (Stage 5) ---
     example_ms: float = 5.0          # length of each labeled example (swarm patterns need
@@ -182,6 +186,8 @@ class Config:
         if self.extra_noise_db > 0 and self.adc_bits:
             raise ValueError("extra_noise_db with adc_bits is not decided yet (Phase B plan, design "
                              "point 1: the 12-bit rounding only rounds our messages)")
+        if self.a2a_ple <= 0 or self.a2a_noise_figure_db < 0:
+            raise ValueError("a2a_ple must be > 0 and a2a_noise_figure_db >= 0")
         if self.loss_model != "off" and self.traffic_mode != "simulated":
             raise ValueError("loss_model needs traffic_mode: simulated (per_gap has no ACKs)")
 

@@ -1,0 +1,8 @@
+# Urban area (B1, B2 from 3GPP TR 36.777 UMa-AV, LOS; B8). Limit: below 100 m altitude UMa-AV is not always
+# LOS (TR 36.777 Table B-1), so this LOS-only preset is optimistic. Sources: docs/validation/B1_distance.md,
+# B2_shadowing.md, B8_loss.md. B3 fading is added when Member 2's layer passes.
+distance_model: "tr36777_uma"
+shadow_sigma_db: 1.0            # on; the value comes from the altitude (shadow_model): 2.1-3.8 dB at 30-120 m
+shadow_model: "tr36777_uma"
+loss_model: "a2a_qpsk"
+traffic_mode: "simulated"

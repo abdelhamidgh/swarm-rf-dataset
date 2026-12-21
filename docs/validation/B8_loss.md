@@ -11,7 +11,9 @@ node B (`loss_model: a2a_qpsk`, traffic mode `simulated`):
 
 1. **Link SNR** (Es/N0 at B, dB):
    `Es/N0 = P_tx − PL(d_AB) + S_AB + F_AB − (−174 + 10 log10(R_s) + NF)`
-   - d_AB from the B1 positions; the GCS stands on the ground at `gcs_position_m` (default (20, 0, 1.5) m).
+   - d_AB from the B1 positions; the GCS stands on the ground at `gcs_position_m` (default (20, 0, 1.5) m). (Change
+     to B1 made here: the GCS used to get a random drone position; its messages to the ground receiver now use
+     free space, because the aerial B1 models do not apply to a ground-to-ground link.)
    - PL = free space at 1 m + 10 n log10(d), n = `a2a_ple` (default 2.0 = free space).
    - S_AB = B2 shadowing of the link (same σ, the link A–B is the same both ways); F_AB = B3 fading power when on.
    - R_s = fs / sps = 3 Msym/s; NF = `a2a_noise_figure_db`; P_tx = `a2a_tx_power_dbm`.
@@ -60,7 +62,63 @@ Honest notes, fixed before the run:
 - No interference from other messages: they never overlap by construction (joint silent gaps / TDMA).
 
 ## 3. Results
+Run on the code after the commit of these rules (`tests/test_b8_loss.py`, `scripts/b8_range_test.py`; seeds in the
+tests).
+- **V1a:** p, preamble term (brute-force enumeration), voting term (simulation of its definition): pass. BER of our
+  mapping over 10⁶ bits at 4 dB = 1.5p − p² (inside 99.9% interval) and **not** p (Gray): pass.
+- **V1b:** the exact PER matches the **real decoder** for all 5 message types × Es/N0 1, 3, 5 dB (15 cells,
+  4,000 real messages each): pass. **V4b:** the Gray / independent-bits formula fails in at least one cell for every
+  type: pass (so M2's non-Gray note matters for the PER, through the correlated bits of one symbol and the 2p(1−p)
+  error of bit b1).
+- **V1c:** Es/N0 = 37.04 dB at 100 m and 17.04 dB at 1 km (hand values): pass.
+- **V1d** (forced test point P_tx = −18 dBm, 40 runs of 2 s, 469 ACKed first tries): 341 acked on the first try,
+  formula 333.2 ± 5.5 (z = 1.4, inside 99.9%): pass; 290 resends.
+- **V4:** with B8 off: 469 / 469 acked (z = 24.8): fails as it must; 0 resends.
+- **Range test** (no pass rule): with free space (n = 2) loss starts beyond 1.5–9 km; with the low-altitude A2A
+  exponent n = 2.72 (Liu et al., 10 m altitude) it starts at 220–800 m, inside swarm distances.
+
+| P_tx (dBm) | NF (dB) | n | type | Es/N0 at 100 m (dB) | d at PER 1% (m) | d at PER 50% (m) |
+|---|---|---|---|---|---|---|
+| 10 | 3 | 2 | BEACON | 36.0 | 2,784 | 4,683 |
+| 10 | 3 | 2 | TASK_ASSIGN | 36.0 | 2,763 | 4,056 |
+| 10 | 3 | 2.27 | BEACON | 30.6 | 1,084 | 1,713 |
+| 10 | 3 | 2.27 | TASK_ASSIGN | 30.6 | 1,078 | 1,510 |
+| 10 | 3 | 2.72 | BEACON | 21.6 | 341 | 500 |
+| 10 | 3 | 2.72 | TASK_ASSIGN | 21.6 | 339 | 450 |
+| 10 | 8 | 2 | BEACON | 31.0 | 1,563 | 2,636 |
+| 10 | 8 | 2 | TASK_ASSIGN | 31.0 | 1,556 | 2,284 |
+| 10 | 8 | 2.27 | BEACON | 25.6 | 652 | 1,034 |
+| 10 | 8 | 2.27 | TASK_ASSIGN | 25.6 | 649 | 909 |
+| 10 | 8 | 2.72 | BEACON | 16.6 | 223 | 328 |
+| 10 | 8 | 2.72 | TASK_ASSIGN | 16.6 | 222 | 295 |
+| 16 | 3 | 2 | BEACON | 42.0 | 5,556 | 9,346 |
+| 16 | 3 | 2 | TASK_ASSIGN | 42.0 | 5,515 | 8,095 |
+| 16 | 3 | 2.27 | BEACON | 36.6 | 1,993 | 3,151 |
+| 16 | 3 | 2.27 | TASK_ASSIGN | 36.6 | 1,983 | 2,777 |
+| 16 | 3 | 2.72 | BEACON | 27.6 | 566 | 831 |
+| 16 | 3 | 2.72 | TASK_ASSIGN | 27.6 | 564 | 747 |
+| 16 | 8 | 2 | BEACON | 37.0 | 3,120 | 5,261 |
+| 16 | 8 | 2 | TASK_ASSIGN | 37.0 | 3,105 | 4,557 |
+| 16 | 8 | 2.27 | BEACON | 31.6 | 1,199 | 1,897 |
+| 16 | 8 | 2.27 | TASK_ASSIGN | 31.6 | 1,194 | 1,672 |
+| 16 | 8 | 2.72 | BEACON | 22.6 | 371 | 544 |
+| 16 | 8 | 2.72 | TASK_ASSIGN | 22.6 | 370 | 489 |
+| 20 | 3 | 2 | BEACON | 46.0 | 8,806 | 14,813 |
+| 20 | 3 | 2 | TASK_ASSIGN | 46.0 | 8,741 | 12,831 |
+| 20 | 3 | 2.27 | BEACON | 40.6 | 2,991 | 4,730 |
+| 20 | 3 | 2.27 | TASK_ASSIGN | 40.6 | 2,969 | 4,169 |
+| 20 | 3 | 2.72 | BEACON | 31.6 | 795 | 1,167 |
+| 20 | 3 | 2.72 | TASK_ASSIGN | 31.6 | 791 | 1,049 |
+| 20 | 8 | 2 | BEACON | 41.0 | 4,945 | 8,339 |
+| 20 | 8 | 2 | TASK_ASSIGN | 41.0 | 4,921 | 7,224 |
+| 20 | 8 | 2.27 | BEACON | 35.6 | 1,800 | 2,847 |
+| 20 | 8 | 2.27 | TASK_ASSIGN | 35.6 | 1,792 | 2,509 |
+| 20 | 8 | 2.72 | BEACON | 26.6 | 521 | 764 |
+| 20 | 8 | 2.72 | TASK_ASSIGN | 26.6 | 518 | 687 |
+
 ## 4. Verdict
+**PASS** (V1a–V1d, V4, V4b). Validator sign-off pending (section 6).
+
 ## 5. Measured vs assumed
 - Assumed (from sources): P_tx, NF, n, ideal synchronisation.
 

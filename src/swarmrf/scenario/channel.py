@@ -13,6 +13,7 @@ With every layer off, `active` is False and the chain does exactly what it did b
 """
 import numpy as np
 
+from ..protocol.messages import GCS_ID
 from . import fading, loss, pathloss
 from .geometry import distance, draw_positions, receiver_position
 from .shadowing import ShadowProcess
@@ -31,10 +32,14 @@ class ScenarioChannel:
         self._rng = {name: np.random.default_rng([key, k]) for k, name in
                      enumerate(("geometry", "shadow", "fading", "echoes", "loss"))}
         self.active = channel_active(cfg)
+        from dataclasses import replace       # ground-to-ground links (the GCS): free space
+        self._cfg_free_space = replace(cfg, distance_model="free_space") if cfg.distance_model != "off" else cfg
         self._pos = {}
         self._shadow = ShadowProcess(cfg, self._rng["shadow"])
 
     def position(self, node):
+        if node == GCS_ID:           # the GCS stands on the ground
+            return np.asarray(self.cfg.gcs_position_m, float)
         if node not in self._pos:    # own stream per node: the order of the messages does not matter
             rng = np.random.default_rng([self._key, 0, int(node)])
             self._pos.update(draw_positions(self.cfg, rng, [node]))
@@ -46,7 +51,10 @@ class ScenarioChannel:
         if cfg.distance_model != "off":
             pos = self.position(src)
             d = distance(pos, receiver_position(cfg))
-            extra += pathloss.snr_offset_db(d, cfg, h_tx_m=float(pos[2]))
+            if src == GCS_ID:        # ground to ground: free space (the aerial models do not apply)
+                extra += pathloss.snr_offset_db(d, self._cfg_free_space, h_tx_m=cfg.ref_altitude_m)
+            else:
+                extra += pathloss.snr_offset_db(d, cfg, h_tx_m=float(pos[2]))
             info["distance_m"] = d
         if cfg.shadow_sigma_db != 0:
             h = float(self.position(src)[2]) if cfg.shadow_model != "fixed" else None
@@ -63,8 +71,22 @@ class ScenarioChannel:
         taps = fading.echo_taps(cfg, self._rng["echoes"], self.fs) if cfg.echoes != "off" else None
         return {"snr_extra_db": float(extra), "phase": phase, "taps": taps, "info": info}
 
-    def received(self, sender, receiver, n_bits):
-        """True if `receiver` decodes a message of n_bits from `sender` (B8)."""
-        d = distance(self.position(sender), self.position(receiver))
-        per = loss.packet_error_rate(loss.a2a_snr_db(d, self.cfg), n_bits)
+    def link_snr_db(self, a, b, t_s=0.0):
+        """Es/N0 at node b for a message from node a (B8): mean link budget + B2 shadowing of the
+        link (the same both ways) + B3 fading power."""
+        cfg = self.cfg
+        d = distance(self.position(a), self.position(b))
+        snr = loss.a2a_snr_db(d, cfg)
+        if cfg.shadow_sigma_db != 0:
+            link = (min(a, b), max(a, b))
+            h = max(float(self.position(a)[2]), float(self.position(b)[2]))
+            snr += self._shadow.shadow_db(link, t_s, h_m=h if cfg.shadow_model != "fixed" else None)
+        if cfg.fading != "off":
+            hgain = fading.rician_gain(cfg.rician_k_db, self._rng["fading"])
+            snr += float(10 * np.log10(max(abs(hgain) ** 2, 1e-30)))
+        return float(snr)
+
+    def received(self, sender, receiver, msg_type, t_s=0.0):
+        """True if `receiver` decodes a `msg_type` message from `sender` (B8)."""
+        per = loss.packet_error_rate(self.link_snr_db(sender, receiver, t_s), msg_type)
         return bool(self._rng["loss"].random() >= per)
