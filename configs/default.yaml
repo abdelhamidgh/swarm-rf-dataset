@@ -65,8 +65,9 @@ ref_altitude_m: 60.0          # B1: ... and this altitude (the reference drone)
 drone_altitude_m: [30.0, 120.0]
 drone_horizontal_m: [50.0, 500.0]
 rx_height_m: 1.5
-shadow_sigma_db: 0.0          # B2: 0 = off; 4 clear view, 6-8 blocked
-shadow_decorr_s: 1.0
+shadow_sigma_db: 0.0          # B2: 0 = off; else on (and the value for "fixed")
+shadow_model: "fixed"         # B2: fixed | tr36777_rma | tr36777_uma (sigma from altitude)
+shadow_decorr_s: 0.0          # B2: correlation time; 0 = one value per link per pair
 fading: "off"                 # B3: off | rician
 rician_k_db: 10.0
 echoes: "off"                 # B4: off | two_ray | taps

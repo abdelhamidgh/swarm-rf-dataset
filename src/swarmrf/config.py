@@ -94,8 +94,9 @@ class Config:
     drone_altitude_m: tuple = (30.0, 120.0)     # B1: altitude range of the drones
     drone_horizontal_m: tuple = (50.0, 500.0)   # B1: horizontal distance range to the receiver
     rx_height_m: float = 1.5         # B1: ground receiver antenna height
-    shadow_sigma_db: float = 0.0     # B2 (Member 3): 0 = off; 4 clear view, 6-8 blocked (3GPP)
-    shadow_decorr_s: float = 1.0     # B2: time over which the shadowing changes
+    shadow_sigma_db: float = 0.0     # B2 (Member 3): 0 = off; else on (and the value for "fixed")
+    shadow_model: str = "fixed"      # B2: fixed | tr36777_rma | tr36777_uma (sigma from altitude)
+    shadow_decorr_s: float = 0.0     # B2: correlation time; 0 = one value per link per pair
     fading: str = "off"              # B3 (Member 2): off | rician
     rician_k_db: float = 10.0        # B3: Rician K factor
     echoes: str = "off"              # B4 (Member 2): off | two_ray | taps
@@ -152,16 +153,18 @@ class Config:
         from .scenario.fading import ECHO_MODELS, FADING_MODELS
         from .scenario.loss import LOSS_MODELS
         from .scenario.pathloss import PATHLOSS_MODELS
+        from .scenario.shadowing import SHADOW_MODELS
         for name, value, allowed in (("background_condition", self.background_condition, CONDITIONS),
                                      ("distance_model", self.distance_model, PATHLOSS_MODELS),
+                                     ("shadow_model", self.shadow_model, SHADOW_MODELS),
                                      ("fading", self.fading, FADING_MODELS),
                                      ("echoes", self.echoes, ECHO_MODELS),
                                      ("extra_noise_type", self.extra_noise_type, EXTRA_NOISE_TYPES),
                                      ("loss_model", self.loss_model, LOSS_MODELS)):
             if value not in allowed:
                 raise ValueError(f"{name} must be one of {allowed}, got {value!r}")
-        if self.shadow_sigma_db < 0 or self.extra_noise_db < 0:
-            raise ValueError("shadow_sigma_db and extra_noise_db must be >= 0")
+        if self.shadow_sigma_db < 0 or self.extra_noise_db < 0 or self.shadow_decorr_s < 0:
+            raise ValueError("shadow_sigma_db, shadow_decorr_s and extra_noise_db must be >= 0")
         if self.ref_distance_m <= 0 or self.rx_height_m < 0:
             raise ValueError("ref_distance_m must be > 0 and rx_height_m >= 0")
         for name in ("drone_altitude_m", "drone_horizontal_m"):
