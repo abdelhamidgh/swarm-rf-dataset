@@ -19,7 +19,7 @@ from .realism.background import build_background
 from .realism.overlap import band_sources, label_overlaps, load_band_times
 from .realism.params import load_measurements, pair_floor_power
 from .realism.converter import load_converter, snap_other_recording
-from .realism.receiver import quantize
+from .realism.receiver import quantize, with_borrowed_mirror
 from .synthesis import synthesize_and_insert
 from .traffic import simulate_traffic
 from .protocol.messages import BROADCAST_ID, GCS_ID
@@ -349,6 +349,11 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0, on_pair=None):
         if cfg.receiver_flaws_dir:
             meas_a = load_measurements(cfg.receiver_flaws_dir, model_names[i])
             meas_b = load_measurements(cfg.receiver_flaws_dir, model_names[j])
+            # a recording without its own near-centre mirror borrows its drone's other run's
+            # (realism.receiver.MIRROR_BORROW; every other recording is left as loaded)
+            def load(n): return load_measurements(cfg.receiver_flaws_dir, n)
+            meas_a = with_borrowed_mirror(meas_a, model_names[i], load)
+            meas_b = with_borrowed_mirror(meas_b, model_names[j], load)
         combined = build_background(iq1, iq2, m1, m2, mode, zeroed=combined,
                                     floor_x=meas_a and meas_a["floor_power"],
                                     floor_y=meas_b and meas_b["floor_power"])

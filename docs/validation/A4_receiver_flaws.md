@@ -180,11 +180,64 @@ changed after the run. V2-V5 are open (Member 1, `docs/validation/A4_receiver_fl
 ## 5. Measured vs assumed
 - **Measured (by Member 1):** `q_gain`, `iq_phase_deg` and the filter shape of each recording.
 - **Assumed:** signals see the same filter shape as the noise it was measured from.
-- **Assumed:** `AIR_0010_00` gets the mirror values of `AIR_0010_01`, because its drone has almost no signal near the centre.
-  Their filters differ (about 20 vs 10 dB down at 20-25 MHz), so this is a weak assumption.
+- **Assumed:** `AIR_0010_00` gets the mirror values (`q_gain`, `iq_phase_deg`) of `AIR_0010_01`, because its drone has
+  almost no signal near the centre. Only the mirror is borrowed: `AIR_0010_00` keeps its own measured filter shape and
+  floor (their filters differ, about 20 vs 10 dB down at 20-25 MHz). Done in code since 20 Dec 2026, see section 6.
 - **What V1 does not show:** that our messages look real. It shows that the code does what it is told.
 - **Known limits of V2-V5:** only 5 of the 6 drones can be judged, one pair each. The match "with flaws" is partly automatic,
   because the values are copied from a real recording; the stronger evidence is that "no flaws" fails. The filter edge
   cannot be compared with real bursts, because our messages have no signal there.
 - **Open question for the team:** section 6 of the plan expects messages without flaws to be "clearly detected". On one
   message a simple mirror check was right only 55-61% of the time (guessing gives 50%).
+
+## 6. Addendum (2026-12-20): `AIR_0010_00` borrows its mirror in code
+**Why.** Section 5 assumed the borrowing, but no code did it: `AIR_0010_00.json` holds `null` for `q_gain` and
+`iq_phase_deg`, so `apply_receiver_flaws` stops (V1d rule 5) and every pair whose recording A is `AIR_0010_00` crashed
+(6 of 28 pairs in the whole-dataset check, PR 49). Member 2's decision on PR 49 (option a): the borrowing lives in code,
+not in the measurement file, which keeps saying what was measured.
+
+**What changed.** `realism.receiver.with_borrowed_mirror` with the table `MIRROR_BORROW = {"AIR_0010_00": "AIR_0010_01"}`,
+called in `assembly.run_batch` right after the measurement files are loaded. It borrows only when the recording is
+in the table AND both its own `q_gain` and `iq_phase_deg` are `null`; then `q_gain`, `iq_phase_deg` and
+`image_rejection_db` come from the listed run of the SAME drone, and `mirror_borrowed_from` names it. Every other
+recording, and any file with its own values (a later re-measurement, the made-up values of V1e), is passed on as the
+very same object. `params.load_measurements` is NOT changed, so the gate scripts and tests that load the files
+directly (V1d rule 5, A5 V1a, the held-out and known-message checks) see exactly what they saw before.
+
+**Order (disclosed).** The data was seen before this change: the null values (PR 36) and the crash (PR 49). The code
+and its unit tests were written together and run while writing them. The rules R3 and R4 on the real recordings were
+written here before their run. No limit is involved: every rule is exact.
+
+**Pass rules.**
+- **R1 unit tests** (`tests/test_mirror_borrow.py`, 17 tests): (1) `AIR_0010_00` gets the donor's three values and keeps
+  its own floor, filter shape and edge, and the input dict is not changed; (2) every other recording comes back as the
+  same object; (3) own values are never overwritten, also when only one of the two is `null`; (4) a `null` mirror
+  without a table entry still stops with the key named (V1d rule 5 unchanged); (5) a donor with a `null` mirror, a donor
+  of another drone, or a missing donor file stops; (6) the committed files: the borrowed result equals
+  `apply_receiver_flaws` with `AIR_0010_01`'s mirror and `AIR_0010_00`'s filter, sample for sample; (7) end to end
+  through `run_batch`: the message chain of every pair with `AIR_0010_00` first gets the donor's mirror, all other pairs
+  their own values, and **off must fail**: with the table emptied, `run_batch` stops again on `q_gain`.
+- **R2 nothing else changed:** the whole test suite passes.
+- **R3 every other pair is bit-identical** (`scripts/check_mirror_borrow.py`): the real pipeline on the team's 12
+  recordings with the whole-dataset check's Phase A settings (`one_real`, `snr_mode: floor` at 20 dB, 20 ppm, flaws on,
+  12-bit rounding with re-snap; seed at its default), built one pair at a time with `main` before the change and with
+  this change. For every pair whose recording A is not `AIR_0010_00`: both finish, and the SHA-256 of the final stream,
+  of the message list and of the flaw values given to the message chain are equal.
+- **R4 the `AIR_0010_00` pairs:** every pair with `AIR_0010_00` first stops before the change with the error naming
+  `q_gain`, and finishes after it; its message chain gets `AIR_0010_01`'s `q_gain` and `iq_phase_deg`, `AIR_0010_00`'s
+  own floor and filter shape, and the mark `mirror_borrowed_from: AIR_0010_01`.
+
+**Broken versions** (made in a scratch copy, never committed), each must fail R1: never borrows; overwrites own
+values; borrows the donor's filter too; no same-drone check; no check of the donor's `null`.
+
+**Plausibility (reported, not a pass rule).** The borrowed mirror is 42.26 dB below the signal (`AIR_0010_01`, near
+centre, bursts). `AIR_0010_00`'s own estimates by other methods: 42.09 dB from its noise (95% interval 41.31-42.89) and
+41.29 dB from its bursts over a wider band. So the borrowed strength is within about 1 dB of what `AIR_0010_00` shows.
+This is consistency, not proof: on `AIR_0010_01` the noise method and the burst method differ by 7.6 dB (34.70 vs
+42.26 dB).
+
+**Results** (official run 2026-12-20, this branch at commit 4abc786; before = `main` at `8ce8851`; evidence `docs/validation/A4_mirror_borrow_evidence.json`). R1: 17 of 17 tests pass. R2: the whole suite 932 passed, 0 failed, 1 skipped. R3: PASS, all 22 other pairs bit-identical (stream, message list, flaw values). R4: PASS, all 6 pairs with `AIR_0010_00` first stopped before (error names `q_gain`) and finish now with `AIR_0010_01`'s mirror and `AIR_0010_00`'s own floor and filter. All five broken versions failed R1 (checked in Claude's sandbox while writing the code). **Verdict: PASS**, waiting for the validator (Member 3).
+
+**Limit.** The pairs with `AIR_0010_00` first (6 of 28 in the whole-dataset check) carry an assumed, not a measured,
+mirror. It is a small effect: the mirror is about 42 dB below the message, and section 5 found a simple mirror check
+right on only 55-61% of single messages.
