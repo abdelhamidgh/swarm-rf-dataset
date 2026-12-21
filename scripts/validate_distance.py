@@ -47,7 +47,7 @@ MIN_SHARE = 0.95
 
 def run_layout(iq, mask, fs, floor, floor_hiss, band, cfg_on, cfg_build, seed, draw, with_src=False):
     """One drone layout: insert with cfg_build, return (measured SNR, expected SNR under cfg_on, d)
-    (and the sender of each message when with_src)."""
+    (and the sender and the logged B2 shadowing of each message when with_src)."""
     gaps = find_joint_gaps(mask, mask, fs, cfg_build.min_gap_ms)
     # the SAME layout for the real run and the control: positions come from cfg_on's channel
     layout = ScenarioChannel(cfg_on, fs, rng=np.random.default_rng([seed, draw, 4]))
@@ -70,7 +70,8 @@ def run_layout(iq, mask, fs, floor, floor_hiss, band, cfg_on, cfg_build, seed, d
         dist.append(d)
     ok = np.isfinite(snr)
     if with_src:
-        return snr[ok], np.array(exp)[ok], np.array(dist)[ok], np.array([r["src_id"] for r in sent])[ok]
+        return (snr[ok], np.array(exp)[ok], np.array(dist)[ok], np.array([r["src_id"] for r in sent])[ok],
+                np.array([float(r.get("shadow_db", 0.0)) for r in sent])[ok])
     return snr[ok], np.array(exp)[ok], np.array(dist)[ok]
 
 
