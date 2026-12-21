@@ -1,3 +1,17 @@
+# 2026-12-20 — A4 receiver flaws: AIR_0010_00 borrows its mirror in code (Member 2; validated by Member 3)
+
+- `realism.receiver.with_borrowed_mirror` + `MIRROR_BORROW = {"AIR_0010_00": "AIR_0010_01"}`: a recording in the
+  table whose own `q_gain` and `iq_phase_deg` are both null gets `q_gain`, `iq_phase_deg` and `image_rejection_db`
+  from the other run of the same drone (marked `mirror_borrowed_from`); its own filter shape and floor stay. Every
+  other recording is passed on unchanged (the same object).
+- `assembly.run_batch`: calls it right after loading the measurement files. The pairs with AIR_0010_00 as recording
+  A no longer stop (6 of 28 in the whole-dataset check, PR 49); every other pair is bit for bit as before.
+  `params.load_measurements` is unchanged, so V1d rule 5 and the gate scripts that load files directly are unchanged.
+- `tests/test_mirror_borrow.py` (17 tests) and `scripts/check_mirror_borrow.py` (real recordings, pair by pair,
+  before vs after). Rules and results: `docs/validation/A4_receiver_flaws.md`, section 6.
+
+---
+
 # 2026-12-19 — A4 receiver flaws: known-message fit with the real protocol messages (Member 1; P4.1)
 
 - `scripts/gate_a4_known_message.py`: checks that `apply_receiver_flaws` applies exactly the
