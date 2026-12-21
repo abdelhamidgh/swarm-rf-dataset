@@ -1,3 +1,18 @@
+# 2026-12-21 — Whole-dataset shortcut checks: frozen run FAIL on W1; W1 diagnosis (Member 1)
+
+- Frozen run (rules at f9efc0d, all 28 pairs): 34 of 35 rows as required. W2a 0 of 2.8 billion
+  samples differ; W2b 0.510; W3 0.483; controls caught (planted 0.5 dB 0.991, visible 0.942,
+  rounding off 1.000). FAIL: W1 quiet-matched 0.551 (0.542-0.561) vs the 0.55 limit. Report kept
+  as committed.
+- `scripts/diagnose_w1.py` (exploratory, written after the FAIL; nothing judged; 4 tests): the same
+  build, per example W1's features and the gap structure. The gap structure alone predicts the label
+  (0.644); W1's features add nothing to it (G = -0.004, -0.012 to +0.006); finer quiet groups give
+  0.535-0.538. So W1's failure is placement, not a side effect: one message per gap means examples
+  with more (shorter) gaps hold more messages (n_gaps alone 0.645, longest gap alone 0.372).
+  Results: `docs/validation/whole_dataset_w1_diagnosis.md`. Team decision needed (see #49).
+
+---
+
 # 2026-12-20 — Whole-dataset shortcut checks: rules and tooling (Member 1; validated by Member 4)
 
 - `assembly.run_batch`: optional `on_pair` hook (called once per pair with the streams the
