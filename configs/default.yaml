@@ -56,6 +56,23 @@ adc_bits: 0              # 0 = no rounding | 12 = round our messages as recordin
 adc_converter_dir: ""    # adc_bits > 0: folder of converter files (scripts/measure_converter.py)
 adc_full_scale: 1.0      # not used (limits come from the converter files); kept for older configs
 
+# Phase B scenarios (docs/PHASE_B_PLAN.md) — every default is OFF (output unchanged)
+scenario: ""                  # scenario name (configs/scenarios/<name>.yaml), label only
+background_condition: ""      # B6: "" = every recording | clean | blue | wifi | both
+distance_model: "off"         # B1: off | free_space | two_ray | tr38901_rma | tr38901_uma
+ref_distance_m: 100.0         # B1: msg_snr_db is the SNR at this distance
+drone_altitude_m: [30.0, 120.0]
+drone_horizontal_m: [50.0, 500.0]
+rx_height_m: 1.5
+shadow_sigma_db: 0.0          # B2: 0 = off; 4 clear view, 6-8 blocked
+shadow_decorr_s: 1.0
+fading: "off"                 # B3: off | rician
+rician_k_db: 10.0
+echoes: "off"                 # B4: off | two_ray | taps
+extra_noise_db: 0.0           # B5: floor rise of the whole signal (0 = off)
+extra_noise_type: awgn        # B5: awgn | fitted
+loss_model: "off"             # B8: off | a2a_qpsk
+
 # assembly + labeling (Stage 5)
 example_ms: 5.0
 split_fracs: [0.6, 0.2, 0.2]   # assigned per recording, not per pair

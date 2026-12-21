@@ -1,0 +1,8 @@
+# Phase B daily status (20–26 Dec)
+
+One line per member per day (plan section 4): **done / doing / blocked**. A task more than one day late
+without a status line is handed to another member. Validators add their sign-off in the step's gate report.
+
+| Date | Member | Done | Doing | Blocked by |
+|---|---|---|---|---|
+| 19 Dec | Abdelhamid (M3) | Phase B skeleton PR (scenario/ files, settings, labels, status page) | — | — |

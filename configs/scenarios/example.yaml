@@ -1,0 +1,8 @@
+# Format example: every Phase B layer off (same output as the base config)
+background_condition: ""
+distance_model: "off"
+shadow_sigma_db: 0.0
+fading: "off"
+echoes: "off"
+extra_noise_db: 0.0
+loss_model: "off"

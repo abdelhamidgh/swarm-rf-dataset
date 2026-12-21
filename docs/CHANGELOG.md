@@ -1,3 +1,27 @@
+# 2026-12-19 — Phase B skeleton: shared interface for parallel work (Member 3)
+
+Plan: `docs/PHASE_B_PLAN.md`. Status: `docs/PHASE_B_STATUS.md`.
+
+- New package `src/swarmrf/scenario/`, one file per layer and owner: `geometry.py`, `pathloss.py`,
+  `shadowing.py`, `loss.py`, `presets.py`, `channel.py` (M3), `fading.py`, `extra_noise.py` (M2),
+  `background.py` (M4); `realism/measure.burst_statistics` (M1). Layers that are switched on but not built
+  raise NotImplementedError naming their owner.
+- New settings, **all off by default**: `scenario`, `background_condition`, `distance_model`, `ref_distance_m`,
+  `drone_altitude_m`, `drone_horizontal_m`, `rx_height_m`, `shadow_sigma_db`, `shadow_decorr_s`, `fading`,
+  `rician_k_db`, `echoes`, `extra_noise_db`, `extra_noise_type`, `loss_model`. Extra noise with 12-bit rounding
+  is refused until design point 1 is agreed.
+- Chain: frequency shift → echoes + fading phase → receiver flaws → loudness last with
+  `msg_snr_db + distance + shadowing + fading power`. Traffic: packet loss (B8) through `ScenarioChannel.received`
+  when `loss_model` is on, the old `loss_prob` draw otherwise (unchanged).
+- New labels: `distance_m`, `shadow_db`, `fade_db` (per counted message; `none` / `off`), `scenario`.
+- Scenario presets in `configs/scenarios/` (format example only).
+- Gate-report template: independent-validation section (the validation ring).
+- Plan: report focus on the problem and the algorithms (problem → algorithm → parameters → validation).
+- Checked: default builds on the real recordings (both traffic modes) are bit-identical to main (labels
+  except the 4 new columns, insertion log, all IQ files); audit PASS; 909 existing tests + 32 new pass.
+
+---
+
 # 2026-12-19 — Phase A closed; Phase B plan (Member 3)
 
 - Phase A merged into `main` (#45). Status of every step: `docs/validation/PHASE_A_STATUS.md`.
