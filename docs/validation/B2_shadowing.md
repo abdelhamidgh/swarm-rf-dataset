@@ -77,9 +77,17 @@ Diagnosis (after the run, disclosed):
 | mean | replaced | mean of the measured per-link values minus mean of the drawn values within ±0.3 dB |
 | V4 | unchanged | with shadow off, std < 1 dB, V1e must FAIL |
 
-Gate run 2: <to fill> (new seed)
+**Gate run 2** (commit 6610a18, clean code, seed 4242, 100 layouts × 2 recordings = 400 links, σ = 4 dB;
+`B2_shadowing_evidence.json`): **PASS.**
+- V1e std: 4.10 dB, 95% interval 3.79–4.40 (contains 4; within ±15%): pass. Per recording 3.93 (AIR), 4.26 (MA1).
+- V1e' vs the drawn values: median |measured − expected − drawn| 0.14 dB, 100% of links within ±1 dB; mean of
+  measured − mean of drawn −0.10 dB (≤ 0.3): pass. (AIR −0.20 = A2's known offset; MA1 −0.01.)
+- V4 control (off): std 0.09 dB < 1 dB, V1e fails as it must.
+- V1a–V1d (`tests/test_b2_shadowing.py`): pass.
 
 ## 4. Verdict
+**PASS** on gate run 2 (run 1 failed a badly designed mean rule; disclosed in section 3 and 3b). Validator
+sign-off pending (section 6).
 ## 5. Measured vs assumed
 - Assumed (from sources): σ, τ, independent links, LOS values only.
 
