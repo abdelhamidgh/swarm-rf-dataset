@@ -1,3 +1,84 @@
+# 2026-12-20 — The drone's own bursts, one by one, for the B3 fading check (Member 1)
+
+- Asked by Member 2 (B3): per recording, the drone's own bursts in time order with their power over
+  the floor, to compare our messages' jumps from one to the next with real bursts' jumps.
+- `realism.measure.own_burst_levels(iq, mask, fs, floor_power)`: runs of the activity mask; per
+  burst start, duration, `level_db` = (power - floor) / floor in dB (the meaning of msg_snr_db),
+  gap to the previous burst, `trimmed`, `at_edge`. The power is taken over the burst's core: the
+  activity mask reaches up to 0.1 ms past a burst's edges, so 0.1 ms is left out at each end (whole
+  runs read short strong bursts up to 1.8 dB low). `own_burst_summary`: counts, level percentiles,
+  burst-to-burst jumps (only consecutive usable bursts).
+- `scripts/measure_own_bursts.py`: per catalog, `configs/realism/own_bursts/<recording>_own_bursts.csv`
+  and summary.csv / summary.md; the floor from the A0 measurement file (floor_power).
+- `tests/test_own_bursts.py` (7 tests): planted bursts at 8-30 dB with the pipeline's own activity
+  mask come back within 0.1 dB; without the trim they read low (negative control); flags, summary,
+  bad input, the script on a folder. Reported, not judged. Note: A0's burst_db_above_floor_p10/50/90
+  use whole runs, so they read short bursts low the same way (not used by any gate; unchanged).
+
+---
+
+# 2026-12-20 — B6 burst statistics: version 2 FAILED V4b; version 3 of the check (Member 1)
+
+- Version 2's known-truth check FAILED one row, V4b (9 found bursts matching no planted one in 5 s;
+  limit 1 per s). Looked at after its report (disclosed): 8 of the 9 were real planted Bluetooth hops
+  at least half inside the unjudged 0 Hz zone, which the check had left out of its truth although the
+  detector still finds them by their part outside the zone; 1 was a 3 dB fragment beside a strong
+  Wi-Fi burst. The detector is unchanged; the check was wrong to call those 8 made up.
+- `scripts/gate_b6_bursts.py` is now version 3 (`B6_burst_statistics_v3`, new seeds): V4b and V1e
+  count every planted burst as real (the 0 Hz zone included); the accuracy checks still leave out
+  bursts at least half inside the zone. Version 2's report (FAIL) is kept as it was.
+
+---
+
+# 2026-12-20 — B6 burst statistics, version 2: 0 Hz not judged, own bands labelled (Member 1)
+
+- Why (disclosed): the first CLEAN baseline (not committed) showed that most "bursts" in the 12
+  CLEAN recordings were the receiver's DC offset wandering at 0 Hz (about 0.6 MHz wide, 25-57% of
+  them) and the drones' own weak band signals in the quiet time (at exactly the bands find_band
+  lists, e.g. AIR -19.8..-17.9 MHz, MAV -16.3..-14.9, MA1 +6..+15.6).
+- `burst_statistics`: +-0.5 MHz around 0 Hz is not judged (as find_band and the filter shape); a
+  burst across 0 Hz is still found whole (the 0 Hz bins filled from their neighbours, its sides
+  joined). New `bands=` (the recording's BandTimes): each burst gets `in_known_band` True / False /
+  None (unknown) and the summary `outside_known_bands`; bursts are labelled, not removed (in a
+  WIFI recording find_band may list a Wi-Fi channel as a band). The side-by-side join now runs
+  before the duplicate merge.
+- `testsignals`: `dc_wobble` (the DC offset wandering), `band_times_of` (BandTimes of a known band);
+  `planted_bursts(dc_db=...)`.
+- `scripts/gate_b6_bursts.py` is now version 2 (`B6_burst_statistics_v2`, new seeds): every made-up
+  recording holds the DC wobble; bursts at least half inside +-0.5 MHz are not expected, those within
+  1.5 MHz of 0 Hz are judged for being found only; new V4e (own-band labels). Version 1's report
+  stays as it was (it judged the earlier code).
+- `scripts/measure_bursts.py`: reads each recording's band times (`--measured`) and reports the
+  bursts outside the recording's own bands next to all of them.
+
+---
+
+# 2026-12-20 — B6 measurements: burst statistics of other radios (Member 1; validated by Member 4)
+
+- `realism/measure.burst_statistics(iq, mask, fs, noise=None)` (the skeleton's stub, now built):
+  other radios' bursts (Wi-Fi, Bluetooth) in the quiet time, one row per burst (start, duration,
+  centre, bandwidth, level over the noise, power over the floor = the meaning of msg_snr_db,
+  touches_activity, at_edge) plus a summary (rate, duty cycle, occupancy, percentiles, shares
+  narrow / wide, a histogram of centres, the activity share). Method: a 4.3 us x 0.23 MHz
+  picture, coarse cells of 4 x 4 overlapping by half in frequency, thresholds set for a fixed
+  false-alarm chance in pure noise (calibrated on seeded noise, the tail fitted), the noise level
+  per frequency from the quiet time itself (measured twice, the second time without the bursts),
+  pieces of one burst joined, edges placed on the fine picture (change points in time, half
+  power in frequency). `burst_noise_level` gives one recording's noise for another (a busy WIFI
+  recording against its CLEAN twin). Not hopping-band aware on purpose: each hop is one burst.
+- `realism/testsignals`: `burst_wave`, `planted_bursts` (Wi-Fi-like 16.6 MHz on 2.4 GHz channels,
+  Bluetooth-like 1 MHz hops, known times and levels).
+- `scripts/gate_b6_bursts.py`: V1 known truth on made-up recordings (found, time, frequency,
+  level, rate / duty cycle; V4 pure noise, no made-up bursts, kinds told apart, drone activity).
+  Rules first (`--write-rules`, commit, run). The constants were tuned on other seeds (disclosed).
+- `scripts/measure_bursts.py`: the statistics of every recording of a catalog, per recording
+  (`configs/realism/bursts/<recording>_bursts.csv` / `.json`) and a summary table, with the
+  activity share next to the CLEAN twin's. Reported, not judged (Member 4's B6 gate judges).
+- Tests: `tests/test_burst_statistics.py`; `tests/test_scenario_skeleton.py` no longer expects
+  burst_statistics to be unbuilt.
+
+---
+
 # 2026-12-19 — Phase B skeleton: shared interface for parallel work (Member 3)
 
 Plan: `docs/PHASE_B_PLAN.md`. Status: `docs/PHASE_B_STATUS.md`.
