@@ -50,6 +50,12 @@ Synthetic only: the 5 real protocol message types at 60 MS/s.
 **Seen before these rules were written:** simulations of taps on synthetic messages (the power change above). The layer
 itself did not exist. No real recording was used.
 
+**Changed while writing the code, before the frozen run (rules unchanged):** the measuring tool of B4-b, not the layer.
+In the unit tests the first version read 13.4 ns for a set 10 ns, although the channel in the output matched the drawn
+taps within 2e-7. At 10 ns the paths are about 40-120 ns apart, far closer than 1 / bandwidth (250 ns), so the blind
+measurement magnifies tiny rounding errors. It now uses more of the message's band, always 3 paths, wider zero guards
+and double precision; on 4,000 test messages (other seeds) at 10 ns it is within 0.74 ns.
+
 ## 3. Results
 Not run yet.
 

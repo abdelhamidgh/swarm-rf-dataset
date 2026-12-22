@@ -1,3 +1,14 @@
+# 2026-12-22 — B4 echoes (Member 2)
+
+- `scenario/fading.py`: `echo_taps` and `apply_echoes` built (`echoes: "taps"`): a direct path and two echoes per
+  message, new setting `echo_delay_spread_ns` (RMS, direct path included; 3GPP definition). The message keeps its own
+  power, so echoes change only its shape. `two_ray` echoes are not built (B1's `two_ray` path loss already holds the
+  ground reflection). Off by default; output with the layer off unchanged.
+- Rules committed first: `docs/validation/B4_echoes.md`; check script `scripts/validate_echoes.py`; tests
+  `tests/test_b4_echoes.py`.
+
+---
+
 # 2026-12-19 — Phase B skeleton: shared interface for parallel work (Member 3)
 
 Plan: `docs/PHASE_B_PLAN.md`. Status: `docs/PHASE_B_STATUS.md`.
