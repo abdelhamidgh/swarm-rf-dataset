@@ -54,6 +54,11 @@ step^2 / 12", wrong by up to 0.32 dB). Also compared from committed files: the f
 the code table differ by up to 0.14 dB, so B5-c's prediction is a ratio inside the table and never mixes the two. The
 layer did not exist, and no recording had been given extra noise.
 
+**While writing the code, before the frozen run:** the script was tried on made-up recordings only (noise and bursts drawn
+through the code tables of MIN_0010_00 and MAV_0010_00). No rule changed. Two details the rules left open, fixed then: the
+fill-in's windows are 1,024 samples (17 us), and B5-j's comparison with the old code is one full pair build (AIR_0010_00 +
+DIS_0010_00).
+
 ## 3. Results
 Not run yet.
 

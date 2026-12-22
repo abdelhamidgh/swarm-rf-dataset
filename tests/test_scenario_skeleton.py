@@ -67,7 +67,6 @@ NOT_BUILT = {
     "rician_gain (Member 2)": lambda: fading.rician_gain(10.0, np.random.default_rng(0)),
     "echo_taps (Member 2)": lambda: fading.echo_taps(Config(echoes="two_ray"), np.random.default_rng(0), 60e6),
     "apply_echoes (Member 2)": lambda: fading.apply_echoes(_pkt(), [(0, 1.0)], 60e6),
-    "raise_floor (Member 2)": lambda: extra_noise.raise_floor(_pkt(), 3.0, 1e-3, "awgn", np.random.default_rng(0)),
     "select_background (Member 4)": lambda: background.select_background(pd.DataFrame(), "blue"),
     "burst_statistics (Member 1)": lambda: measure.burst_statistics(np.zeros(10), np.zeros(10, bool), 60e6),
 }
@@ -106,7 +105,7 @@ def test_yaml_defaults_match_config_for_the_phase_b_fields():
                                 {"extra_noise_type": "pink"}, {"loss_model": "always"},
                                 {"shadow_sigma_db": -1.0}, {"extra_noise_db": -3.0},
                                 {"ref_distance_m": 0.0},
-                                {"extra_noise_db": 3.0, "adc_bits": 12},          # design point 1
+                                {"extra_noise_db": 3.0},                          # no floor to raise
                                 {"loss_model": "a2a_qpsk", "traffic_mode": "per_gap"}])
 def test_bad_phase_b_settings_are_refused(kw):
     with pytest.raises(ValueError):

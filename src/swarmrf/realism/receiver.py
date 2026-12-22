@@ -80,7 +80,7 @@ def _filter_shape(flaws):
     return f_mhz, shape_db - np.interp(0.0, f_mhz, shape_db)
 
 
-def quantize(iq, bits, converter=None, before=None, rng=None, stats=None):
+def quantize(iq, bits, converter=None, before=None, rng=None, stats=None, whole=False):
     """Round the total stream the way recording A's receiver rounds, once, at the end
     (docs/validation/A6_rounding.md).
 
@@ -92,6 +92,7 @@ def quantize(iq, bits, converter=None, before=None, rng=None, stats=None):
 
     `converter`: realism.converter.Converter of recording A; `rng`: numpy Generator for the
     fill-in; `stats`: optional dict, filled with the touched and clipped sample counts.
+    `whole`: every sample is rounded again (B5: extra noise was added to the whole stream).
     bits == 0 returns `iq` unchanged. Stops with a ValueError when the background is not on A's
     codes (Level 0 silent gaps, both_real, or another recording's file)."""
     if bits == 0:
@@ -101,7 +102,7 @@ def quantize(iq, bits, converter=None, before=None, rng=None, stats=None):
                          "stream before the messages were added")
     if bits != converter.bits:
         raise ValueError(f"adc_bits {bits} does not match the converter file ({converter.bits} bits)")
-    from .converter import round_touched
+    from .converter import round_touched, round_whole
     import numpy as _np
-    return round_touched(iq, before, converter, rng if rng is not None else _np.random.default_rng(0),
-                         stats=stats)
+    return (round_whole if whole else round_touched)(
+        iq, before, converter, rng if rng is not None else _np.random.default_rng(0), stats=stats)

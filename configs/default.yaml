@@ -70,7 +70,7 @@ fading: "off"                 # B3: off | rician
 rician_k_db: 10.0
 echoes: "off"                 # B4: off | two_ray | taps
 extra_noise_db: 0.0           # B5: floor rise of the whole signal (0 = off)
-extra_noise_type: awgn        # B5: awgn | fitted
+extra_noise_type: fitted      # B5: fitted (recording A's own noise shape) | awgn (flat)
 loss_model: "off"             # B8: off | a2a_qpsk
 
 # assembly + labeling (Stage 5)

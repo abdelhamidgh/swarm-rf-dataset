@@ -1,3 +1,16 @@
+# 2026-12-22 — B5 extra noise, whole-stream rounding (Member 2)
+
+- `scenario/extra_noise.py`: `raise_floor` built. `extra_noise_type: fitted` (now the default) gives the noise recording
+  A's own measured noise shape (`filter_shape_db`); `awgn` is flat, for comparison. New optional arguments `model`, `fs`.
+- Extra noise now works with `adc_bits: 12` (design point 1): the whole stream is rounded again on recording A's codes
+  (`realism/converter.round_whole`, `quantize(..., whole=True)`), swarm and no-swarm examples alike. Without extra noise
+  nothing changes: only the message samples are rounded, as before.
+- `extra_noise_db` needs `receiver_flaws_dir` and a real background (`one_real` / `both_real`).
+- Rules committed first: `docs/validation/B5_extra_noise.md`; check script `scripts/validate_extra_noise.py`; tests
+  `tests/test_b5_extra_noise.py`.
+
+---
+
 # 2026-12-19 — Phase B skeleton: shared interface for parallel work (Member 3)
 
 Plan: `docs/PHASE_B_PLAN.md`. Status: `docs/PHASE_B_STATUS.md`.

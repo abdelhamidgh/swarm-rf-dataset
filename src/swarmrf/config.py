@@ -99,7 +99,7 @@ class Config:
     rician_k_db: float = 10.0        # B3: Rician K factor
     echoes: str = "off"              # B4 (Member 2): off | two_ray | taps
     extra_noise_db: float = 0.0      # B5 (Member 2): floor rise of the whole signal (0 = off)
-    extra_noise_type: str = "awgn"   # B5: awgn | fitted
+    extra_noise_type: str = "fitted" # B5: fitted (recording A's own noise shape) | awgn (flat)
     loss_model: str = "off"          # B8 (Member 3): off | a2a_qpsk (drone-to-drone packet loss)
 
     # --- assembly + labeling (Stage 5) ---
@@ -163,9 +163,12 @@ class Config:
             raise ValueError("shadow_sigma_db and extra_noise_db must be >= 0")
         if self.ref_distance_m <= 0 or self.rx_height_m < 0:
             raise ValueError("ref_distance_m must be > 0 and rx_height_m >= 0")
-        if self.extra_noise_db > 0 and self.adc_bits:
-            raise ValueError("extra_noise_db with adc_bits is not decided yet (Phase B plan, design "
-                             "point 1: the 12-bit rounding only rounds our messages)")
+        if self.extra_noise_db > 0 and not self.receiver_flaws_dir:
+            raise ValueError("extra_noise_db needs receiver_flaws_dir (the measurement files that hold "
+                             "each recording's floor_power and noise shape)")
+        if self.extra_noise_db > 0 and self.background != "recorded" and self.background_mode == "zero":
+            raise ValueError("extra_noise_db raises a real noise floor: it needs background_mode "
+                             "one_real or both_real (zero has silent gaps)")
         if self.loss_model != "off" and self.traffic_mode != "simulated":
             raise ValueError("loss_model needs traffic_mode: simulated (per_gap has no ACKs)")
 
