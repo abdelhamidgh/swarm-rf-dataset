@@ -196,7 +196,8 @@ original local script before parameterizing its paths.
 
 Rules date: 2026-12-22.
 Owner: Ahmad Milhem (Member 4).
-Status: PENDING — no follow-up results collected.
+Status at pre-registration: PENDING.
+Follow-up results and current conclusions are in Section 10.
 
 ### Rerun
 
@@ -283,7 +284,9 @@ not as grounds to override a failed check.
 
 Date: 2026-12-22.
 Owner: Ahmad Milhem (Member 4).
-Status: PASS under the pre-registered follow-up criteria.
+A1 official rerun: PASS.
+Noise-shape point-estimate criterion: 6/6 PASS.
+Noise-shape scientific conclusion: INCONCLUSIVE.
 Independent validation: PENDING.
 
 ### 10.1 Official A1 rerun
@@ -346,6 +349,21 @@ limit. This limits the discriminatory evidence of
 the spectral check. No acceptance threshold was
 changed after observing the results.
 
+The MIN_0010_01 / AIR_0010_01 comparison raises a
+specific potential shortcut concern: the real background
+distance is 4.6683 dB, whereas the AWGN distance is
+approximately 1.6075 dB. White noise is therefore closer
+to recording A under this spectral metric than the real
+background B. A classifier might exploit this spectral
+difference to distinguish background regions. This is
+a potential shortcut, not a demonstrated classifier leak.
+
+With only one of six AWGN controls detected, the
+noise-shape test does not establish sufficient
+discriminatory validity. Its scientific conclusion is
+INCONCLUSIVE despite all six real-pair point estimates
+meeting the pre-registered numerical criterion.
+
 ### 10.4 Bootstrap diagnostics and limitations
 
 - Bootstrap repetitions: 1000.
@@ -378,13 +396,123 @@ not an independent held-out evaluation.
 The committed A1 rerun reproduced the original
 acceptance results for all six recording pairs.
 
-The noise-shape follow-up passed all six comparisons
-under its pre-registered point-estimate criterion.
+All six noise-shape comparisons met the original
+pre-registered point-estimate criterion.
 
-However, limited AWGN discrimination, bootstrap
-coverage differences and the small reference corpus
-restrict the strength of the scientific conclusion.
+The overall noise-shape conclusion is INCONCLUSIVE
+because the negative controls demonstrate limited
+discriminatory validity. Bootstrap coverage differences
+and the small reference corpus further limit the evidence.
+
+The original numerical results, acceptance rules and
+evidence files remain unchanged. The scientific conclusion
+was revised following independent review in PR #60.
 
 These results do not establish full V1-V5 acceptance.
 Independent validation and outstanding validation
 requirements remain separate.
+
+## 11. Reproduction instructions
+
+### 11.1 Source data
+
+Dataset: DroneDetect V2.
+DOI: https://doi.org/10.21227/5jjj-1m32
+
+Use the original 12 CLEAN flying recordings.
+Required paths relative to the data root:
+
+    FY/AIR_FY/AIR_0010_00.dat
+    FY/AIR_FY/AIR_0010_01.dat
+    FY/DIS_FY/DIS_0010_00.dat
+    FY/DIS_FY/DIS_0010_01.dat
+    FY/INS_FY/INS_0010_02.dat
+    FY/INS_FY/INS_0010_03.dat
+    FY/MP1_FY/MA1_0010_00.dat
+    FY/MP1_FY/MA1_0010_01.dat
+    FY/MP2_FY/MAV_0010_00.dat
+    FY/MP2_FY/MAV_0010_01.dat
+    FY/MIN_FY/MIN_0010_00.dat
+    FY/MIN_FY/MIN_0010_01.dat
+
+The MP1_FY and MP2_FY folder names are intentional.
+
+### 11.2 Environment and preparation
+
+Use a clean checkout with project dependencies installed.
+
+Original execution environment:
+- Python 3.13.17
+- NumPy 2.5.5
+- SciPy 1.18.1
+
+Run from the repository root in PowerShell:
+
+    $env:PYTHONPATH = "$($PWD.Path);$($PWD.Path)/src"
+    $dataRoot = "C:/path/to/PhaseA_Data"
+    python scripts/prepare_a1.py --data-root "$dataRoot"
+
+The preparation script preserves the original
+conditioning procedure and Config defaults:
+
+- Sampling frequency: 60000000 Hz.
+- Center frequency: 2437500000 Hz.
+- Activity window: 0.2 ms.
+- Activity threshold multiplier: 5.0.
+- Zero-mean, unit-variance IQ normalization.
+
+Expected outputs:
+- conditioned_a1/: 12 conditioned NPZ files.
+- conditioned_a1/corpus_catalog.csv.
+- measurements/: 12 measurement JSON files.
+
+The measurement JSON files are copied from
+configs/realism/measured. All 12 were compared
+with the original local inputs and found identical
+in parsed JSON content.
+
+No new measurement fitting is required.
+
+The portable preparation script passed syntax
+and CLI checks. A fresh full-corpus preparation
+run with this wrapper has not yet been performed.
+
+Use a separate data root to avoid overwriting
+existing conditioned artifacts.
+
+### 11.3 Execute validation
+
+    python scripts/validate_background.py --data-root "$dataRoot" --out "$dataRoot/A1_rerun_review.csv"
+    python scripts/validate_a1_noise_shape.py --data-root "$dataRoot" --out "$dataRoot/A1_noise_shape_review.json"
+
+Compare the reproduced numerical results against:
+
+- docs/validation/A1_background_rerun_evidence.csv
+- docs/validation/A1_noise_shape_evidence.json
+
+Original execution commits are available on
+origin/member4/a1-noise-shape:
+
+- 0688929: official A1 rerun.
+- 35dd6b7: noise-shape execution.
+
+The original noise-shape script's PASS output
+refers only to the numerical point-estimate criterion.
+The scientific conclusion remains INCONCLUSIVE.
+
+Independent reproduction and sign-off remain pending.
+
+## 12. Bootstrap Diagnostic Revision
+
+Following the review feedback, an additional point
+estimate is calculated using the same retained
+windows as the bootstrap procedure.
+
+The retained_distance_db metric is introduced for
+diagnostic purposes only. The original distance,
+reference threshold, acceptance criteria, and
+frozen evidence remain unchanged.
+
+All 68 targeted tests passed.
+
+Real-data diagnostic results are pending execution.

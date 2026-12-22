@@ -104,12 +104,12 @@ def test_bootstrap_reproducibility():
     starts = np.arange(64) * 480
     runs = np.zeros(64, dtype=int)
 
-    a, block_a, n_a, coverage_a = bootstrap_spectra(
+    a, block_a, n_a, coverage_a, retained_a = bootstrap_spectra(
         spectra, starts, runs, 480,
         np.random.default_rng(2026)
     )
 
-    b, block_b, n_b, coverage_b = bootstrap_spectra(
+    b, block_b, n_b, coverage_b, retained_b = bootstrap_spectra(
         spectra, starts, runs, 480,
         np.random.default_rng(2026)
     )
@@ -119,6 +119,12 @@ def test_bootstrap_reproducibility():
     assert block_a == block_b
     assert n_a == n_b
     assert coverage_a == coverage_b
+    np.testing.assert_array_equal(retained_a, retained_b)
+    used = block_a * n_a
+    expected = spectra[:used].mean(axis=0)
+    np.testing.assert_allclose(
+        retained_a, expected, rtol=1e-7, atol=1e-10
+    )
     assert coverage_a["used_windows"] == block_a * n_a
     assert coverage_a["used_windows"] + coverage_a["excluded_windows"] == 64
     assert 0 < coverage_a["coverage_pct"] <= 100
@@ -147,8 +153,41 @@ def test_strict_pass_threshold():
         "fs": 60e6,
         "floor": 1.0,
         "psd": np.ones(NFFT),
+        "retained_psd": np.ones(NFFT),
         "draws": np.ones((N_BOOT, NFFT)),
     }
 
     assert compare(rec, rec, 0.1)["passed"]
     assert not compare(rec, rec, 0.0)["passed"]
+
+
+def test_retained_distance_is_separate_from_acceptance():
+    flat = np.ones(NFFT)
+    shaped = np.linspace(0.1, 2.0, NFFT)
+
+    a = {
+        "fs": 60e6,
+        "floor": 1.0,
+        "psd": flat,
+        "retained_psd": flat,
+        "draws": np.tile(flat, (N_BOOT, 1)),
+    }
+    b = {
+        "fs": 60e6,
+        "floor": 1.0,
+        "psd": flat,
+        "retained_psd": shaped,
+        "draws": np.tile(shaped, (N_BOOT, 1)),
+    }
+
+    result = compare(a, b, limit=0.1)
+
+    assert result["distance_db"] == pytest.approx(0.0)
+    assert result["retained_distance_db"] > 0.1
+    assert result["retained_distance_db"] == pytest.approx(
+        result["ci_low_db"]
+    )
+    assert result["retained_distance_db"] == pytest.approx(
+        result["ci_high_db"]
+    )
+    assert result["passed"]

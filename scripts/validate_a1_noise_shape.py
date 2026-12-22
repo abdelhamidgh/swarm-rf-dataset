@@ -123,7 +123,7 @@ def bootstrap_spectra(spectra, starts, runs, w, rng):
         ),
     }
 
-    return draws, block, n, coverage
+    return draws, block, n, coverage, used_psd
 
 
 def recording_psd(root, rid, rng):
@@ -196,12 +196,13 @@ def recording_psd(root, rid, rng):
     del iq, mask, real_parts, awgn_parts
     gc.collect()
 
-    draws, block, n_blocks, coverage = bootstrap_spectra(
+    draws, block, n_blocks, coverage, retained_psd = bootstrap_spectra(
         real, starts, runs, w, rng
     )
 
     result = {
         "psd": real.mean(axis=0),
+        "retained_psd": retained_psd,
         "awgn_psd": awgn.mean(axis=0),
         "draws": draws,
         "floor": floor,
@@ -235,11 +236,16 @@ def compare(a, b, limit=None):
         a["draws"], b["draws"] * scale ** 2
     )
 
+    retained_distance = float(spectral_distance(
+        a["retained_psd"], b["retained_psd"] * scale ** 2
+    ))
+
     low, high = np.percentile(draws, [2.5, 97.5])
 
     result = {
         "scale": float(scale),
         "distance_db": distance,
+        "retained_distance_db": retained_distance,
         "ci_low_db": float(low),
         "ci_high_db": float(high),
     }
@@ -326,7 +332,7 @@ def main():
         "recordings": {
             rid: {
                 k: v for k, v in rec.items()
-                if k not in ("psd", "awgn_psd", "draws")
+                if k not in ("psd", "awgn_psd", "draws", "retained_psd")
             }
             for rid, rec in recordings.items()
         },
