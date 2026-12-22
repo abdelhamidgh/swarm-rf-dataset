@@ -1,9 +1,9 @@
 # Gate report: B3 fading (each message a little stronger or weaker, at random)
 
-Owner: Mohammad Ghabboun (M2) · Validator: Abdelhamid Ghannam (M3) · Date: <run date> · Commit: <run hash>
+Owner: Mohammad Ghabboun (M2) · Validator: Abdelhamid Ghannam (M3) · Date: 22 Dec 2026 · Commit: a1f9670 (rules: 85317d0)
 · Script: `scripts/validate_fading.py` · Seed: 20261221
 
-Status: **pass rules (written before the layer was built or run).**
+Status: **owner run: all rules PASS (B3-e on the planned values; no preset uses fading yet). Waiting for the validator.**
 
 ## 0. What B3 does
 Reflections add to the direct signal, sometimes helping it and sometimes cancelling it. Each message gets one random
@@ -67,10 +67,41 @@ levels, clipping and floors, so A6's report must say so.
 recordings only file sizes and a byte comparison had been seen. The layer did not exist.
 
 ## 3. Results
-Not run yet.
+One run on the frozen seed, no uncommitted changes. Numbers: `B3_fading_evidence.json`.
+
+| # | Result | Pass? |
+|---|---|---|
+| B3-a | K = 7 / 10 / 15 / 20 dB measured back as 6.97 / 9.96 / 14.93 / 20.08 dB | PASS |
+| B3-a2 | p = 0.040 / 0.561 / 0.328 / 0.378 | PASS |
+| B3-b | 1.015 / 1.004 / 1.003 / 1.001 | PASS |
+| B3-c | 0.002 / 0.014 / 0.013 / 0.005 | PASS |
+| B3-d | worst error below 0.000001 dB: 2,000 messages in the chain, 43 + 32 messages in the two builds | PASS |
+| B3-e | planned values 15 and 10 dB are inside 7-20 dB. **No preset uses fading yet:** to be checked again when the presets set K | PASS (planned values) |
+| B3-f | see below | PASS |
+| B3-g | with fading off K has no finite value, so B3-a fails, as it must | PASS |
+| B3-h | same messages and places in both builds; every gain is new | PASS |
+
+K = 7 dB gave the least comfortable numbers of a, a2 and b (all inside the limits). Extra check after the run, other seeds, 3 x 300,000 gains at
+K = 7 dB: mean power 0.999 / 1.001 / 0.999, K 7.01 / 6.98 / 7.04 dB, p = 0.53 / 0.65 / 0.35, so that was chance.
+
+**B3-f, 13 new recordings.** Left out of the 18 files: INS_0010_02 and INS_0010_03 (identical to the used ones), AIR_0010_04,
+DIS_0010_02 and DIS_0010_04 (clipped).
+
+| Level jumps 100-300 ms apart (dB) | Median | 90th percentile | Inside the range? |
+|---|---|---|---|
+| Real, lowest to highest recording | 0.89-3.24 | 2.29-7.52 | |
+| Real, middle recording | 1.68 | 4.93 | |
+| Ours, K = 15 dB | 1.03 | 2.56 | yes |
+| Ours, K = 10 dB | 1.75 | 4.36 | yes |
+| Ours, K = 25 dB (control) | 0.33 | 0.81 | no, as it must |
+| Fading off (control) | 0 | 0 | no, as it must |
+| Reported only: K = 20 / 7 / 3 / 0 dB | 0.59 / 2.27 / 2.75 / 2.97 | 1.44 / 5.44 / 6.53 / 7.02 | no / yes / yes / yes |
 
 ## 4. Verdict
-Not run yet.
+Owner: the generator and its wiring are correct, and both K values are consistent with real bursts. **B3-f does not pick a K:** every
+tested value from 0 to 15 dB passes, only steadier fading is rejected. K = 15 dB sits near the calm end (its median jump is larger than in only 2 of
+the 13 recordings), K = 10 dB is close to the middle recording. Real jumps also hold the drone's own power changes, so this does not show that
+15 dB is wrong. The evidence for both values is the literature in section 2.
 
 ## 5. Measured vs assumed
 - Assumed: Rician fading, K per scenario, a new independent gain per message (two messages of one drone a few ms apart would share
