@@ -1,3 +1,13 @@
+# 2026-12-22 — A6 12-bit rounding: new-recordings test of the re-snap, FAIL (Member 2; to be validated by Member 3)
+
+- `scripts/validate_resnap_new_recordings.py` (+ `tests/test_resnap_new_recordings.py`): `measure` checks which of the
+  18 unused flying recordings are usable (12 are: 2 duplicates, 3 clipped, 1 with a receiver gain change left out) and
+  makes their files in `configs/realism/new_recordings/`; `run` is the frozen run of round 3's re-snap on 6 new pairs.
+- Result: 3 of 6 pairs pass. Rules, results and limits: `docs/validation/A6_rounding.md`, section 9.
+- No pipeline code, setting or Phase A file changed.
+
+---
+
 # 2026-12-20 — A4 receiver flaws: AIR_0010_00 borrows its mirror in code (Member 2; validated by Member 3)
 
 - `realism.receiver.with_borrowed_mirror` + `MIRROR_BORROW = {"AIR_0010_00": "AIR_0010_01"}`: a recording in the

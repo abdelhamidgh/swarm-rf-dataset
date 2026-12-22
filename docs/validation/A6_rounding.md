@@ -7,6 +7,10 @@ Owner: Mohammad Ghabboun (Member 2) · V1 run: 2026-12-15 · Commit: 8dc2f66 · 
 (22fcccb) **before** any run. After Member 1 checks them they do not change; if a check fails, the code is
 fixed, not the rule. One rule (F) is proposed for a change before any official V2 run, see section 3.
 
+**New-recordings test of the re-snap (section 9), 2026-12-22: FAIL, 3 of 6 pairs pass** (rules written first, one frozen
+run). B's samples are on A's codes on every pair; B's noise level is off by more than 0.25 dB on 2 pairs, and on 1 pair
+the control of a rule could not work. Stated limits: 9.8.
+
 **Re-snap of B in `one_real` (section 6), 2026-12-17: FAIL on real data (1 of 6 pairs pass).** R1, R2, R5, R6,
 R7 and R8 pass; R3a fails on 3 pairs, R3b on 5, R4 on 4 (B's noise floor after the re-snap is 0.3-2.4 dB off
 A's). Cause found: the converter files' quiet-noise spread, which sets the factor, is wrong on the low-noise
@@ -625,3 +629,57 @@ Expected for every other rule: pass on all 6 pairs.
 - N3 is measured on B's quiet time. B's noise under its own bursts, which is where the re-snap works in a built
   dataset, cannot be measured.
 - 6 pairs are few: even 6 of 6 would leave a true pass rate as low as 61% possible (95%, one-sided).
+
+### 9.6 Results (one frozen run)
+Code and data commit bdc8100, no uncommitted changes, seed 20261223, re-snap code identical to round 3.
+Numbers: `A6_new_recordings_evidence.json`.
+
+| # | A / B | N1 on A's codes (without the re-snap) | N2 | N3 B vs A (dB) | N4 gap (dB) / control rise (dB) | N5 measured - predicted (dB, not judged) | N6 | N7 clipped message values | N8 | Pair |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | AIR_0010_03 / INS_0010_04 | 100% (0.02%) | 0 | **+0.537** | +0.003 / 1.51 | +0.548 | yes | 0 | yes | **FAIL** (N3) |
+| 2 | MA1_0010_02 / AIR_0010_02 | 100% (0.06%) | 0 | **+0.359** | +0.035 / 7.61 | +0.020 | yes | 0 | yes | **FAIL** (N3) |
+| 3 | MA1_0010_03 / MAV_0010_02 | 100% (0.00%) | 0 | +0.001 | -0.001 / 4.20 | +0.008 | yes | 0 | yes | PASS |
+| 4 | MAV_0010_03 / MIN_0010_02 | 100% (0.02%) | 0 | +0.147 | -0.010 / **0.058** | +0.037 | yes | 0 | yes | **FAIL** (N4) |
+| 5 | MIN_0010_03 / MA1_0010_04 | 100% (0.00%) | 0 | +0.034 | -0.002 / 1.89 | +0.057 | yes | 0 | yes | PASS |
+| 6 | MIN_0010_04 / MAV_0010_04 | 100% (0.04%) | 0 | +0.056 | +0.006 / 7.34 | +0.095 | yes | 0 | yes | PASS |
+
+**Verdict: FAIL, 3 of 6 pairs pass. Pairs 2-6 on their own: also FAIL (3 of 5).** N1, N2, N6, N7 and N8 pass on
+6/6, N3 on 4/6, N4 on 5/6. Without the re-snap N1 fails on every pair, as it must.
+
+Against 9.3 (written before the run): pairs 1 and 2 fail as warned, by about the expected amount; pairs 3, 5 and 6
+pass as expected; **pair 4 was expected to pass and fails**, on N4's control.
+
+### 9.7 Why the three pairs fail (looked at after the run; nothing was changed)
+1. **Pair 1: the known weakness, now seen on a second pair.** B is turned up x2.6 and 69% of its quiet time holds a
+   band signal. The miss is almost the same as round 3's pair 2 (+0.537 against +0.524 dB). This fits 8.2's cause
+   (the fill-in is too wide in B's quiet time); it is still not proven by a fix.
+2. **Pair 2: a new weakness, in the measured noise of recording A.** The miss (+0.36 dB) is the gap between A's
+   converter file and A's floor (+0.34 dB, known before the run). N5 agrees within 0.02 dB, so the re-snap did what
+   its input told it to do; the input is too high. In MA1_0010_02 the clean windows still hold other signals: their
+   mean power is far above the median near +-20 MHz (about 7 dB) and by about 0.7 dB at 6-15 MHz (its own band). The
+   comparison MA1_0010_04 has at most 1.3 dB in any 1.5 MHz slice. The converter file uses a mean, the floor a median.
+3. **Pair 4: the control could not work on this pair, so this is a flaw in our rule, not in the re-snap.** N4's
+   control adds both real noises and must raise the floor by more than 0.5 dB. After normalization B's floor is only
+   1.4% of A's (MAV_0010_03 is a weak recording), so the most it can add is 0.06 dB. It added 0.058 dB, 0.002 dB off
+   the sum of the floors. The floors were already known, so this should have been noticed before the rules
+   were committed. The rule stays as written and the pair stays a FAIL. The re-snap's own numbers on it pass
+   (N3 +0.147 dB, gap -0.010 dB).
+
+### 9.8 What it means
+- **Works on new recordings:** B's samples sit on A's codes and never on empty ones, everything outside B's region is
+  untouched, no message value is clipped, and a wrong file is caught (6/6 each).
+- **Does not hold in general:** B's noise level matches A's within 0.25 dB on 4 of 6 pairs. The error is
+  up to +0.54 dB, always upward.
+- Rounding stays on (P2). As in 8.5 (3), the re-snap runs before messages are added, so this error is the same with
+  and without a message: it is a realism error of the background, not a direct clue to the label.
+- **State as a limit:** the noise in B's bursts can be up to about 0.5 dB too high when B is turned up more than
+  2 times, or when recording A's converter file reads above its floor. Both can be checked per pair **before**
+  building, from the measurement and converter files.
+- Options for the team, none done here (each is a method or pairing change that needs new rules and a new test): leave
+  such pairs out; make the quieter recording A; take the converter noise with a median, as the floor does.
+
+### 9.9 Validation sign-off
+Checked by the validator (Abdelhamid, M3): rules (0cc6a13) committed before the measuring (24bb341) and the run (bdc8100); rerun
+from a clean checkout of bdc8100; numbers compared; main formula read.
+
+`Validated by <name>, <date>, commit <hash>, reproduced: yes / no, notes`
