@@ -589,6 +589,26 @@ After the 12 recordings are measured, and before the re-snap is run on them, one
 how much B is turned up and how much of B's quiet time holds a band signal. A pair is marked **risky** when B is
 turned up more than 2 times or the band share is above 50%.
 
+**Per pair, from the measured files (24bb341, no uncommitted changes; `A6_new_recordings_measured.json`), written before the re-snap is run
+on any of these recordings.** The usable recordings came out exactly as in 9.2. "File vs floor" = A's noise in its converter file vs A's
+measured floor (both without offset). The re-snap aims B's noise at the file's value and N3 compares it with the
+floor, so this gap goes straight into N3. In round 3 it was +0.01 to +0.14 dB for the A recordings.
+
+| # | A / B | B turned up (codes) | band signal in B's quiet time | risky? | A's file vs floor (dB) | Expected N3 |
+|---|---|---|---|---|---|---|
+| 1 | AIR_0010_03 / INS_0010_04 | x2.61 | 69% | **yes** | +0.04 | **FAIL**, about +0.5 dB |
+| 2 | MA1_0010_02 / AIR_0010_02 | x1.05 | 0% | no | **+0.34** | **may well FAIL**, about +0.3 dB (below) |
+| 3 | MA1_0010_03 / MAV_0010_02 | x0.98 | 0% | no | +0.05 | pass, about +0.05 dB |
+| 4 | MAV_0010_03 / MIN_0010_02 | x1.09 | 12% | no | +0.10 | pass, about +0.1 dB |
+| 5 | MIN_0010_03 / MA1_0010_04 | x0.98 | 1% | no | +0.03 | pass, about +0.05 dB |
+| 6 | MIN_0010_04 / MAV_0010_04 | x0.93 | 26% | no | +0.03 | pass, about +0.05 dB |
+
+**Pair 2 is a new worry, found while measuring.** MA1_0010_02's two halves differ by 0.35 dB in floor (0.12 dB or
+less for the other 11), and its converter file reads 0.34 dB above its floor. A likely reason is a weak signal left
+in some of its clean windows, which a mean (the file) picks up and a median (the floor) does not; this was not
+checked. The pair, the limit and the method stay as committed, and pair 2 still counts among pairs 2-6.
+Expected for every other rule: pass on all 6 pairs.
+
 ### 9.4 Seen before these rules were written (disclosed)
 - Round 3's results. The 0.25 dB limit was chosen after them: under it, round 3's 6 pairs would score **5 of 6**
   (only pair 2, +0.524 dB, fails) instead of 2 of 6.
