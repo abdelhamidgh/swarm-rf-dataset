@@ -1,9 +1,9 @@
 # Gate report: B4 echoes (delayed, weaker copies of a message)
 
-Owner: Mohammad Ghabboun (M2) · Validator: Abdelhamid Ghannam (M3) · Date: <run date> · Commit: <run hash>
+Owner: Mohammad Ghabboun (M2) · Validator: Abdelhamid Ghannam (M3) · Date: 22 Dec 2026 · Commit: 1ac9afc (rules: c5cca28)
 · Script: `scripts/validate_echoes.py` · Seed: 20261224
 
-Status: **pass rules (written before the layer was built or run).**
+Status: **owner run: 7 of 8 rules PASS; B4-f open (no preset uses echoes yet). Waiting for the validator.**
 
 ## 0. What B4 does
 Reflections from the ground and buildings reach the receiver a little later than the direct signal. Each message
@@ -52,20 +52,45 @@ itself did not exist. No real recording was used.
 
 **Changed while writing the code, before the frozen run (rules unchanged):** the measuring tool of B4-b, not the layer.
 In the unit tests the first version read 13.4 ns for a set 10 ns, although the channel in the output matched the drawn
-taps within 2e-7. At 10 ns the paths are about 40-120 ns apart, far closer than 1 / bandwidth (250 ns), so the blind
+taps within 2e-7. At 10 ns neighbouring paths are about 14-83 ns apart, far closer than 1 / bandwidth (250 ns), so the blind
 measurement magnifies tiny rounding errors. It now uses more of the message's band, always 3 paths, wider zero guards
 and double precision; on 4,000 test messages (other seeds) at 10 ns it is within 0.74 ns.
 
 ## 3. Results
-Not run yet.
+One run on the frozen seed, no uncommitted changes. Numbers: `B4_echoes_evidence.json`.
+
+| # | Result | Pass? |
+|---|---|---|
+| B4-a | worst error 2.2e-16 (10,000 draws) | PASS |
+| B4-b | 2,000 messages, all inside the limit. Set 10 ns: 9.61-10.34 ns (K = 10 dB), 9.99-10.01 ns (K = 15 dB). Set 30-150 ns: within 0.002 ns | PASS |
+| B4-c | worst error 1.6e-7 samples | PASS |
+| B4-d | worst error 1.1e-15 | PASS |
+| B4-e | worst change 7.1e-9 dB (10,000 messages) | PASS |
+| B4-f | not tested: no preset switches echoes on yet. To be checked when a preset sets `echo_delay_spread_ns` | OPEN |
+| B4-g | off measures 0 ns, so B4-b's rule fails at all 5 set values, as it must | PASS |
+| B4-h | off: bit-identical; on: same SNR, frequency offsets and phases, only the shape differs | PASS |
+
+B4-h compares the chain without and with the (switched-off) scenario channel, on this commit. Extra check, not in the
+script: 200 messages through the chain with every layer off give the same SHA-256 with the `phaseB` code before this
+branch (f2079cc) and with this commit. Message places are not covered by B4-h's run: it uses the chain only, and the
+echoes have their own random stream, so they cannot move a message.
 
 ## 4. Verdict
-Not run yet.
+Owner: the layer does what section 0 says. **This shows the code is correct, not that the echoes are realistic:** a, c, d
+and e are close to exact because the layer builds in what they check; B4-b is the independent one (it never sees the
+drawn taps). Realism rests on the literature values in section 2.
 
 ## 5. Measured vs assumed
 - Measured from our data: nothing (no recording has known echoes).
 - Assumed: 3 paths, the exponential profile, the range of r, one new draw per message (messages of one drone a few ms
   apart would share their echoes in reality), and the delay spread range of section 2.
+- Limits (checked after the frozen run with 6,000 other draws per value, no rule changed):
+  - The delay spread includes the strong direct path, so a high K with a large delay spread pushes the echoes far out.
+    The latest echo came at 124 ns for a set 10 ns, 372 ns for 30 ns, and 1,861 ns for 150 ns (about 560 m of extra
+    path). Presets should not combine K = 15 dB with 100-150 ns.
+  - The part of an echo that falls after the end of the message (0.20-0.26 ms) is cut.
+  - The effect is small at short delay spreads: at K = 10 dB, what a single gain cannot explain is 24 dB below the
+    message at 10 ns, 16.5 dB below at 30 ns and 10 dB below at 150 ns (medians, 200 messages).
 
 ## 6. Independent validation (Phase B ring, plan section 4)
 Validator (not the owner): Abdelhamid Ghannam (M3)
