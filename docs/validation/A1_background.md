@@ -239,3 +239,31 @@ Only six independent reference pairs are available.
 Amplitude scaling does not change normalized spectral shape.
 A shape match alone does not establish V2 or V5.
 Full V1-V5 acceptance and independent review remain separate.
+
+### Implementation details fixed before the noise-shape run
+
+- Use the tracked measure.find_band and measure.clean_windows
+  functions and exclude windows intersecting the activity mask.
+- Use the official FLOOR_WIN_US and FLOOR_MARGIN_US settings.
+- Welch PSD: Hann window, 256 bins, 128-sample overlap,
+  constant detrending and two-sided output.
+- Average spectra before mean normalization.
+- Use a normalized PSD numerical floor of 1e-12.
+- Preserve temporal order and discontinuous noise boundaries.
+- Adapt the toolkit's suggest_block method to spectral time
+  series, retaining MIN_BLOCKS = 10.
+- Use 1000 bootstrap repetitions and percentile 95% intervals.
+- Resample complete spectral vectors, not frequency bins.
+- Report bootstrap intervals as descriptive uncertainty.
+- Process recordings individually to limit memory consumption.
+
+### Known receiver-filter limitation
+
+Existing check_find_band documentation reports differences
+in receiver filter response, including AIR_0010_00 versus
+DIS_0010_00 at 20-25 MHz.
+
+Retain the full spectral comparison and all original pairs.
+Do not exclude frequency bins or recordings to obtain a pass.
+Report receiver-filter differences as a possible explanation,
+not as grounds to override a failed check.
