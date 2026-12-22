@@ -191,3 +191,51 @@ docs/validation/A1_background_evidence.csv
 The portable script passed syntax and CLI checks.
 The full real-data results were obtained using the
 original local script before parameterizing its paths.
+
+## 9. A1 follow-up validation: pre-registered rules
+
+Rules date: 2026-12-22.
+Owner: Ahmad Milhem (Member 4).
+Status: PENDING — no follow-up results collected.
+
+### Rerun
+
+- Execute the committed validation script on the original six pairs.
+- Retain all original V1 and V4 acceptance rules.
+- Use the tracked swarmrf.realism.measure implementation.
+- Save new evidence separately from the historical evidence.
+- Report all failures and non-informative controls.
+
+### Noise-shape validation
+
+- Use the 12 original conditioned CLEAN recordings.
+- Use verified receiver-noise windows, excluding active signals.
+- Compute two-sided, centered, mean-normalized Welch PSD.
+- Use NFFT = 256 with identical settings for every recording.
+- Do not concatenate discontinuous noise stretches.
+- Use RMS spectral distance in dB across corresponding bins.
+- Use the six same-drone, same-flight-mode recording pairs
+  to estimate the natural real-vs-real spectral distance.
+- Define the exploratory reference limit as 1.96 times
+  the RMS of the six real-vs-real distances.
+- Evaluate all six original A1 pairs, comparing A with
+  B scaled by sqrt(floor_x / floor_y).
+- A pair passes the exploratory shape check only when its
+  spectral distance is strictly below the reference limit.
+- Use independent AWGN as a negative control, seed 2026.
+- Report negative controls individually; a control that
+  does not exceed the limit is non-informative.
+- Missing, invalid or insufficient noise data cannot pass.
+- Report individual distances, reference limit, effect
+  sizes, configuration, seed and commit.
+- Report uncertainty using time-block bootstrap without
+  treating windows as independent recordings.
+
+### Limitations
+
+The reference limit is exploratory, not a validated
+population-level 95 percent tolerance interval.
+Only six independent reference pairs are available.
+Amplitude scaling does not change normalized spectral shape.
+A shape match alone does not establish V2 or V5.
+Full V1-V5 acceptance and independent review remain separate.
