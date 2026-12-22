@@ -267,3 +267,14 @@ Retain the full spectral comparison and all original pairs.
 Do not exclude frequency bins or recordings to obtain a pass.
 Report receiver-filter differences as a possible explanation,
 not as grounds to override a failed check.
+
+### Bootstrap implementation
+
+- Select block lengths using the existing suggest_block method.
+- Resample complete spectral blocks without crossing noise gaps.
+- Retain all valid windows for the point estimate.
+- Report bootstrap coverage and the spectral effect of excluded windows.
+- Bootstrap intervals are descriptive; statistical coverage
+  has not been established.
+- All 16 targeted unit tests passed.
+- Acceptance thresholds remain unchanged.
