@@ -278,3 +278,113 @@ not as grounds to override a failed check.
   has not been established.
 - All 16 targeted unit tests passed.
 - Acceptance thresholds remain unchanged.
+
+## 10. Phase B follow-up validation results
+
+Date: 2026-12-22.
+Owner: Ahmad Milhem (Member 4).
+Status: PASS under the pre-registered follow-up criteria.
+Independent validation: PENDING.
+
+### 10.1 Official A1 rerun
+
+Execution commit: 0688929.
+
+Evidence: A1_background_rerun_evidence.csv.
+
+All six original recording pairs passed the existing
+A1 acceptance checks.
+
+- Gap floor error: maximum absolute error 0.015907 dB.
+- Scaled background floor: all six pairs passed.
+- Background selection: all six pairs passed.
+- V4b: all six pairs passed.
+- V4a: five informative controls passed; one control
+  was NOT_INFORMATIVE.
+
+The non-informative V4a control was INS_0010_03 /
+MA1_0010_00. Its unscaled floor mismatch was
+-0.306702 dB, below the 0.5 dB detection threshold.
+
+### 10.2 Noise-shape validation
+
+Execution commit: 35dd6b7.
+
+Evidence: A1_noise_shape_evidence.json.
+
+All 12 original CLEAN recordings were processed.
+All 16 targeted unit tests passed.
+
+The exploratory real-vs-real reference limit was
+7.253757 dB.
+
+| Recording A | Recording B | Distance (dB) | Bootstrap interval (dB) | Result |
+|---|---|---:|---:|---|
+| AIR_0010_00 | DIS_0010_00 | 2.4914 | 1.8027 to 2.2235 | PASS |
+| DIS_0010_01 | INS_0010_02 | 5.5350 | 5.4772 to 5.6087 | PASS |
+| INS_0010_03 | MA1_0010_00 | 2.6983 | 2.3631 to 3.4485 | PASS |
+| MA1_0010_01 | MAV_0010_00 | 1.6484 | 1.4732 to 2.0244 | PASS |
+| MAV_0010_01 | MIN_0010_00 | 0.5581 | 0.4759 to 0.7075 | PASS |
+| MIN_0010_01 | AIR_0010_01 | 4.6683 | 4.6236 to 4.6954 | PASS |
+
+All six point estimates were below the pre-registered
+reference limit.
+
+### 10.3 Negative controls
+
+| Recording pair | AWGN distance (dB) | Result |
+|---|---:|---|
+| AIR / DIS | 10.6976 | DETECTED |
+| DIS / INS | 6.0892 | NOT_INFORMATIVE |
+| INS / MA1 | 3.2928 | NOT_INFORMATIVE |
+| MA1 / MAV | 2.5699 | NOT_INFORMATIVE |
+| MAV / MIN | 1.6554 | NOT_INFORMATIVE |
+| MIN / AIR | 1.6075 | NOT_INFORMATIVE |
+
+Only one of six AWGN controls exceeded the reference
+limit. This limits the discriminatory evidence of
+the spectral check. No acceptance threshold was
+changed after observing the results.
+
+### 10.4 Bootstrap diagnostics and limitations
+
+- Bootstrap repetitions: 1000.
+- Random seed: 2026.
+- Available complete blocks: 277 to 1241 per recording.
+- Bootstrap window coverage: 54.92% to 91.83%.
+- Maximum spectral effect of excluded windows:
+  0.5051 dB, for AIR_0010_00.
+
+The AIR_0010_00 / DIS_0010_00 point estimate lies
+outside its descriptive bootstrap interval.
+
+The point estimate uses all valid windows, whereas
+the bootstrap uses complete retained blocks.
+The difference in window coverage is a plausible
+contributor to this discrepancy, but its full cause
+has not been established.
+
+The bootstrap intervals are descriptive and should
+not be interpreted as calibrated confidence intervals
+for the full-window estimator.
+
+The reference limit is exploratory and uses six
+same-drone reference pairs. Reference and evaluation
+pairs reuse the same recording corpus, so this is
+not an independent held-out evaluation.
+
+### 10.5 Conclusion
+
+The committed A1 rerun reproduced the original
+acceptance results for all six recording pairs.
+
+The noise-shape follow-up passed all six comparisons
+under its pre-registered point-estimate criterion.
+
+However, limited AWGN discrimination, bootstrap
+coverage differences and the small reference corpus
+restrict the strength of the scientific conclusion.
+
+These results do not establish full V1-V5 acceptance.
+Independent validation and outstanding validation
+requirements remain separate.
