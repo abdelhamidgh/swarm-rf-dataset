@@ -158,11 +158,15 @@ def check_recording(name, path, steps=STEPS):
 
 
 # --- one pair: B5-d, e, f, j --------------------------------------------------------------------
-def pair_config(rise):
+def pair_config(a, rise):
+    """Every Phase A step on, B5 at `rise`. Receiver flaws are left out only when recording A has none
+    measured (AIR_0010_00 is clipped: its I/Q values are not measurable, so A4 stops on it)."""
     from swarmrf.config import Config
+    from swarmrf.realism.params import load_measurements
+    flaws = load_measurements(MEASURED, a)["q_gain"] is not None
     kw = {"extra_noise_db": rise, "extra_noise_type": "fitted"} if rise else {}
     return Config(background_mode="one_real", snr_mode="floor", msg_snr_db=20.0, freq_shift_ppm=20.0,
-                  receiver_flaws_dir=MEASURED, apply_receiver_flaws=True,
+                  receiver_flaws_dir=MEASURED, apply_receiver_flaws=flaws,
                   adc_bits=12, adc_converter_dir=CONVERTER, seed=SEED, **kw)
 
 
@@ -191,7 +195,7 @@ def build(a, b, paths, rise, iq_dir, old_way=False):
             return out
         assembly.raise_floor, assembly.quantize = raise_floor, quantize
     try:
-        labels, ins, _ = assembly.run_batch(cat, pair_config(rise), iq_dir)
+        labels, ins, _ = assembly.run_batch(cat, pair_config(a, rise), iq_dir)
     finally:
         for k, v in keep.items():
             setattr(assembly, k, v)
@@ -307,12 +311,12 @@ def main():
                                **burst_distance(load_converter(CONVERTER, name), sd, rise, seeded("i", name, rise))})
                 print("  B5-i", bursts[-1], flush=True)
         with ProcessPoolExecutor(args.jobs, max_tasks_per_child=1) as ex:
-            recs = [f.result() for f in [ex.submit(check_recording, r, found[r]) for r in RECORDINGS]]
             paths = dict(zip(RECORDINGS, [f.result() for f in
                                           [ex.submit(condition, r, found[r], args.work) for r in RECORDINGS]]))
             pairs = [f.result() for f in [ex.submit(check_pair, a, b, paths, args.work,
                                                     os.path.join(old, "src") if k == 0 else None)
                                           for k, (a, b) in enumerate(PAIRS)]]
+            recs = [f.result() for f in [ex.submit(check_recording, r, found[r]) for r in RECORDINGS]]
     finally:
         shutil.rmtree(args.work, ignore_errors=True)
     ev.update(recordings=recs, pairs=pairs, bursts=bursts)
