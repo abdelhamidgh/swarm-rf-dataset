@@ -2,7 +2,11 @@
 
 Owner: Ahmad Milhem (Member 4)
 Pass rules written: 2026-12-15, before running checks.
-Status: PASS (independent A1 validation; integration pending)
+Phase A background validation: PASS (integration pending).
+Phase B official A1 rerun: PASS.
+Noise-shape scientific conclusion: INCONCLUSIVE.
+Phase B independent validation: PENDING.
+See Sections 10-12 for current results and limitations.
 
 ## 1. Pass rules (written BEFORE running)
 
@@ -515,4 +519,74 @@ frozen evidence remain unchanged.
 
 All 68 targeted tests passed.
 
-Real-data diagnostic results are pending execution.
+### Targeted real-data diagnostic results
+
+Execution commit: 8af1eb1.
+Seed: 2026.
+
+The targeted execution processed AIR_0010_00,
+AIR_0010_01, and DIS_0010_00 to preserve the
+original RNG execution order.
+
+Results for AIR_0010_00 / DIS_0010_00:
+
+- Original distance: 2.491433 dB.
+- Retained-window distance: 2.032303 dB.
+- Bootstrap interval: [1.802713, 2.223493] dB.
+- Original reference limit: 7.253757 dB.
+
+The retained-window estimate falls within the
+bootstrap interval. The original distance and
+interval were reproduced to the reported precision.
+
+Evidence: A1_bootstrap_targeted_evidence.json.
+
+This was a targeted diagnostic, not a full-corpus
+rerun. The original acceptance criteria and
+frozen evidence remain unchanged.
+
+The overall noise-shape scientific conclusion
+remains INCONCLUSIVE.
+
+Independent validation remains pending.
+
+### 12.2 Full-corpus bootstrap diagnostic results
+
+Execution commit: 8af1eb1eac8e7c968e77bac23d6767e04234dea1.
+Seed: 2026.
+Evidence: A1_noise_shape_full_review_evidence.json.
+
+The revised script was executed on all 12 CLEAN recordings,
+covering six reference pairs and six A1 cross-drone pairs.
+
+Comparison against the original evidence confirmed exact
+equality of all original pair-result fields, recording
+diagnostics, reference threshold, negative-control results,
+and numerical acceptance decisions.
+
+| A1 pair | Original distance (dB) | Retained distance (dB) | Bootstrap CI (dB) |
+|---|---:|---:|---:|
+| AIR_0010_00 / DIS_0010_00 | 2.4914 | 2.0323 | 1.8027-2.2235 |
+| DIS_0010_01 / INS_0010_02 | 5.5350 | 5.5457 | 5.4772-5.6087 |
+| INS_0010_03 / MA1_0010_00 | 2.6983 | 2.9015 | 2.3631-3.4485 |
+| MA1_0010_01 / MAV_0010_00 | 1.6484 | 1.7441 | 1.4732-2.0244 |
+| MAV_0010_01 / MIN_0010_00 | 0.5581 | 0.5720 | 0.4759-0.7075 |
+| MIN_0010_01 / AIR_0010_01 | 4.6683 | 4.6544 | 4.6236-4.6954 |
+
+All six A1 retained-window estimates and all six reference
+retained-window estimates lie within their respective
+bootstrap confidence intervals.
+
+This resolves the reported point-estimate comparability
+issue by using the same retained windows for the diagnostic
+estimate and bootstrap. Interval containment alone does not
+establish statistical validity or calibrated coverage.
+
+The original evidence and pre-registered acceptance rules
+remain unchanged. The reference limit remains 7.25375658 dB.
+
+The numerical point-estimate criterion remains 6/6 PASS.
+The scientific noise-shape conclusion remains INCONCLUSIVE
+because only one of six AWGN negative controls was detected.
+
+Independent reproduction and reviewer sign-off remain pending.

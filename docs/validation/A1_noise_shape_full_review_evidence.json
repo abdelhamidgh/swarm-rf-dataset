@@ -1,0 +1,285 @@
+{
+  "commit": "8af1eb1eac8e7c968e77bac23d6767e04234dea1",
+  "seed": 2026,
+  "nfft": 256,
+  "n_boot": 1000,
+  "min_blocks": 10,
+  "reference_limit_db": 7.253756580109629,
+  "reference_pairs": [
+    {
+      "a": "AIR_0010_00",
+      "b": "AIR_0010_01",
+      "scale": 1.8709355259657705,
+      "distance_db": 5.552821267361125,
+      "retained_distance_db": 5.800746015978584,
+      "ci_low_db": 5.687268959452085,
+      "ci_high_db": 5.957095009366226
+    },
+    {
+      "a": "DIS_0010_00",
+      "b": "DIS_0010_01",
+      "scale": 3.0253237061429785,
+      "distance_db": 6.3658450629479795,
+      "retained_distance_db": 6.369233676882188,
+      "ci_low_db": 6.346163051262688,
+      "ci_high_db": 6.39525783309502
+    },
+    {
+      "a": "INS_0010_02",
+      "b": "INS_0010_03",
+      "scale": 0.7914802222955882,
+      "distance_db": 2.6424103891681887,
+      "retained_distance_db": 2.858232418889915,
+      "ci_low_db": 2.315889830067777,
+      "ci_high_db": 3.4231689314962743
+    },
+    {
+      "a": "MA1_0010_00",
+      "b": "MA1_0010_01",
+      "scale": 0.9423773419309135,
+      "distance_db": 1.9240888458326795,
+      "retained_distance_db": 2.168874193679732,
+      "ci_low_db": 1.892584707056275,
+      "ci_high_db": 2.4625189163389285
+    },
+    {
+      "a": "MAV_0010_00",
+      "b": "MAV_0010_01",
+      "scale": 0.9221667649516329,
+      "distance_db": 0.28940561114359126,
+      "retained_distance_db": 0.29718345822027104,
+      "ci_low_db": 0.24411981943341807,
+      "ci_high_db": 0.4758056401108092
+    },
+    {
+      "a": "MIN_0010_00",
+      "b": "MIN_0010_01",
+      "scale": 1.0053644755473878,
+      "distance_db": 0.23833466679299448,
+      "retained_distance_db": 0.22519153909120498,
+      "ci_low_db": 0.19499394831034453,
+      "ci_high_db": 0.30992513613605766
+    }
+  ],
+  "a1_pairs": [
+    {
+      "scale": 0.18378710952273475,
+      "distance_db": 2.491433135301854,
+      "retained_distance_db": 2.032303489762985,
+      "ci_low_db": 1.802713053442111,
+      "ci_high_db": 2.223492597411011,
+      "reference_limit_db": 7.253756580109629,
+      "effect_db": -4.762323444807775,
+      "passed": true,
+      "a": "AIR_0010_00",
+      "b": "DIS_0010_00",
+      "awgn_distance_db": 10.697644515383839,
+      "awgn_control": "DETECTED"
+    },
+    {
+      "scale": 2.7302626048997234,
+      "distance_db": 5.535045181785272,
+      "retained_distance_db": 5.545736393431942,
+      "ci_low_db": 5.477191456744297,
+      "ci_high_db": 5.608676964430925,
+      "reference_limit_db": 7.253756580109629,
+      "effect_db": -1.7187113983243565,
+      "passed": true,
+      "a": "DIS_0010_01",
+      "b": "INS_0010_02",
+      "awgn_distance_db": 6.089198766955868,
+      "awgn_control": "NOT_INFORMATIVE"
+    },
+    {
+      "scale": 1.0359411402987726,
+      "distance_db": 2.698339170052091,
+      "retained_distance_db": 2.9014970179639685,
+      "ci_low_db": 2.3631340091327893,
+      "ci_high_db": 3.4485170008867407,
+      "reference_limit_db": 7.253756580109629,
+      "effect_db": -4.555417410057538,
+      "passed": true,
+      "a": "INS_0010_03",
+      "b": "MA1_0010_00",
+      "awgn_distance_db": 3.292807217953944,
+      "awgn_control": "NOT_INFORMATIVE"
+    },
+    {
+      "scale": 0.3387350870096733,
+      "distance_db": 1.6484094414597674,
+      "retained_distance_db": 1.7440788270744894,
+      "ci_low_db": 1.4732265310667538,
+      "ci_high_db": 2.0243719843645276,
+      "reference_limit_db": 7.253756580109629,
+      "effect_db": -5.6053471386498614,
+      "passed": true,
+      "a": "MA1_0010_01",
+      "b": "MAV_0010_00",
+      "awgn_distance_db": 2.5699101606769283,
+      "awgn_control": "NOT_INFORMATIVE"
+    },
+    {
+      "scale": 2.6530387285365453,
+      "distance_db": 0.5580824955315272,
+      "retained_distance_db": 0.5720143400176056,
+      "ci_low_db": 0.47594353925471966,
+      "ci_high_db": 0.7075252323272595,
+      "reference_limit_db": 7.253756580109629,
+      "effect_db": -6.695674084578101,
+      "passed": true,
+      "a": "MAV_0010_01",
+      "b": "MIN_0010_00",
+      "awgn_distance_db": 1.655429004715759,
+      "awgn_control": "NOT_INFORMATIVE"
+    },
+    {
+      "scale": 1.9143914413181113,
+      "distance_db": 4.668299069061162,
+      "retained_distance_db": 4.654410901806827,
+      "ci_low_db": 4.623574658769034,
+      "ci_high_db": 4.695414908446453,
+      "reference_limit_db": 7.253756580109629,
+      "effect_db": -2.5854575110484666,
+      "passed": true,
+      "a": "MIN_0010_01",
+      "b": "AIR_0010_01",
+      "awgn_distance_db": 1.6074772199146057,
+      "awgn_control": "NOT_INFORMATIVE"
+    }
+  ],
+  "recordings": {
+    "AIR_0010_00": {
+      "floor": 0.004846100746073652,
+      "fs": 60000000.0,
+      "windows": 104061,
+      "block_windows": 199,
+      "n_blocks": 360,
+      "used_windows": 71640,
+      "excluded_windows": 32421,
+      "coverage_pct": 68.84423559258512,
+      "excluded_shape_effect_db": 0.505109777832517
+    },
+    "AIR_0010_01": {
+      "floor": 0.0013844420931366597,
+      "fs": 60000000.0,
+      "windows": 27810,
+      "block_windows": 29,
+      "n_blocks": 778,
+      "used_windows": 22562,
+      "excluded_windows": 5248,
+      "coverage_pct": 81.12909025530385,
+      "excluded_shape_effect_db": 0.0861964067097704
+    },
+    "DIS_0010_00": {
+      "floor": 0.14347041132721355,
+      "fs": 60000000.0,
+      "windows": 162165,
+      "block_windows": 120,
+      "n_blocks": 1241,
+      "used_windows": 148920,
+      "excluded_windows": 13245,
+      "coverage_pct": 91.83239293312367,
+      "excluded_shape_effect_db": 0.005415066455588701
+    },
+    "DIS_0010_01": {
+      "floor": 0.01567540038337271,
+      "fs": 60000000.0,
+      "windows": 159635,
+      "block_windows": 144,
+      "n_blocks": 990,
+      "used_windows": 142560,
+      "excluded_windows": 17075,
+      "coverage_pct": 89.30372412065023,
+      "excluded_shape_effect_db": 0.0187545600528934
+    },
+    "INS_0010_02": {
+      "floor": 0.0021028572922923883,
+      "fs": 60000000.0,
+      "windows": 35009,
+      "block_windows": 42,
+      "n_blocks": 673,
+      "used_windows": 28266,
+      "excluded_windows": 6743,
+      "coverage_pct": 80.73923848153332,
+      "excluded_shape_effect_db": 0.17678474455008503
+    },
+    "INS_0010_03": {
+      "floor": 0.0033568324647201037,
+      "fs": 60000000.0,
+      "windows": 43300,
+      "block_windows": 46,
+      "n_blocks": 778,
+      "used_windows": 35788,
+      "excluded_windows": 7512,
+      "coverage_pct": 82.65127020785219,
+      "excluded_shape_effect_db": 0.17923815552481695
+    },
+    "MA1_0010_00": {
+      "floor": 0.0031279478633688637,
+      "fs": 60000000.0,
+      "windows": 77994,
+      "block_windows": 112,
+      "n_blocks": 537,
+      "used_windows": 60144,
+      "excluded_windows": 17850,
+      "coverage_pct": 77.11362412493268,
+      "excluded_shape_effect_db": 0.16890128202413035
+    },
+    "MA1_0010_01": {
+      "floor": 0.003522166113348786,
+      "fs": 60000000.0,
+      "windows": 25717,
+      "block_windows": 20,
+      "n_blocks": 1074,
+      "used_windows": 21480,
+      "excluded_windows": 4237,
+      "coverage_pct": 83.52451685655403,
+      "excluded_shape_effect_db": 0.2134942324728852
+    },
+    "MAV_0010_00": {
+      "floor": 0.030696542808348243,
+      "fs": 60000000.0,
+      "windows": 34158,
+      "block_windows": 27,
+      "n_blocks": 967,
+      "used_windows": 26109,
+      "excluded_windows": 8049,
+      "coverage_pct": 76.43597400316177,
+      "excluded_shape_effect_db": 0.09585753190441254
+    },
+    "MAV_0010_01": {
+      "floor": 0.03609695214323087,
+      "fs": 60000000.0,
+      "windows": 39338,
+      "block_windows": 78,
+      "n_blocks": 277,
+      "used_windows": 21606,
+      "excluded_windows": 17732,
+      "coverage_pct": 54.923992068737604,
+      "excluded_shape_effect_db": 0.1532174697529407
+    },
+    "MIN_0010_00": {
+      "floor": 0.0051284172713655755,
+      "fs": 60000000.0,
+      "windows": 95739,
+      "block_windows": 111,
+      "n_blocks": 677,
+      "used_windows": 75147,
+      "excluded_windows": 20592,
+      "coverage_pct": 78.49152383041394,
+      "excluded_shape_effect_db": 0.044589774574370314
+    },
+    "MIN_0010_01": {
+      "floor": 0.005073834338124459,
+      "fs": 60000000.0,
+      "windows": 66121,
+      "block_windows": 50,
+      "n_blocks": 1134,
+      "used_windows": 56700,
+      "excluded_windows": 9421,
+      "coverage_pct": 85.75187913068466,
+      "excluded_shape_effect_db": 0.025743615400162945
+    }
+  },
+  "passed": true
+}
