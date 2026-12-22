@@ -1,3 +1,20 @@
+# 2026-12-22 — Whole-dataset shortcut checks v2: messages placed by time, G judged (Member 1)
+
+- Decided on #49 after v1's W1 FAIL (placement, see whole_dataset_w1_diagnosis.md): Member 3 and
+  Member 2 for option (b). v1's script, rules and report are unchanged.
+- `scripts/check_whole_dataset_v2.py` + `configs/whole_dataset_check_v2.yaml` (v1's config with
+  only `traffic_mode: simulated`). Judged: W1 quiet-matched (as v1), G = what W1's features add
+  beyond the gap structure (inside +- max(0.02, 2 x its shuffled 97.5th percentile)), W2a, W2b,
+  W3, V1 caught by W1 AND by G, V4a, V4b. W2b's far windows now come from the gap list (the
+  simulated traffic logs no record for a gap without a message).
+- Reported, from Member 2's review: V4c (our messages rounded onto A's grid without the code table),
+  the final stream's empty-code samples by region (messages, B's region, A's own), and W1, G, W2b,
+  W3 with folds grouped by recording A.
+- `tests/test_check_whole_dataset_v2.py` (8 tests, incl. the pipeline with simulated traffic on the
+  demo corpus and v1's rules fingerprint unchanged).
+
+---
+
 # 2026-12-21 — Whole-dataset shortcut checks: frozen run FAIL on W1; W1 diagnosis (Member 1)
 
 - Frozen run (rules at f9efc0d, all 28 pairs): 34 of 35 rows as required. W2a 0 of 2.8 billion
