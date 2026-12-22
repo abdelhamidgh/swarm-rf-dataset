@@ -1,9 +1,9 @@
 # Gate report: B5 extra background noise (a noisier place), rounded with the whole stream
 
-Owner: Mohammad Ghabboun (M2) · Validator: Abdelhamid Ghannam (M3) · Date: <run date> · Commit: <run hash>
+Owner: Mohammad Ghabboun (M2) · Validator: Abdelhamid Ghannam (M3) · Date: 22 Dec 2026 · Commit: 3b9bf72 (rules: 97ab52f)
 · Script: `scripts/validate_extra_noise.py` · Seed: 20261222
 
-Status: **pass rules (written before the layer was built or run).**
+Status: **owner run: all rules PASS (the preset part of B5-h is open: no preset uses extra noise yet). Waiting for the validator.**
 
 ## 0. What B5 does
 1. **Noise on the whole signal**, so that the floor becomes `extra_noise_db` higher. Added power = floor x (10^(rise/10) - 1),
@@ -66,16 +66,36 @@ recordings and B5-d, e, f, j for pairs 2-6, all inside the limits. Only the scri
 out for pair 1, and the pairs are built before the recordings are measured. The layer's code is the same in both runs.
 
 ## 3. Results
-Not run yet.
+Frozen seed, no uncommitted changes. Numbers: `B5_extra_noise_evidence.json`.
+
+| # | Result | Pass? |
+|---|---|---|
+| B5-a | worst error 0.019 dB (MA1_0010_01, 6 dB); at least 12.3 million clean samples per recording | PASS |
+| B5-b | `fitted`: worst bin 0.03 dB. `awgn` fails on all 12 recordings: 4.2-4.5 dB off at worst on INS, MIN, MA1 and MAV, 9.2 dB on AIR_0010_01, 9.7 dB on DIS_0010_01, about 20-21 dB on AIR_0010_00 and DIS_0010_00 | PASS |
+| B5-c | worst error 0.044 dB (MA1_0010_01, 1 dB). The rounding itself moves the rise by up to 0.26 dB from the set value (MIN_0010_00, 3 dB), and the code table predicts it | PASS |
+| B5-d | all 1,467 messages: same `msg_snr_db` | PASS |
+| B5-e | 100% of the samples on A's codes, swarm and no-swarm, all 6 pairs | PASS |
+| B5-f | old way: 5.2-6.0% (swarm) and 0.04-0.07% (no-swarm) on the codes, so it fails on every pair, as it must | PASS |
+| B5-g | off gives a rise of 0 dB, so it fails, as it must | PASS |
+| B5-h | every step from 0 to 10 dB within 0.019 dB. **Presets: not tested**, none uses extra noise yet | PASS (steps) |
+| B5-i | our fill-in: at most 0.0036. Quiet-noise fill-in: 0.021-0.046 (I), fails in every case, as it must | PASS |
+| B5-j | off: pair 1's build has the same SHA-256 as with the `phaseB` code before this branch; on: same messages, same places, all 6 pairs | PASS |
+
+B5-c comes close to its limit on MA1_0010_01 (0.038-0.044 dB at 1, 3 and 6 dB). It is also the recording where the measured floor and the
+code table's noise disagree most (0.14 dB, section 2); that is the likely reason, not tested.
 
 ## 4. Verdict
-Not run yet.
+Owner: the floor rises as set, with the recording's own noise shape, and the whole stream sits on recording A's codes in both
+classes, so rounding does not give the swarm away. B5-f shows why this was needed: with only the messages rounded, the share of samples on
+the codes separates the classes at once. This does not show that the added noise is like a real noisier place (section 5).
 
 ## 5. Measured vs assumed
 - Measured: each recording's floor, noise shape and code table.
 - Assumed: noise from outside has the same shape as the receiver's own measured noise (part of that noise may enter after the
   filter); it is normal, steady, and equal at every antenna. At 2.4 GHz a noisier place is mostly Wi-Fi and Bluetooth
   (B6), not steady noise.
+- Limits: the fill-in is a guess of the value the converter lost, so the re-rounded stream is right as a whole, not sample by
+  sample. The strongest samples of a clipped recording (AIR_0010_00) stay clipped whatever is added.
 
 ## 6. Independent validation (Phase B ring, plan section 4)
 Validator (not the owner): Abdelhamid Ghannam (M3)
