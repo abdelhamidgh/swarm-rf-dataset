@@ -18,7 +18,7 @@ real-vs-real margin, V4 negative controls, V5 ablation).
 | **A3** frequency shift | one fixed offset per sender (±20 ppm) + a start phase per message | M2 | `A3_freq_shift.md` | **PASS** (V1a–V1f, V4) | V2/V3/V5 not applicable (no real carrier of our protocol); to rerun with `one_real` + loudness + flaws on |
 | **A4** receiver flaws | measured I/Q imbalance + filter shape on our messages only | M2 (+ M1) | `A4_receiver_flaws.md`, `A4_receiver_flaws_heldout.md` | **PASS** (V1; V2–V5 held out on real recordings) | checked with random-bit messages only; known-message fit with the real protocol messages (M1, decision P4.1) |
 | **A5** insertion + labels | step order (flaws before loudness), `overlaps_band`, every label from the log | M3 | `A5_insertion.md` | **V1 PASS**, V4 as required; frequency-first rule: unknown 36.5% → 0% on the extra pair | official run on the 12 recordings |
-| **A6** 12-bit rounding | rounds our messages on recording A's own codes; re-snaps B onto A's codes | M2 | `A6_rounding.md` | rounding **V1 PASS**; re-snap **FAIL, 2 of 6 pairs** (B's floor up to ~0.5 dB off A's) | test on new recordings with rules written first (tolerance 0.25 dB); "12-bit steps" and "empty codes" shortcut check. Rounding stays ON (decision P2) |
+| **A6** 12-bit rounding | rounds our messages on recording A's own codes; re-snaps B onto A's codes | M2 | `A6_rounding.md` | rounding **V1 PASS**; re-snap **FAIL, 2 of 6 pairs** (B's floor up to ~0.5 dB off A's) | new-recordings test done 22 Dec: **FAIL, 3 of 6 pairs** (`A6_rounding.md` section 9), waiting for M3's validation; "12-bit steps" and "empty codes" shortcut check. Rounding stays ON (decision P2) |
 
 ## 2. Whole-dataset checks (not run yet)
 
@@ -43,6 +43,7 @@ real-vs-real margin, V4 negative controls, V5 ablation).
 - B's receiver fingerprint (its DC, I/Q balance and filter shape) stays inside B's bursts.
 - Where both drones transmit at once, two receiver noises add (about +3 dB there; our messages are never there).
 - A6 re-snap misses on pairs 2–5 (see `A6_rounding.md` section 8.5).
+- A6 re-snap on new recordings: B's noise is up to 0.54 dB too high on 2 of 6 pairs (`A6_rounding.md` section 9.8).
 - Our protocol messages all start the same way (fixed preamble and whitening seed), which makes their spectrum
   lopsided; real radios vary the scrambler start.
 - Only 12 recordings (6 drones × 2 runs), one flight mode; the receiver's gain and exact model are not published.

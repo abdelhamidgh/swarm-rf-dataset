@@ -1,0 +1,221 @@
+{
+ "commit": "24bb341",
+ "uncommitted_changes": false,
+ "resnap_code_same_as_round_3": true,
+ "seed": 20261223,
+ "recordings": [
+  {
+   "recording": "AIR_0010_02",
+   "sha256": "91a3ba75486450c9f713c4e070d6c73832ed4d6c5933960d66c0057c8b9440f9",
+   "clipped_share": 0.0,
+   "gain_step_db": 0.15993881225585938,
+   "gain_step_at_s": 0.15,
+   "left_out": []
+  },
+  {
+   "recording": "AIR_0010_03",
+   "sha256": "0ec6a28e18a612f3443676702fcc4902ba5c5fd01f30c17094699aca6eaf30c0",
+   "clipped_share": 0.0,
+   "gain_step_db": 0.21689605712890625,
+   "gain_step_at_s": 0.35,
+   "left_out": []
+  },
+  {
+   "recording": "AIR_0010_04",
+   "sha256": "797e6c7bc2411634dcb939db331f0dfd6dab6d98fc5fc19043c35e0b444f79e2",
+   "clipped_share": 0.0019341697437299252,
+   "gain_step_db": 18.64484405517578,
+   "gain_step_at_s": 0.35,
+   "left_out": [
+    "clipped",
+    "the receiver's gain changes"
+   ]
+  },
+  {
+   "recording": "DIS_0010_02",
+   "sha256": "095d0c77443e1270cb7c30e25a218fd561d07db3d578e00da9836f0897c77266",
+   "clipped_share": 0.020024552584788673,
+   "gain_step_db": 0.07238388061523438,
+   "gain_step_at_s": 1.15,
+   "left_out": [
+    "clipped"
+   ]
+  },
+  {
+   "recording": "DIS_0010_03",
+   "sha256": "0acad59a6e63603b882d01056ac17f234b8baea7964cf5297cd12abe80035007",
+   "clipped_share": 0.0,
+   "gain_step_db": 7.245098114013672,
+   "gain_step_at_s": 0.4,
+   "left_out": [
+    "the receiver's gain changes"
+   ]
+  },
+  {
+   "recording": "DIS_0010_04",
+   "sha256": "66e91c3c8c63e4d8fea9b0e546e4a98104eb06cffad449124d636ffb3c5ab8a0",
+   "clipped_share": 0.05308750910332922,
+   "gain_step_db": 0.07489013671875,
+   "gain_step_at_s": 1.1,
+   "left_out": [
+    "clipped"
+   ]
+  },
+  {
+   "recording": "INS_0010_02",
+   "sha256": "e3b39e18a28cddbe668278eabc0f25865f7f6749c2d72be29a1b78dec5864e94",
+   "left_out": [
+    "identical to a recording used in Phase A"
+   ]
+  },
+  {
+   "recording": "INS_0010_03",
+   "sha256": "b808195c6ba9ebc4f433f68c5957b76edb2040a9e703c196c27b68a00a87b23d",
+   "left_out": [
+    "identical to a recording used in Phase A"
+   ]
+  },
+  {
+   "recording": "INS_0010_04",
+   "sha256": "01efcf6d584968203b026806e39a5be2358f83e5ece0812641d1789ad54a8529",
+   "clipped_share": 0.0,
+   "gain_step_db": 1.1758804321289062,
+   "gain_step_at_s": 1.15,
+   "left_out": []
+  },
+  {
+   "recording": "MIN_0010_02",
+   "sha256": "c7c94d2b0b39a36473e99f6c060403ddb085ca4b935397a4eb1d0214bfde06f4",
+   "clipped_share": 0.0,
+   "gain_step_db": 0.17635345458984375,
+   "gain_step_at_s": 0.1,
+   "left_out": []
+  },
+  {
+   "recording": "MIN_0010_03",
+   "sha256": "a68000d528dcdf7c5708613bb6a34546cdbd0b83f5cbe78e3032131089a816d6",
+   "clipped_share": 0.0,
+   "gain_step_db": 0.19920730590820312,
+   "gain_step_at_s": 1.2,
+   "left_out": []
+  },
+  {
+   "recording": "MIN_0010_04",
+   "sha256": "d476b625df057819102a557e1c24e06d0c5a9b3df9f212d7a97a979ca2ab6bc9",
+   "clipped_share": 0.0,
+   "gain_step_db": 0.2579498291015625,
+   "gain_step_at_s": 1.9,
+   "left_out": []
+  },
+  {
+   "recording": "MA1_0010_02",
+   "sha256": "e6fe95d3b3f3e3b8e4c961bdcb5e68d7fa8857678a2fd190ff8e7c833362b18b",
+   "clipped_share": 0.0,
+   "gain_step_db": 0.2126312255859375,
+   "gain_step_at_s": 0.55,
+   "left_out": []
+  },
+  {
+   "recording": "MA1_0010_03",
+   "sha256": "294814e6bb572a6d631920cd02e47802c0713c71bd31de87de944bd9224a9e2a",
+   "clipped_share": 0.0,
+   "gain_step_db": 0.08709335327148438,
+   "gain_step_at_s": 1.45,
+   "left_out": []
+  },
+  {
+   "recording": "MA1_0010_04",
+   "sha256": "e435674d11c5f3b32d6e800a94f636a38fe2c5a55a9ddd2d626949674b7b4359",
+   "clipped_share": 0.0,
+   "gain_step_db": 0.09952926635742188,
+   "gain_step_at_s": 1.5,
+   "left_out": []
+  },
+  {
+   "recording": "MAV_0010_02",
+   "sha256": "fe69afbc825377e896800654c8dd774f1b253820822e50ca2a0a4d30ace3ac24",
+   "clipped_share": 0.0,
+   "gain_step_db": 0.12945938110351562,
+   "gain_step_at_s": 1.85,
+   "left_out": []
+  },
+  {
+   "recording": "MAV_0010_03",
+   "sha256": "c75ec74515757313c7c3336b9011920756e88560bf559cd184ad1b78e9e8bbe6",
+   "clipped_share": 0.0,
+   "gain_step_db": 0.15561294555664062,
+   "gain_step_at_s": 1.3,
+   "left_out": []
+  },
+  {
+   "recording": "MAV_0010_04",
+   "sha256": "1f7b6d3741f1a7028fa2413858c582ddba90744ca49b440957471fb1837000ea",
+   "clipped_share": 0.0,
+   "gain_step_db": 0.1222381591796875,
+   "gain_step_at_s": 1.7,
+   "left_out": []
+  }
+ ],
+ "pairs": [
+  {
+   "pair": 1,
+   "recording_a": "AIR_0010_03",
+   "recording_b": "INS_0010_04",
+   "b_turned_up_codes": 2.613577737010351,
+   "band_share_of_b_quiet_time": 0.6868333223971652,
+   "risky": true,
+   "floor_a": 0.005675450906682601,
+   "floor_b": 0.0020858071207513185
+  },
+  {
+   "pair": 2,
+   "recording_a": "MA1_0010_02",
+   "recording_b": "AIR_0010_02",
+   "b_turned_up_codes": 1.0452761916835762,
+   "band_share_of_b_quiet_time": 0.0,
+   "risky": false,
+   "floor_a": 0.0032039765124617352,
+   "floor_b": 0.014803005766840118
+  },
+  {
+   "pair": 3,
+   "recording_a": "MA1_0010_03",
+   "recording_b": "MAV_0010_02",
+   "b_turned_up_codes": 0.9806464137909453,
+   "band_share_of_b_quiet_time": 0.0,
+   "risky": false,
+   "floor_a": 0.044576574691261264,
+   "floor_b": 0.07225517049202339
+  },
+  {
+   "pair": 4,
+   "recording_a": "MAV_0010_03",
+   "recording_b": "MIN_0010_02",
+   "b_turned_up_codes": 1.0865543667418238,
+   "band_share_of_b_quiet_time": 0.12326030505481306,
+   "risky": false,
+   "floor_a": 0.4257247227803029,
+   "floor_b": 0.00586534545933874
+  },
+  {
+   "pair": 5,
+   "recording_a": "MIN_0010_03",
+   "recording_b": "MA1_0010_04",
+   "b_turned_up_codes": 0.976740220097905,
+   "band_share_of_b_quiet_time": 0.00757484055767477,
+   "risky": false,
+   "floor_a": 0.008733696258833006,
+   "floor_b": 0.004749142304288724
+  },
+  {
+   "pair": 6,
+   "recording_a": "MIN_0010_04",
+   "recording_b": "MAV_0010_04",
+   "b_turned_up_codes": 0.9339770268724316,
+   "band_share_of_b_quiet_time": 0.2562876126728025,
+   "risky": false,
+   "floor_a": 0.008673065091194095,
+   "floor_b": 0.03751433557664555
+  }
+ ]
+}
