@@ -7,6 +7,8 @@ B4 echoes: a 2-3 tap filter (taps with total power 1), cfg.echoes.
 Validation: docs/validation/B3_fading.md, B4_echoes.md (V1 K / delay spread come back as set;
 inside published ranges; similar to real hovering bursts; "off" must fail).
 """
+import numpy as np
+
 from ..realism._todo import not_built
 
 FADING_MODELS = ("off", "rician")
@@ -14,8 +16,14 @@ ECHO_MODELS = ("off", "two_ray", "taps")
 
 
 def rician_gain(k_db, rng):
-    """One complex Rician gain with E|h|^2 = 1."""
-    not_built("rician_gain", "Member 2")
+    """One complex Rician gain with E|h|^2 = 1: a steady direct part with power K / (K + 1) and a
+    random phase, plus a normal scattered part with power 1 / (K + 1). K = 10^(k_db / 10)."""
+    if not np.isfinite(k_db):
+        raise ValueError(f"rician_k_db must be a number (dB), got {k_db!r}")
+    k = 10.0 ** (k_db / 10.0)
+    scattered = complex(rng.standard_normal(), rng.standard_normal()) * np.sqrt(0.5 / (k + 1.0))
+    theta = rng.uniform(0.0, 2.0 * np.pi)
+    return complex(np.exp(1j * theta) * (np.sqrt(k / (k + 1.0)) + scattered))
 
 
 def echo_taps(cfg, rng, fs):
