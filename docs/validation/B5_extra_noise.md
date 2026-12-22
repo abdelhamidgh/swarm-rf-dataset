@@ -60,8 +60,8 @@ fill-in's windows are 1,024 samples (17 us), and B5-j's comparison with the old 
 DIS_0010_00).
 
 **The frozen run was started twice, with the same seed and the same rules.** The first run (commit 20f103a) stopped without
-a verdict: pair 1 has AIR_0010_00 as recording A, a clipped recording whose I/Q flaws could not be measured, so the
-receiver-flaws step (A4) refuses it. This is a known gap of A4, not of B5. By then B5-a, b, c, g, h, i had been computed for all
+a verdict: pair 1 has AIR_0010_00 as recording A, whose I/Q flaws could not be measured (its measurement file: "mostly noise
+near the centre"), so the receiver-flaws step (A4) refuses it. This is a known gap of A4, not of B5. By then B5-a, b, c, g, h, i had been computed for all
 recordings and B5-d, e, f, j for pairs 2-6, all inside the limits. Only the script was changed: receiver flaws are left
 out for pair 1, and the pairs are built before the recordings are measured. The layer's code is the same in both runs.
 

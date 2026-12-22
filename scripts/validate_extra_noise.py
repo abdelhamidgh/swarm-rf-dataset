@@ -160,7 +160,7 @@ def check_recording(name, path, steps=STEPS):
 # --- one pair: B5-d, e, f, j --------------------------------------------------------------------
 def pair_config(a, rise):
     """Every Phase A step on, B5 at `rise`. Receiver flaws are left out only when recording A has none
-    measured (AIR_0010_00 is clipped: its I/Q values are not measurable, so A4 stops on it)."""
+    measured (AIR_0010_00: its measurement file says "mostly noise near the centre"; A4 stops on it)."""
     from swarmrf.config import Config
     from swarmrf.realism.params import load_measurements
     flaws = load_measurements(MEASURED, a)["q_gain"] is not None
