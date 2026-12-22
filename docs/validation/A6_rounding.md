@@ -523,3 +523,85 @@ What the run shows:
    randomness, not the data. A held-out check (V2) on recordings not used here is still needed.
 5. Not done (would be a fourth change; needs a decision): fit the fill-in prior on band-off quiet samples or
    clean windows only.
+
+## 9. New-recordings test of the re-snap (team decision P2; carried over to Phase B)
+
+**The pass rules, the recordings, the pairs and the seed below were written and committed BEFORE any converter or
+measurement file of the new recordings was made and before any re-snap run on them.** Validated by Abdelhamid (M3).
+
+The question: does the re-snap (section 6, frozen in section 8) work on recordings it was not developed on? The
+method is not changed: `src/swarmrf/realism/converter.py` and `scripts/validate_resnap.py` are identical to round 3's
+(commit aaa71d1). There is one run. Whatever it shows is reported; nothing is changed after it to get a pass.
+
+### 9.1 Pass rules
+Judged per pair, on the numbers `validate_resnap.check_pair` returns.
+
+| # | Old rule | Check | Pass rule |
+|---|---|---|---|
+| N1 | R1 | B-region samples on A's codes after the re-snap | >= 99.99% |
+| N2 | R2 | B-region samples on A's empty codes | 0 |
+| N3 | R3b, **new limit** | B's noise floor after the re-snap (measured on all of B's quiet time, as in 6.1) vs A's floor | within +-**0.25 dB** |
+| N4 | R4 | A1's own checks with the re-snap in: sample selection before the re-snap; gap floor vs A's floor; the `both_real` control | selection equal; gap floor within +-0.5 dB; the control rises by more than 0.5 dB and is within 0.5 dB of the sum of the two floors |
+| N5 | R3a | B's noise change, measured vs predicted | reported only, **not judged** (8.2: the 0.03 dB limit cannot be met for noise about one code wide) |
+| N6 | R5 | samples outside the B region vs the output without the re-snap | 100% bit-identical |
+| N7 | R6 | share of our message I and Q values clipped at A's limits | not above the Clopper-Pearson 95% upper limit of A's real bursts' clip share; other clip counts reported only |
+| N8 | R7 | the re-snap with A's converter file given as B's | stops with an error |
+
+**Verdict:** PASS only if all 6 pairs pass N1-N4 and N6-N8. Decided now, not after the run: **pairs 2-6 also get their
+own result**, because pair 1 is the hard case that failed in round 3 and is expected to fail again (9.3). That second
+result never replaces the overall verdict. 12-bit rounding stays on either way (P2).
+
+"Off must fail": N1 is also measured on the same background without the re-snap. It must be below 99.99%. If it is
+not on some pair, N1 shows nothing there and the report says so.
+
+**Why 0.25 dB (N3):** the two halves of one recording differ by 0.084 dB RMS in floor (`floor_first_half` vs
+`floor_second_half`, the 12 Phase A files); 0.25 dB is about 3 times that. With a correct method and normal errors of
+that size, measuring noise alone fails at least one of 6 pairs about 2% of the time.
+
+### 9.2 Recordings
+The 18 flying recordings (CLEAN) of `FY.zip` that Phase A did not use, 3 per drone. Left out, by these limits:
+
+| Left out | Reason | Limit |
+|---|---|---|
+| INS_0010_02, INS_0010_03 | same file as one of the 12 used ones | SHA-256 |
+| AIR_0010_04, DIS_0010_02, DIS_0010_04 | clipped (0.19%, 2.0%, 5.3%) | >= 0.1% of the samples inside the activity mask on one extreme code (I or Q) that occurs >= 100 times (B3's rule) |
+| DIS_0010_03 (and AIR_0010_04 again) | the receiver's gain changes inside the file: the quiet level steps by 7.3 dB at 0.40 s (18.6 dB at 0.35 s) and the offset jumps with it. One floor, one offset and one code table per recording cannot describe it | a step above 3 dB in the quiet level (10th percentile of 8 us window powers) between two 50 ms blocks |
+
+Left: **12 recordings** (AIR 2, INS 1, MA1 3, MAV 3, MIN 3). No Disco and no high-gain recording is left.
+
+| # | A | B | Why |
+|---|---|---|---|
+| 1 | AIR_0010_03 | INS_0010_04 | hard case: B turned up more than 2 times and a band signal in much of B's quiet time, like round 3's pair 2 |
+| 2 | MA1_0010_02 | AIR_0010_02 | ordinary |
+| 3 | MA1_0010_03 | MAV_0010_02 | ordinary |
+| 4 | MAV_0010_03 | MIN_0010_02 | ordinary |
+| 5 | MIN_0010_03 | MA1_0010_04 | ordinary |
+| 6 | MIN_0010_04 | MAV_0010_04 | ordinary |
+
+Each recording is used once and the two drones of a pair always differ. **Seed: 20261223** (never used for A6).
+Message build settings as in 6.1 (R6). The converter and measurement files are made with the committed scripts
+(`measure_converter.py`, `measure_recordings.py`) into `configs/realism/new_recordings/`; the Phase A files are not
+touched. The always-on check of `measure_recordings.py` then compares the 12 new recordings with each other.
+
+### 9.3 Expected before the run
+Pair 1 fails N3 by about as much as round 3's pair 2 (+0.5 dB); pairs 2-6 pass; every other rule passes on all pairs.
+After the 12 recordings are measured, and before the re-snap is run on them, one line per pair is committed here with
+how much B is turned up and how much of B's quiet time holds a band signal. A pair is marked **risky** when B is
+turned up more than 2 times or the band share is above 50%.
+
+### 9.4 Seen before these rules were written (disclosed)
+- Round 3's results. The 0.25 dB limit was chosen after them: under it, round 3's 6 pairs would score **5 of 6**
+  (only pair 2, +0.524 dB, fails) instead of 2 of 6.
+- B3's check (PR 61) had already read these recordings' clipping, floors and burst levels.
+- For the choice of recordings: file sizes, hashes, shared stretches (none besides the two duplicates), the 12-bit
+  grid, extreme codes, overall spread, and the quiet level and offset over time. The 3 dB limit was set after seeing
+  the steps (7.3 and 18.6 dB; every other recording stays below 1.7 dB).
+- The pairs were chosen knowing the floors: that is how pair 1 was picked as the hard case.
+- **Not seen:** any converter file, band timing or re-snap result of the new recordings.
+
+### 9.5 What this test cannot show
+- The recordings are new, but the drones, the receiver and the dataset are the same as in Phase A. It says nothing
+  about other receivers, about a high-gain recording, or about the Disco.
+- N3 is measured on B's quiet time. B's noise under its own bursts, which is where the re-snap works in a built
+  dataset, cannot be measured.
+- 6 pairs are few: even 6 of 6 would leave a true pass rate as low as 61% possible (95%, one-sided).
