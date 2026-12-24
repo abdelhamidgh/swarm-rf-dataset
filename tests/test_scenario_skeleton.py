@@ -23,7 +23,7 @@ from swarmrf.scenario.shadowing import ShadowProcess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PHASE_B_FIELDS = ("scenario", "background_condition", "distance_model", "ref_distance_m", "ref_altitude_m",
                   "drone_altitude_m", "drone_horizontal_m", "rx_height_m", "shadow_sigma_db", "shadow_model",
-                  "shadow_decorr_s", "fading", "rician_k_db", "echoes", "extra_noise_db",
+                  "shadow_decorr_s", "fading", "rician_k_db", "echoes", "echo_delay_spread_ns", "extra_noise_db",
                   "extra_noise_type", "loss_model", "a2a_tx_power_dbm", "a2a_noise_figure_db", "a2a_ple",
                   "gcs_position_m")
 
@@ -59,9 +59,7 @@ def test_off_values_pass_through_unchanged():
 
 # --- 2. switched on but not built yet -> NotImplementedError with the owner ----------------
 NOT_BUILT = {
-    "rician_gain (Member 2)": lambda: fading.rician_gain(10.0, np.random.default_rng(0)),
     "echo_taps (Member 2)": lambda: fading.echo_taps(Config(echoes="two_ray"), np.random.default_rng(0), 60e6),
-    "apply_echoes (Member 2)": lambda: fading.apply_echoes(_pkt(), [(0, 1.0)], 60e6),
     "raise_floor (Member 2)": lambda: extra_noise.raise_floor(_pkt(), 3.0, 1e-3, "awgn", np.random.default_rng(0)),
     "select_background (Member 4)": lambda: background.select_background(pd.DataFrame(), "blue"),
     "burst_statistics (Member 1)": lambda: measure.burst_statistics(np.zeros(10), np.zeros(10, bool), 60e6),
@@ -75,7 +73,7 @@ def test_not_built_layers_stop_and_name_their_owner(name):
         NOT_BUILT[name]()
 
 
-@pytest.mark.parametrize("kw,owner", [({"fading": "rician"}, "Member 2")])
+@pytest.mark.parametrize("kw,owner", [({"echoes": "two_ray"}, "Member 2")])
 def test_a_layer_switched_on_in_the_chain_is_never_skipped_silently(kw, owner):
     cfg = Config(**kw)
     chain = MessageChain(cfg, 60e6, channel=ScenarioChannel(cfg, 60e6))

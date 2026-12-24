@@ -100,6 +100,7 @@ class Config:
     fading: str = "off"              # B3 (Member 2): off | rician
     rician_k_db: float = 10.0        # B3: Rician K factor
     echoes: str = "off"              # B4 (Member 2): off | two_ray | taps
+    echo_delay_spread_ns: float = 30.0   # B4: RMS delay spread of all paths, direct one included (3GPP)
     extra_noise_db: float = 0.0      # B5 (Member 2): floor rise of the whole signal (0 = off)
     extra_noise_type: str = "awgn"   # B5: awgn | fitted
     loss_model: str = "off"          # B8 (Member 3): off | a2a_qpsk (drone-to-drone packet loss)
@@ -183,6 +184,9 @@ class Config:
         if self.distance_model == "two_ray" and (self.fading != "off" or self.echoes != "off"):
             raise ValueError("distance_model two_ray already holds the ground reflection; with "
                              "fading or echoes on it would be counted twice")
+        if not 0 < self.echo_delay_spread_ns <= 1000:      # catches a value in seconds or samples
+            raise ValueError("echo_delay_spread_ns is in nanoseconds (0 < value <= 1000), got "
+                             f"{self.echo_delay_spread_ns!r}")
         if self.extra_noise_db > 0 and self.adc_bits:
             raise ValueError("extra_noise_db with adc_bits is not decided yet (Phase B plan, design "
                              "point 1: the 12-bit rounding only rounds our messages)")
