@@ -275,7 +275,8 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
                 k = int(noise_rng.integers(len(noise_models)))
             example = add_noise(example, cfg.noise_snr_db, noise_rng, ref_power=cfg.msg_power,
                                 model=noise_models[k])
-        np.save(os.path.join(iq_dir, ex_id + ".npy"), example.astype(np.complex64))
+        if iq_dir is not None:                    # None: labels only, no files (e.g. checks)
+            np.save(os.path.join(iq_dir, ex_id + ".npy"), example.astype(np.complex64))
         rows.append({"id": ex_id, "source_pair": pair_id,
                      "drone_a": drones[0], "drone_b": drones[1],
                      "start_sample": start, "end_sample": end,
@@ -296,10 +297,20 @@ def cut_and_label_pair(iq, insertions, mask1, mask2, fs, drones,
     return rows
 
 
-def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
-    """Full Stage 5. Writes example .npy files into iq_dir.
-    Returns (labels_df, insertions_df, fs)."""
-    os.makedirs(iq_dir, exist_ok=True)
+def run_batch(catalog_path, cfg, iq_dir, max_pairs=0, on_pair=None):
+    """Full Stage 5. Writes example .npy files into iq_dir (None: no files, labels only).
+    Returns (labels_df, insertions_df, fs).
+
+    on_pair: optional function, called once per pair after its examples are cut, as
+    on_pair(pair_id, parts) with the pair's streams as the pipeline holds them (nothing is
+    copied or changed; the output is the same with or without it). parts: "rec_a", "rec_b"
+    (recording ids), "name_a", "name_b" (measurement file names), "a", "b" (the two
+    recordings, as conditioned), "mask_a", "mask_b" (activity masks), "gap_list", "fs",
+    "background" (the stream before our messages), "unrounded" (with our messages, before the
+    12-bit rounding), "final" (what the examples are cut from), "insertions", "rows" (this
+    pair's labels). Used by scripts/check_whole_dataset.py."""
+    if iq_dir is not None:
+        os.makedirs(iq_dir, exist_ok=True)
     catalog = read_catalog(catalog_path).reset_index(drop=True)
     catalog["recording_id"] = recording_ids(catalog)
 
@@ -374,6 +385,7 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
                        cfg, fs)
         # the receiver's ADC rounds the TOTAL once (adc_bits 0 = off): only where our messages
         # were added, on recording A's own codes; every real sample stays as recorded
+        unrounded = injected
         if cfg.adc_bits:
             injected = quantize(injected, cfg.adc_bits,
                                 load_converter(cfg.adc_converter_dir, model_names[i]),
@@ -388,6 +400,12 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
                                       cfg, model_names[i], model_names[j]))
         for r in rows:
             r["rec_a"], r["rec_b"], r["split"] = ra["recording_id"], rb["recording_id"], ra["split"]
+        if on_pair is not None:
+            on_pair(pair_id, {"rec_a": ra["recording_id"], "rec_b": rb["recording_id"],
+                              "name_a": model_names[i], "name_b": model_names[j],
+                              "a": iq1, "b": iq2, "mask_a": m1, "mask_b": m2, "gap_list": gap_list,
+                              "fs": fs, "background": combined, "unrounded": unrounded,
+                              "final": injected, "insertions": insertions, "rows": rows})
         all_rows += rows
         for r in insertions:
             r["source_pair"] = pair_id

@@ -1,0 +1,373 @@
+{
+ "n_examples": 11200,
+ "n_with_message": 724,
+ "n_pairs": 28,
+ "n_recordings_a": 8,
+ "share_with_message_per_quiet_group": [
+  0.05267857142857143,
+  0.06565430995980348,
+  0.07142857142857142,
+  0.06871932173136992,
+  0.06473214285714286
+ ],
+ "code_share_means": {
+  "final": [
+   0.0,
+   3.898809523809517e-08
+  ],
+  "unrounded": [
+   0.0029779886904761923,
+   8.750000000000038e-08
+  ]
+ },
+ "code_share_means_plain_round": [
+  0.0,
+  0.00011904166666666682
+ ],
+ "empty_codes_by_region": {
+  "messages": {
+   "on_empty": 0,
+   "samples": 10010080
+  },
+  "b_region": {
+   "on_empty": 0,
+   "samples": 510066886
+  },
+  "a_own": {
+   "on_empty": 131,
+   "samples": 2839923034
+  }
+ },
+ "w2a": [
+  {
+   "pair": "DJI_Air_2S#1__Parrot_Disco#1",
+   "differ": 0,
+   "checked": 100678520
+  },
+  {
+   "pair": "DJI_Air_2S#1__DJI_Inspire_2#2",
+   "differ": 0,
+   "checked": 107731992
+  },
+  {
+   "pair": "DJI_Air_2S#1__DJI_Mavic_Pro#1",
+   "differ": 0,
+   "checked": 105586646
+  },
+  {
+   "pair": "DJI_Air_2S#1__DJI_Mavic_2#1",
+   "differ": 0,
+   "checked": 107415979
+  },
+  {
+   "pair": "DJI_Air_2S#1__DJI_Mavic_Mini#1",
+   "differ": 0,
+   "checked": 96566966
+  },
+  {
+   "pair": "DJI_Air_2S#1__DJI_Mavic_Mini#2",
+   "differ": 0,
+   "checked": 93917121
+  },
+  {
+   "pair": "DJI_Air_2S#2__Parrot_Disco#1",
+   "differ": 0,
+   "checked": 100664900
+  },
+  {
+   "pair": "DJI_Air_2S#2__DJI_Inspire_2#2",
+   "differ": 0,
+   "checked": 107716372
+  },
+  {
+   "pair": "DJI_Air_2S#2__DJI_Mavic_Pro#1",
+   "differ": 0,
+   "checked": 105573026
+  },
+  {
+   "pair": "DJI_Air_2S#2__DJI_Mavic_2#1",
+   "differ": 0,
+   "checked": 107402359
+  },
+  {
+   "pair": "DJI_Air_2S#2__DJI_Mavic_Mini#1",
+   "differ": 0,
+   "checked": 96596206
+  },
+  {
+   "pair": "DJI_Air_2S#2__DJI_Mavic_Mini#2",
+   "differ": 0,
+   "checked": 93972161
+  },
+  {
+   "pair": "Parrot_Disco#1__DJI_Inspire_2#2",
+   "differ": 0,
+   "checked": 107692252
+  },
+  {
+   "pair": "Parrot_Disco#1__DJI_Mavic_Pro#1",
+   "differ": 0,
+   "checked": 105573026
+  },
+  {
+   "pair": "Parrot_Disco#1__DJI_Mavic_2#1",
+   "differ": 0,
+   "checked": 107319759
+  },
+  {
+   "pair": "Parrot_Disco#1__DJI_Mavic_Mini#1",
+   "differ": 0,
+   "checked": 96635626
+  },
+  {
+   "pair": "Parrot_Disco#1__DJI_Mavic_Mini#2",
+   "differ": 0,
+   "checked": 93942921
+  },
+  {
+   "pair": "Parrot_Disco#2__DJI_Mavic_Pro#2",
+   "differ": 0,
+   "checked": 106552406
+  },
+  {
+   "pair": "DJI_Inspire_2#1__DJI_Mavic_2#2",
+   "differ": 0,
+   "checked": 106307117
+  },
+  {
+   "pair": "DJI_Inspire_2#2__DJI_Mavic_Pro#1",
+   "differ": 0,
+   "checked": 105573536
+  },
+  {
+   "pair": "DJI_Inspire_2#2__DJI_Mavic_2#1",
+   "differ": 0,
+   "checked": 107387250
+  },
+  {
+   "pair": "DJI_Inspire_2#2__DJI_Mavic_Mini#1",
+   "differ": 0,
+   "checked": 96610336
+  },
+  {
+   "pair": "DJI_Inspire_2#2__DJI_Mavic_Mini#2",
+   "differ": 0,
+   "checked": 93960492
+  },
+  {
+   "pair": "DJI_Mavic_Pro#1__DJI_Mavic_2#1",
+   "differ": 0,
+   "checked": 107416489
+  },
+  {
+   "pair": "DJI_Mavic_Pro#1__DJI_Mavic_Mini#1",
+   "differ": 0,
+   "checked": 96610336
+  },
+  {
+   "pair": "DJI_Mavic_Pro#1__DJI_Mavic_Mini#2",
+   "differ": 0,
+   "checked": 93945431
+  },
+  {
+   "pair": "DJI_Mavic_2#1__DJI_Mavic_Mini#1",
+   "differ": 0,
+   "checked": 96623956
+  },
+  {
+   "pair": "DJI_Mavic_2#1__DJI_Mavic_Mini#2",
+   "differ": 0,
+   "checked": 93963147
+  }
+ ],
+ "feature_names": {
+  "iq": [
+   "power_db",
+   "block_p10_db",
+   "block_p50_db",
+   "block_p90_db",
+   "block_sd_db",
+   "busy_share",
+   "p10_over_floor_db",
+   "p50_over_floor_db",
+   "power_over_floor_db",
+   "kurt_i",
+   "kurt_q",
+   "dc_db",
+   "mirror",
+   "band00",
+   "band01",
+   "band02",
+   "band03",
+   "band04",
+   "band05",
+   "band06",
+   "band07",
+   "band08",
+   "band09",
+   "band10",
+   "band11",
+   "band12",
+   "band13",
+   "band14",
+   "band15"
+  ],
+  "code": [
+   "off_grid_share",
+   "empty_code_share"
+  ],
+  "context": [
+   "quiet_share",
+   "n_gaps",
+   "gap_ms_total",
+   "gap_ms_longest",
+   "n_bursts"
+  ]
+ },
+ "W1": {
+  "n": 11200,
+  "n_pos": 724,
+  "n_groups": 28,
+  "auc": 0.4837788682974326,
+  "interval": [
+   0.46665791555653746,
+   0.49904058076958585
+  ],
+  "auc_plain": 0.48934818654161366,
+  "interval_plain": [
+   0.47043238223787515,
+   0.504947891724844
+  ],
+  "null_abs_975": 0.029553712657701927,
+  "delta": 0.059107425315403854
+ },
+ "G": {
+  "g": -0.007993804307240504,
+  "interval": [
+   -0.03353920856720445,
+   0.01581451710208501
+  ],
+  "null_abs_975": 0.04068585008301004,
+  "delta": 0.08137170016602008
+ },
+ "V1_plant": {
+  "n": 11200,
+  "n_pos": 724,
+  "n_groups": 28,
+  "auc": 0.9899254103027061,
+  "interval": [
+   0.9748835905001281,
+   0.9976295068649221
+  ]
+ },
+ "V1_plant_G": {
+  "g": 0.47408836614708916,
+  "interval": [
+   0.45207593438770854,
+   0.4935412346088841
+  ]
+ },
+ "V4a_visible": {
+  "n": 11200,
+  "n_pos": 724,
+  "n_groups": 28,
+  "auc": 0.8923822723446805,
+  "interval": [
+   0.8565992392823156,
+   0.9270335044128049
+  ]
+ },
+ "W3": {
+  "n": 11200,
+  "n_pos": 724,
+  "n_groups": 28,
+  "auc": 0.492521514580024,
+  "interval": [
+   0.4877002293513155,
+   0.49756802880734874
+  ],
+  "null_abs_975": 0.03337033253065674,
+  "delta": 0.06674066506131349
+ },
+ "V4b_unrounded": {
+  "n": 11200,
+  "n_pos": 724,
+  "n_groups": 28,
+  "auc": 1.0,
+  "interval": [
+   1.0,
+   1.0
+  ]
+ },
+ "V4c_plain_round": {
+  "n": 11200,
+  "n_pos": 724,
+  "n_groups": 28,
+  "auc": 0.8545821124422253,
+  "interval": [
+   0.7555387839634591,
+   0.9527512997960975
+  ]
+ },
+ "gap_structure_alone": {
+  "n": 11200,
+  "n_pos": 724,
+  "n_groups": 28,
+  "auc": 0.5156425684384618,
+  "interval": [
+   0.49315217344652296,
+   0.5364533052897393
+  ]
+ },
+ "W2b": {
+  "n": 3004,
+  "n_pos": 1502,
+  "n_groups": 28,
+  "auc": 0.5547392646466939,
+  "interval": [
+   0.5326616861398958,
+   0.5774052044771775
+  ],
+  "null_abs_975": 0.028863019524788047,
+  "delta": 0.05772603904957609
+ },
+ "by_recording_a": {
+  "W1": {
+   "n": 11200,
+   "n_pos": 724,
+   "n_groups": 8,
+   "auc": 0.500644174753759,
+   "interval": [
+    0.4757363248966913,
+    0.5338734457280312
+   ]
+  },
+  "G": {
+   "g": -0.004925886899601051,
+   "interval": [
+    -0.02643661354882317,
+    0.021068639422037294
+   ]
+  },
+  "W3": {
+   "n": 11200,
+   "n_pos": 724,
+   "n_groups": 8,
+   "auc": 0.496117473984208,
+   "interval": [
+    0.49480118240652715,
+    0.5015211452745582
+   ]
+  },
+  "W2b": {
+   "n": 3004,
+   "n_pos": 1502,
+   "n_groups": 8,
+   "auc": 0.49882447016937914,
+   "interval": [
+    0.4833105419192251,
+    0.5146786241938766
+   ]
+  }
+ }
+}
