@@ -1,3 +1,17 @@
+# 2026-12-24 — B6 on the real interference recordings (Member 1)
+
+- Member 4's 36 BLUE / WIFI / BOTH recordings rebuilt from a separate DroneDetect download with his
+  `prepare_b6.py`: his `verify_b6_data.py` evidence is identical for all 36 (three damaged extractions
+  found by the zip CRC and redone first).
+- `measure_bursts.py` on all 48 recordings -> `configs/realism/bursts_b6/` (CLEAN rows reproduce the
+  baseline exactly); notes in `docs/validation/B6_real_interference.md`. Reported, not judged. The
+  activity mask takes in much of the interference (share 0.135 CLEAN -> 0.246 / 0.204 / 0.299), so the
+  outside-mask numbers are lower bounds. Bluetooth shows as more and longer narrow bursts (308 -> 419 /
+  507 per s, median 79 -> 127 / 148 us); Wi-Fi as wide bursts with a small duty outside the mask; the
+  fixed 98 us hops stay the same in every condition.
+
+---
+
 # 2026-12-20 — The drone's own bursts, one by one, for the B3 fading check (Member 1)
 
 - Asked by Member 2 (B3): per recording, the drone's own bursts in time order with their power over
