@@ -1,11 +1,11 @@
-﻿# B6: Real interference data preparation
+﻿# B6: Real interference data preparation and background selection
 
-Owner: Ahmad Milhem (Member 4) | Date: 2026-12-22 |
-Scripts: `scripts/prepare_b6.py`, `scripts/verify_b6_data.py` |
-Numbers: `B6_data_integrity_evidence.csv`
+Owner: Ahmad Milhem (Member 4) | Updated: 2026-12-25 |
+Scripts: `scripts/prepare_b6.py`, `scripts/verify_b6_data.py`, `scripts/validate_b6_background.py` |
+Evidence: `B6_data_integrity_evidence.csv`, `B6_background_integration_evidence.csv`
 
 **The step.** Extend the conditioned CLEAN subset with real BLUE,
-WIFI and BOTH recordings for interference measurements and validation.
+WIFI and BOTH recordings for interference measurements and validation, and enable condition-specific background selection in the scenario pipeline.
 
 ## 1. Data
 
@@ -77,21 +77,13 @@ catalog including CLEAN.
 | Maximum variance | 1.000000180 |
 | Activity fraction range | 0.093410-0.391615 |
 | Integrity checks | 504/504 PASS |
-| Preparation unit tests | 11/11 PASS |
 
 Recording identities, catalog row preservation and conditioned
 filename consistency also passed.
 
 Per-recording results: `B6_data_integrity_evidence.csv`.
 
-## 4. Verdict
-
-**PASS: all 36 recordings prepared and all integrity checks passed.**
-
-This verdict covers data preparation and integrity only.
-Scientific B6 acceptance remains pending.
-
-## 5. Reproducibility
+## 4. Data preparation reproducibility
 
 Extract the recordings specified in section 1 under:
 
@@ -128,66 +120,27 @@ Evidence SHA256:
 
 Environment: Python 3.13.17, NumPy 2.5.5, SciPy 1.18.1.
 
-## 6. Stated limits
+## 5. Background selection
 
-1. The subset is balanced by recording count; representativeness
-   of the full dataset has not been established.
-2. Normalization changes the absolute amplitude scale.
-3. The activity mask may include interference activity and
-   is not a drone-only transmission mask.
-4. Band, floor and burst-statistics measurements are separate
-   from data preparation.
-5. The held-out split requires team coordination.
-6. These integrity checks do not establish V1-V5 acceptance.
-
-## 7. Independent validation
-
-Validator: Mohammad Ghabboun (Member 2).
-
-Independent reproduction and sign-off: PENDING.
-
-
-## 8. Background selection and pipeline integration
-
-### Implementation
-
-The B6 background selector is implemented in
-`src/swarmrf/scenario/background.py`.
-
-An empty condition preserves the original catalog.
-The conditions `clean`, `blue`, `wifi` and `both`
-select only the corresponding recording subset.
+The selector in `src/swarmrf/scenario/background.py`
+preserves the original catalog when no condition is specified.
+The conditions `clean`, `blue`, `wifi` and `both` select
+only the corresponding recording subset.
 
 Unsupported conditions, missing condition columns and
 unavailable subsets are rejected explicitly.
 The original catalog is not modified.
 
-The B6 entry was removed from the skeleton's NOT_BUILT
-registry and replaced by dedicated known-truth tests.
+Selection was verified against the combined real catalog,
+including condition membership, recording counts, drone
+coverage and conditioned file availability.
 
-### Validation results
+## 6. Pipeline integration
 
-| Check | Result |
-|---|---|
-| B6 background selection tests | 10/10 PASS |
-| B6 data preparation tests | 11/11 PASS |
-| Scenario skeleton tests | 29/29 PASS |
-| Combined targeted regression | 50/50 PASS |
-| Real catalog selection | PASS |
-| Original catalog preservation | PASS |
-| Real pipeline integration | 4/4 PASS |
-
-The combined targeted regression completed in 4.98 seconds.
-
-The combined catalog contains 48 recordings, with 12
-recordings and six drone models per condition.
-All selected recording paths exist.
-
-### Real pipeline integration
-
-The integration check used seed 2027, one recording pair
-per condition, both_real background, fixed message power,
-no additional noise, no receiver flaws and no ADC rounding.
+The integration check used seed 2027, one training recording
+pair per condition, `both_real` background mode, fixed SNR
+mode, no additional noise, no receiver flaws and no ADC
+rounding.
 
 Actual recording paths were monitored during loading
 to verify that the pipeline used the requested subset.
@@ -207,33 +160,74 @@ Evidence: `B6_background_integration_evidence.csv`
 Evidence SHA256:
 `0313C06902B0A1E39674A52DB07FE1657E5E3FFDD8286B836F2BAEE81AD5F6CE`
 
+The standalone validation was repeated on 25 December 2026
+at commit `494a628`. All four conditions passed and the
+reproduced evidence CSV matched the original byte-for-byte.
+
 ### Reproduction
 
-From the repository root, with the project environment active:
-
-    python -m pytest tests/test_b6_background.py tests/test_prepare_b6.py tests/test_scenario_skeleton.py -q
+From the repository root:
 
     python -m scripts.validate_b6_background --catalog PATH_TO_CATALOG --out NEW_OUTPUT_DIRECTORY
 
 Use the combined `corpus_catalog_all.csv` generated by
 the B6 preparation script.
 
-The integration results were obtained from the original
-local execution. The equivalent standalone validation
-script is provided for independent reproduction; its
-full execution remains pending.
+## 7. Software validation
 
-### Verdict and limitations
+| Check | Result |
+|---|---|
+| Data preparation unit tests | 11/11 PASS |
+| Background selection unit tests | 10/10 PASS |
+| Scenario skeleton tests | 29/29 PASS |
+| Combined targeted tests | 50/50 PASS |
+| Real catalog selection | PASS |
+| Self-check runner compatibility | 21/21 PASS |
+| Full regression suite | 989 passed, 1 skipped |
 
-Background selection and functional pipeline integration: PASS.
+The full regression suite completed with exit code 0
+on 25 December 2026 at commit `494a628`.
 
-The integration check covers one training recording pair
-per condition and uses both_real background mode to isolate
-B6 from measurement-dependent realism layers.
+The skipped test in `tests/test_realism_skeleton.py`
+had an empty parameter set.
 
-It does not establish held-out interference statistics,
-corpus-wide representativeness or full V1-V5 acceptance.
-Scientific B6 validation remains linked to Member 1's
-burst-statistics measurements.
+Runner compatibility was verified against the B6 checkout
+using the separate runner worktree. The runner update is
+recorded in commit `2025901`.
 
-Independent validation by Member 2: PENDING.
+### Reproduction
+
+    python -m pytest tests/test_b6_background.py tests/test_prepare_b6.py tests/test_scenario_skeleton.py -q
+
+    python -m pytest -q --tb=short -rs
+
+## 8. Limitations
+
+1. The subset is balanced by recording count; representativeness
+   of the full dataset has not been established.
+2. Matching run IDs do not establish experimentally paired
+   conditions.
+3. Normalization changes the absolute amplitude scale.
+4. The activity mask may include interference activity and
+   is not a drone-only transmission mask.
+5. Band, floor and burst-statistics measurements are separate
+   from data preparation.
+6. Pipeline integration covers one training pair per condition.
+   Held-out validation requires team coordination.
+7. Evidence reproducibility establishes identical recorded
+   results, not sample-by-sample IQ equivalence.
+8. These checks do not establish full V1-V5 acceptance.
+
+## 9. Verdict and independent validation
+
+- Data preparation and integrity: PASS (504/504 checks).
+- Background selection and functional integration: PASS.
+- Software regression: PASS.
+- Scientific B6 acceptance: PENDING.
+
+Scientific acceptance remains linked to Member 1's
+interference measurements and held-out validation.
+
+Validator: Mohammad Ghabboun (Member 2).
+
+Independent reproduction and sign-off: PENDING.
