@@ -1,0 +1,166 @@
+{
+ "commit": "1ac9afc",
+ "uncommitted_changes": false,
+ "seed": 20261224,
+ "results": {
+  "B4-a": {
+   "worst_error": 2.220446049250313e-16,
+   "draws": 10000,
+   "pass": true
+  },
+  "B4-b": {
+   "rows": [
+    {
+     "k_db": 10.0,
+     "set_ns": 10.0,
+     "min_ns": 9.608445912352908,
+     "median_ns": 10.007931517836557,
+     "max_ns": 10.343566075961377,
+     "n": 200,
+     "share_ok": 1.0,
+     "pass": true
+    },
+    {
+     "k_db": 10.0,
+     "set_ns": 30.0,
+     "min_ns": 29.998774207394565,
+     "median_ns": 29.999983830055093,
+     "max_ns": 30.001073770654468,
+     "n": 200,
+     "share_ok": 1.0,
+     "pass": true
+    },
+    {
+     "k_db": 10.0,
+     "set_ns": 50.0,
+     "min_ns": 49.999235415111016,
+     "median_ns": 50.000002483500694,
+     "max_ns": 50.00015570837183,
+     "n": 200,
+     "share_ok": 1.0,
+     "pass": true
+    },
+    {
+     "k_db": 10.0,
+     "set_ns": 100.0,
+     "min_ns": 99.999977684713,
+     "median_ns": 99.99999997184406,
+     "max_ns": 100.00002519701896,
+     "n": 200,
+     "share_ok": 1.0,
+     "pass": true
+    },
+    {
+     "k_db": 10.0,
+     "set_ns": 150.0,
+     "min_ns": 149.99999660458354,
+     "median_ns": 150.00000003355404,
+     "max_ns": 150.00000205130107,
+     "n": 200,
+     "share_ok": 1.0,
+     "pass": true
+    },
+    {
+     "k_db": 15.0,
+     "set_ns": 10.0,
+     "min_ns": 9.986240926447266,
+     "median_ns": 9.999848086063068,
+     "max_ns": 10.01080523250907,
+     "n": 200,
+     "share_ok": 1.0,
+     "pass": true
+    },
+    {
+     "k_db": 15.0,
+     "set_ns": 30.0,
+     "min_ns": 29.999655403835348,
+     "median_ns": 30.000000028419425,
+     "max_ns": 30.00010405131379,
+     "n": 200,
+     "share_ok": 1.0,
+     "pass": true
+    },
+    {
+     "k_db": 15.0,
+     "set_ns": 50.0,
+     "min_ns": 49.99997953416296,
+     "median_ns": 49.999999920524075,
+     "max_ns": 50.000065650328196,
+     "n": 200,
+     "share_ok": 1.0,
+     "pass": true
+    },
+    {
+     "k_db": 15.0,
+     "set_ns": 100.0,
+     "min_ns": 99.99999821955412,
+     "median_ns": 100.0000000071237,
+     "max_ns": 100.00000218906357,
+     "n": 200,
+     "share_ok": 1.0,
+     "pass": true
+    },
+    {
+     "k_db": 15.0,
+     "set_ns": 150.0,
+     "min_ns": 149.99999675825484,
+     "median_ns": 150.0000000175138,
+     "max_ns": 150.00000314755096,
+     "n": 200,
+     "share_ok": 1.0,
+     "pass": true
+    }
+   ],
+   "pass": true
+  },
+  "B4-g": {
+   "rows": [
+    {
+     "set_ns": 10.0,
+     "measured_ns": 2.148758896624823e-12,
+     "rule_passes": false
+    },
+    {
+     "set_ns": 30.0,
+     "measured_ns": 2.148758896624823e-12,
+     "rule_passes": false
+    },
+    {
+     "set_ns": 50.0,
+     "measured_ns": 2.148758896624823e-12,
+     "rule_passes": false
+    },
+    {
+     "set_ns": 100.0,
+     "measured_ns": 2.148758896624823e-12,
+     "rule_passes": false
+    },
+    {
+     "set_ns": 150.0,
+     "measured_ns": 2.148758896624823e-12,
+     "rule_passes": false
+    }
+   ],
+   "pass": true
+  },
+  "B4-c": {
+   "worst_error_samples": 1.5652267693067046e-07,
+   "pass": true
+  },
+  "B4-d": {
+   "worst_error": 1.0934637366099014e-15,
+   "pass": true
+  },
+  "B4-e": {
+   "worst_change_db": 7.074493624683532e-09,
+   "messages": 10000,
+   "pass": true
+  },
+  "B4-h": {
+   "off_bit_identical": true,
+   "on_changes_only_the_shape": true,
+   "pass": true
+  }
+ },
+ "verdict": "PASS"
+}
