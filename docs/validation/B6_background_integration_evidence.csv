@@ -1,0 +1,5 @@
+condition,recording_a,recording_b,examples,fs_hz,status
+clean,AIR_0010_00_conditioned.npz,DIS_0010_00_conditioned.npz,400,60000000,PASS
+blue,AIR_0110_00_conditioned.npz,DIS_0110_00_conditioned.npz,400,60000000,PASS
+wifi,AIR_1010_00_conditioned.npz,DIS_1010_00_conditioned.npz,400,60000000,PASS
+both,AIR_1110_00_conditioned.npz,DIS_1110_00_conditioned.npz,400,60000000,PASS

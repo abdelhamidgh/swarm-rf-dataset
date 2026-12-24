@@ -67,7 +67,6 @@ NOT_BUILT = {
     "a2a_snr_db (Member 3)": lambda: loss.a2a_snr_db(50.0, Config()),
     "echo_taps (Member 2)": lambda: fading.echo_taps(Config(echoes="two_ray"), np.random.default_rng(0), 60e6),
     "raise_floor (Member 2)": lambda: extra_noise.raise_floor(_pkt(), 3.0, 1e-3, "awgn", np.random.default_rng(0)),
-    "select_background (Member 4)": lambda: background.select_background(pd.DataFrame(), "blue"),
     "burst_statistics (Member 1)": lambda: measure.burst_statistics(np.zeros(10), np.zeros(10, bool), 60e6),
 }
 
