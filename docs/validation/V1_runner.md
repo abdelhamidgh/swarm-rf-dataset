@@ -1,4 +1,4 @@
-# Phase A - V1 Validation Runner
+# Phase A and Phase B - Validation Self-check Runner
 
 ## Owner
 
@@ -6,8 +6,9 @@ Member 4 - Ahmad Milhem
 
 ## Implementation status
 
-The V1 validation runner is implemented and locally tested.
-Full Phase A V1 acceptance remains unconfirmed.
+The validation runner supports Phase A, Phase B and combined execution.
+Local implementation and regression testing are complete for the current scope.
+Full V1 acceptance and independent validation remain pending.
 
 ## Usage
 
@@ -210,3 +211,136 @@ Isolated broken-build integration: PASS.
 
 Full V1 acceptance remains unresolved pending the outstanding
 component and integration checks listed above.
+
+
+## Phase B integration - 2026-12-24
+
+### Execution modes
+
+The runner supports three execution modes:
+
+| Mode | Scope |
+|---|---|
+| `A` | Existing Phase A checks and evidence validation |
+| `B` | Phase B component and scenario integration tests |
+| `all` | Combined Phase A and Phase B checks |
+
+Phase A remains the default mode for backward compatibility.
+
+Run Phase B component checks:
+
+    python -m scripts.run_v1_checks --phase B --out REPORT_JSON
+
+Run combined checks:
+
+    python -m scripts.run_v1_checks --phase all --dataset DATASET_DIR --catalog CATALOG_CSV --a0-work A0_WORK --a4-work A4_WORK --a5-work A5_WORK --a6-work A6_WORK --a3-catalog A3_CATALOG --out REPORT_JSON
+
+Phase A and combined execution require a dataset and catalog.
+Phase B component checks do not require a generated dataset.
+
+### Result handling
+
+- PASS: all checks in the selected scope completed successfully.
+- FAIL: at least one check failed.
+- BLOCKED: required inputs or tests are unavailable, or execution
+  cannot establish a successful result.
+
+FAIL takes precedence over BLOCKED, which takes precedence over PASS.
+Empty check collections cannot produce PASS.
+
+Execution errors and invalid pytest reports are recorded without
+preventing subsequent component checks from running.
+
+Combined reports include separate Phase A and Phase B statuses.
+Component test success does not establish full V1 acceptance.
+
+### Phase B component results
+
+Integration baseline: phaseB commit `06f761a`.
+
+| Component | Status | Result |
+|---|---|---|
+| B1 Distance | BLOCKED | Test file unavailable |
+| B2 Shadowing | BLOCKED | Test file unavailable |
+| B3 Fading | PASS | 11 tests passed |
+| B4 Echoes | PASS | 19 tests passed |
+| B5 Extra noise | BLOCKED | Test file unavailable |
+| B6 Data preparation | BLOCKED | Test file unavailable |
+| B6 Measurements | BLOCKED | Required test files unavailable |
+| B8 Packet loss | BLOCKED | Test file unavailable |
+| Scenario integration | PASS | 30 tests passed |
+
+Overall Phase B status: BLOCKED (exit code 2).
+
+All 60 available component tests passed. The six blocked groups
+require the corresponding component tests to be integrated.
+B7 is deferred and is not included in the runner.
+
+### Regression results
+
+| Check | Result |
+|---|---|
+| Runner and audit regression tests | 108 passed |
+| Full repository regression suite | 1077 passed, 1 skipped |
+| Loudness and A5 insertion tests | 61 passed |
+
+The full regression suite completed in 1437.20 seconds.
+The skipped test used an empty parameter set in
+`tests/test_realism_skeleton.py`.
+
+The targeted regression tests were rerun successfully after
+the final whitespace and audit report scope updates.
+
+### Saved IQ grid validation
+
+A separate diagnostic dataset was generated using real conditioned
+recordings and recording-specific converter measurements.
+
+| Parameter | Value |
+|---|---|
+| Seed | 2027 |
+| Recording pair | AIR#1__DIS#1 |
+| Background mode | one_real |
+| Noise type | none |
+| ADC bits | 12 |
+| Receiver flaws applied | No |
+| Generated examples | 400 |
+| Detected gaps | 577 |
+| Inserted messages | 229 |
+
+| Grid check | Result |
+|---|---|
+| Files checked | 400 |
+| Files passed | 400 |
+| Files failed | 0 |
+| Extra files | 0 |
+| Exit code | 0 |
+
+Saved IQ grid validation: PASS.
+
+The build requires valid per-recording noise floor measurements.
+Measurement JSON files must be readable as UTF-8 without a BOM.
+The UTF-8 copies used for this build were verified to have
+identical parsed content to all 12 original measurement files.
+
+This diagnostic build verifies the saved-output grid check
+on one recording pair. It is not a held-out dataset and does
+not establish corpus-wide ADC acceptance.
+
+### Current verdict and limitations
+
+The Phase A and Phase B self-check runner is locally implemented
+and regression tested.
+
+The historical Phase A full-run evidence remains unchanged.
+The previously failing loudness tests and unavailable A5 tests
+were checked successfully on the current integration baseline.
+
+A complete Phase A evidence run has not been repeated.
+Combined-mode status handling has been regression tested,
+but a complete combined evidence run remains pending.
+
+Phase B component checks must be repeated after the remaining
+component tests are integrated.
+
+Full V1 acceptance and independent validation remain pending.

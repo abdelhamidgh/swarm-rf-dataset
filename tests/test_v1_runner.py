@@ -1131,3 +1131,190 @@ def test_a6_evidence_statuses(tmp_path, case, expected):
     result = check_a6_evidence(tmp_path)
     assert result["status"] == expected
     assert result["official"] is False
+
+
+# Phase B self-check runner regression tests
+
+import pytest
+
+
+@pytest.mark.parametrize(
+    "statuses, expected",
+    [
+        (["PASS", "PASS"], "PASS"),
+        (["PASS", "BLOCKED"], "BLOCKED"),
+        (["FAIL", "BLOCKED"], "FAIL"),
+        (["PASS", "FAIL"], "FAIL"),
+        ([], "BLOCKED"),
+    ],
+)
+def test_phase_b_summary_status(statuses, expected):
+    from scripts.run_v1_checks import summarize_status
+
+    checks = {
+        str(i): {"status": status}
+        for i, status in enumerate(statuses)
+    }
+
+    assert summarize_status(checks) == expected
+
+
+@pytest.mark.parametrize(
+    "status, expected_exit, expected_gate",
+    [
+        ("PASS", 0, "BLOCKED"),
+        ("FAIL", 1, "FAIL"),
+        ("BLOCKED", 2, "BLOCKED"),
+    ],
+)
+def test_phase_b_cli_report(
+    tmp_path, monkeypatch, status, expected_exit, expected_gate
+):
+    import json
+    import sys
+    from scripts import run_v1_checks as runner
+
+    out = tmp_path / "reports" / "phase_b.json"
+    calls = []
+
+    def fake_checks(root=None, phase="A"):
+        calls.append(phase)
+        return {"B3_fading": {"status": status}}
+
+    monkeypatch.setattr(runner, "run_unit_checks", fake_checks)
+    monkeypatch.setattr(
+        sys, "argv",
+        ["runner", "--phase", "B", "--out", str(out)]
+    )
+
+    assert runner.main() == expected_exit
+    assert calls == ["B"]
+
+    report = json.loads(out.read_text(encoding="utf-8"))
+
+    assert report["phase"] == "B"
+    assert report["status"] == status
+    assert report["checks"]["B3_fading"]["status"] == status
+    assert report["v1_gate"]["status"] == expected_gate
+
+
+@pytest.mark.parametrize("phase", ["A", "all"])
+def test_phase_a_inputs_remain_required(
+    tmp_path, monkeypatch, phase
+):
+    import sys
+    from scripts import run_v1_checks as runner
+
+    monkeypatch.setattr(
+        sys, "argv",
+        ["runner", "--phase", phase,
+         "--out", str(tmp_path / "report.json")]
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        runner.main()
+
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "a_status, b_status, expected, expected_exit",
+    [
+        ("PASS", "PASS", "PASS", 0),
+        ("PASS", "BLOCKED", "BLOCKED", 2),
+        ("PASS", "FAIL", "FAIL", 1),
+        ("BLOCKED", "PASS", "BLOCKED", 2),
+        ("BLOCKED", "BLOCKED", "BLOCKED", 2),
+        ("BLOCKED", "FAIL", "FAIL", 1),
+        ("FAIL", "PASS", "FAIL", 1),
+        ("FAIL", "BLOCKED", "FAIL", 1),
+        ("FAIL", "FAIL", "FAIL", 1),
+    ],
+)
+def test_combined_phase_report(
+    converter_build, monkeypatch, mock_validation_checks,
+    a_status, b_status, expected, expected_exit
+):
+    import json
+    import sys
+    from scripts import run_v1_checks as runner
+
+    dataset, catalog = converter_build
+    out = dataset / "combined_report.json"
+    calls = []
+
+    def fake_checks(root=None, phase="A"):
+        calls.append(phase)
+        if phase == "A":
+            return {"A1_background": {"status": a_status}}
+        return {"B3_fading": {"status": b_status}}
+
+    monkeypatch.setattr(runner, "run_unit_checks", fake_checks)
+
+    monkeypatch.setattr(sys, "argv", [
+        "run_v1_checks.py",
+        "--phase", "all",
+        "--dataset", str(dataset),
+        "--catalog", str(catalog),
+        "--a0-work", str(dataset),
+        "--a4-work", str(dataset),
+        "--a5-work", str(dataset),
+        "--a6-work", str(dataset),
+        "--a3-catalog", str(catalog),
+        "--out", str(out),
+    ])
+
+    assert runner.main() == expected_exit
+    assert calls == ["A", "B"]
+
+    report = json.loads(out.read_text(encoding="utf-8"))
+
+    assert report["phase"] == "all"
+    assert report["phase_a_status"] == a_status
+    assert report["phase_b_status"] == b_status
+    assert report["status"] == expected
+    assert report["checks"]["A1_background"]["status"] == a_status
+    assert report["checks"]["B3_fading"]["status"] == b_status
+    assert report["checks"]["build_adc_grid"]["status"] == "PASS"
+    assert report["v1_gate"]["status"] == (
+        "FAIL" if expected == "FAIL" else "BLOCKED"
+    )
+
+@pytest.mark.parametrize("failure", ["subprocess", "xml"])
+def test_component_runner_execution_errors(tmp_path, monkeypatch, failure):
+    import subprocess
+    from pathlib import Path
+
+    tests = tmp_path / "tests"
+    tests.mkdir()
+
+    for name in ("test_background.py", "test_loudness.py"):
+        (tests / name).write_text(
+            "def test_ok():\n    assert True\n",
+            encoding="utf-8",
+        )
+
+    def fake_run(cmd, **kwargs):
+        report = Path(cmd[cmd.index("--junitxml") + 1])
+
+        if "tests/test_background.py" in cmd:
+            if failure == "subprocess":
+                raise OSError("Simulated execution failure")
+            report.write_text("<invalid", encoding="utf-8")
+        else:
+            report.write_text(
+                '<testsuite tests="1" failures="0" errors="0" skipped="0"/>',
+                encoding="utf-8",
+            )
+
+        return subprocess.CompletedProcess(
+            cmd, 0, stdout="", stderr=""
+        )
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    results = run_unit_checks(root=tmp_path)
+
+    assert results["A1_background"]["status"] == "BLOCKED"
+    assert results["A2_loudness"]["status"] == "PASS"
+    assert results["A2_loudness"]["passed"] == 1

@@ -138,3 +138,42 @@ def test_failed_rerun_removes_old_pass(replay_case):
         run_audit(replay_case)
 
     assert not report.exists()
+
+@pytest.mark.parametrize("settings", [
+    {"distance_model": "free_space"},
+    {"shadow_sigma_db": 4.0},
+    {"fading": "rician"},
+    {"echoes": "two_ray"},
+    {"extra_noise_db": 3.0},
+    {"background_condition": "blue"},
+    {"loss_model": "a2a_qpsk", "traffic_mode": "simulated"},
+])
+def test_phase_b_uses_advanced_audit(tmp_path, monkeypatch, settings):
+    from scripts import check_clean_dataset as audit_module
+    from dataclasses import asdict
+
+    cfg = Config(**settings)
+
+    metadata = {"config": asdict(cfg)}
+
+    (tmp_path / "metadata.json").write_text(
+        json.dumps(metadata), encoding="utf-8"
+    )
+
+    calls = []
+
+    def fake_advanced(catalog, outdir, metadata, cfg):
+        calls.append(cfg)
+        return {"status": "PASS"}
+
+    monkeypatch.setattr(
+        audit_module, "audit_advanced", fake_advanced
+    )
+
+    result = audit_module.audit("unused.csv", tmp_path)
+
+    assert result["status"] == "PASS"
+    assert len(calls) == 1
+
+    for key, value in settings.items():
+        assert getattr(calls[0], key) == value

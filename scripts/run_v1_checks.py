@@ -105,8 +105,8 @@ def check_dataset_quantization(iq_dir, bits=12, full_scale=1.0):
     }
 
 
-def run_unit_checks(root=None):
-    """Run Phase A component tests and collect structured results."""
+def run_unit_checks(root=None, phase="A"):
+    """Run component tests for the selected phase and collect results."""
     import subprocess
     import sys
     import tempfile
@@ -127,6 +127,24 @@ def run_unit_checks(root=None):
         "A6_quantization": ["tests/test_quantize.py"],
     }
 
+    if phase == "B":
+        components = {
+            "B1_distance": ["tests/test_b1_distance.py"],
+            "B2_shadowing": ["tests/test_b2_shadowing.py"],
+            "B3_fading": ["tests/test_b3_fading.py"],
+            "B4_echoes": ["tests/test_b4_echoes.py"],
+            "B5_extra_noise": ["tests/test_b5_extra_noise.py"],
+            "B6_data_preparation": ["tests/test_prepare_b6.py"],
+            "B6_measurements": [
+                "tests/test_burst_statistics.py",
+                "tests/test_own_bursts.py",
+            ],
+            "B8_packet_loss": ["tests/test_b8_loss.py"],
+            "B_scenario_integration": ["tests/test_scenario_skeleton.py"],
+        }
+    elif phase != "A":
+        raise ValueError(f"Unsupported phase: {phase}")
+
     results = {}
 
     for name, paths in components.items():
@@ -143,16 +161,27 @@ def run_unit_checks(root=None):
         with tempfile.TemporaryDirectory() as temp:
             report = Path(temp) / "pytest.xml"
 
-            run = subprocess.run(
-                [
-                    sys.executable, "-m", "pytest",
-                    *paths, "-q", "--tb=short", "-rs",
-                    "--junitxml", str(report),
-                ],
-                cwd=root,
-                capture_output=True,
-                text=True,
-            )
+            try:
+                run = subprocess.run(
+                    [
+                        sys.executable, "-m", "pytest",
+                        *paths, "-q", "--tb=short", "-rs",
+                        "--junitxml", str(report),
+                    ],
+                    cwd=root,
+                    capture_output=True,
+                    text=True,
+                )
+            except (OSError, subprocess.SubprocessError) as exc:
+                results[name] = {
+                    "status": "BLOCKED",
+                    "scope": "component_tests",
+                    "reason": "Test execution could not complete",
+                    "error_type": type(exc).__name__,
+                    "detail": str(exc),
+                    "test_files": paths,
+                }
+                continue
 
             counts = {
                 "tests": 0,
@@ -163,7 +192,19 @@ def run_unit_checks(root=None):
             }
 
             if report.is_file():
-                tree = ET.parse(report)
+                try:
+                    tree = ET.parse(report)
+                except (ET.ParseError, OSError) as exc:
+                    results[name] = {
+                        "status": "FAIL" if run.returncode == 1 else "BLOCKED",
+                        "scope": "component_tests",
+                        "reason": "Invalid or unreadable pytest report",
+                        "error_type": type(exc).__name__,
+                        "detail": str(exc),
+                        "exit_code": run.returncode,
+                        "test_files": paths,
+                    }
+                    continue
                 for suite in tree.iter("testsuite"):
                     for key, attr in (
                         ("tests", "tests"),
@@ -1126,12 +1167,48 @@ def check_a6_evidence(work):
         return result("FAIL", f"Invalid A6 evidence: {exc}")
 
 
+def summarize_status(checks):
+    """Return the overall status without hiding failures or blocked checks."""
+    statuses = [result["status"] for result in checks.values()]
+    if "FAIL" in statuses:
+        return "FAIL"
+    if not statuses or any(status != "PASS" for status in statuses):
+        return "BLOCKED"
+    return "PASS"
+
+
+def write_phase_b_report(checks, out):
+    """Report Phase B component checks separately from scientific acceptance."""
+    overall = summarize_status(checks)
+    report = {
+        "scope": "Phase B component self-checks",
+        "phase": "B",
+        "checks": checks,
+        "status": overall,
+        "v1_gate": {
+            "status": "FAIL" if overall == "FAIL" else "BLOCKED",
+            "reason": "Component tests do not establish full V1 acceptance",
+        },
+    }
+
+    for name, result in checks.items():
+        print(f"{name}: {result['status']}")
+
+    print("Overall:", overall)
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print("Report:", out)
+    return {"PASS": 0, "FAIL": 1, "BLOCKED": 2}[overall]
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Phase A V1 validation runner"
+        description="Phase A and Phase B self-check runner"
     )
-    parser.add_argument("--dataset", required=True)
-    parser.add_argument("--catalog", required=True)
+    parser.add_argument("--phase", choices=["A", "B", "all"], default="A")
+    parser.add_argument("--dataset")
+    parser.add_argument("--catalog")
     parser.add_argument("--a0-work", default=None)
     parser.add_argument("--a4-work", default=None)
     parser.add_argument("--a5-work", default=None)
@@ -1139,6 +1216,14 @@ def main():
     parser.add_argument("--out", required=True)
     parser.add_argument("--a3-catalog", default=None)
     args = parser.parse_args()
+
+    if args.phase == "B":
+        return write_phase_b_report(
+            run_unit_checks(phase="B"), args.out
+        )
+
+    if not args.dataset or not args.catalog:
+        parser.error("--dataset and --catalog are required for Phase A")
 
     checks = run_unit_checks()
 
@@ -1243,14 +1328,12 @@ def main():
             "error_type": type(exc).__name__,
         }
 
-    statuses = [r["status"] for r in checks.values()]
+    phase_a_status = summarize_status(checks)
 
-    if "FAIL" in statuses:
-        overall = "FAIL"
-    elif "BLOCKED" in statuses:
-        overall = "BLOCKED"
-    else:
-        overall = "PASS"
+    if args.phase == "all":
+        checks.update(run_unit_checks(phase="B"))
+
+    overall = summarize_status(checks)
 
     report = {
         "scope": "Preliminary Phase A component tests and saved IQ grid",
@@ -1263,6 +1346,15 @@ def main():
         "checks": checks,
         "status": overall,
     }
+
+    if args.phase == "all":
+        report["scope"] = "Phase A checks and Phase B component self-checks"
+        report["phase"] = "all"
+        report["phase_a_status"] = phase_a_status
+        report["phase_b_status"] = summarize_status({
+            name: result for name, result in checks.items()
+            if name.startswith("B")
+        })
 
     for name, result in checks.items():
         print(f"{name}: {result['status']}")

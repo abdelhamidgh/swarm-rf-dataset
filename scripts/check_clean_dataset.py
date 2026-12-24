@@ -75,7 +75,7 @@ def audit_advanced(catalog_path, outdir, metadata, cfg):
         "status": "PASS",
         "pairs": metadata["n_source_pairs"],
         "examples": len(labels),
-        "scope": "Advanced Phase A deterministic replay",
+        "scope": "Advanced dataset deterministic replay",
         "limitation": "Replay consistency, not independent physical validation"
     }
     (outdir / "clean_checks.json").write_text(
@@ -93,8 +93,13 @@ def audit(catalog_path, outdir):
     if not __debug__:
         raise RuntimeError("Audit requires Python without -O")
 
+    from swarmrf.scenario.channel import channel_active
+
     if (cfg.adc_bits or cfg.noise_type != "none"
-            or cfg.traffic_mode == "simulated"):
+            or cfg.traffic_mode == "simulated"
+            or channel_active(cfg)
+            or cfg.extra_noise_db
+            or cfg.background_condition):
         return audit_advanced(catalog_path, outdir, metadata, cfg)
 
     labels = pd.read_csv(outdir / "labels.csv", keep_default_na=False)
