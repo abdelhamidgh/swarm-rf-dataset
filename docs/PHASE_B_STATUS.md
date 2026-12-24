@@ -6,3 +6,4 @@ without a status line is handed to another member. Validators add their sign-off
 | Date | Member | Done | Doing | Blocked by |
 |---|---|---|---|---|
 | 19 Dec | Abdelhamid (M3) | Phase B skeleton PR (scenario/ files, settings, labels, status page) | — | — |
+| 22 Dec | Mohammad G. (M2) | B4 echoes built (pass rules first); B3 / B5 pass rules drafted | B5 extra noise, B3 fading | Abdelhamid's sign-off |
