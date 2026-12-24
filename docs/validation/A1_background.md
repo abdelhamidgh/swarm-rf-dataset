@@ -590,3 +590,7 @@ The scientific noise-shape conclusion remains INCONCLUSIVE
 because only one of six AWGN negative controls was detected.
 
 Independent reproduction and reviewer sign-off remain pending.
+
+## Independent validation
+
+Validated by Mohammad Ghabboun, 2026-12-22, commit f5fedda, reproduced: yes. Clean checkout on my own machine with the committed scripts and seed (prepare_a1, validate_background, validate_a1_noise_shape): all A1 and noise-shape values identical to the committed evidence; 36 of 36 tests passed; pass rules committed before the run (git dates); main formula (`spectral_distance`, `compare`) read. Noise-shape conclusion stays INCONCLUSIVE (1 of 6 white-noise controls detected), stated as a limit.
