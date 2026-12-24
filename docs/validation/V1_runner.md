@@ -288,8 +288,7 @@ The full regression suite completed in 1437.20 seconds.
 The skipped test used an empty parameter set in
 `tests/test_realism_skeleton.py`.
 
-The targeted regression tests were rerun successfully after
-the final whitespace and audit report scope updates.
+All 108 targeted regression tests passed after the final runner and audit updates.
 
 ### Saved IQ grid validation
 
