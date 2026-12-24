@@ -19,8 +19,14 @@ ECHO_DELAY_RATIO = (1.5, 3.0)        # second echo's delay / first echo's delay,
 
 
 def rician_gain(k_db, rng):
-    """One complex Rician gain with E|h|^2 = 1."""
-    not_built("rician_gain", "Member 2")
+    """One complex Rician gain with E|h|^2 = 1: a steady direct part with power K / (K + 1) and a
+    random phase, plus a normal scattered part with power 1 / (K + 1). K = 10^(k_db / 10)."""
+    if not np.isfinite(k_db):
+        raise ValueError(f"rician_k_db must be a number (dB), got {k_db!r}")
+    k = 10.0 ** (k_db / 10.0)
+    scattered = complex(rng.standard_normal(), rng.standard_normal()) * np.sqrt(0.5 / (k + 1.0))
+    theta = rng.uniform(0.0, 2.0 * np.pi)
+    return complex(np.exp(1j * theta) * (np.sqrt(k / (k + 1.0)) + scattered))
 
 
 def delay_spread(delays, gains):
