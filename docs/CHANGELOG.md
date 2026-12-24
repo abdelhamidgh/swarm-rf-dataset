@@ -1,3 +1,23 @@
+# 2026-12-24 — Whole-dataset checks v2: frozen run, and the W2b diagnosis (Member 1)
+
+- v2 frozen run (rules 3726186, before the run; 28 pairs, traffic_mode simulated, 724 of 11200
+  examples with a message): 45 of 46 rows as required. W1 0.484 PASS, G -0.008 PASS (W1's
+  placement failure is gone), W2a 0 changed samples in all 28 pairs, W3 0.493, V1 caught by W1
+  (0.990) and by G (+0.474), V4a 0.892, V4b 1.000. FAIL: W2b 0.555 (0.533-0.577) vs 0.5 +- 0.058.
+  Reported: V4c 0.855 (W3 does catch rounding without the code table); the 131 empty-code samples
+  are all A's own samples (0 in our messages, 0 in B's region); grouped by recording A: W1 0.501,
+  G -0.005, W2b 0.499, W3 0.496. Report kept as committed.
+- `scripts/diagnose_w2b.py` (exploratory, written after the FAIL; nothing judged; 4 tests). The
+  first idea (burst tails vs the quiet before a burst) is NOT supported: matching on the side of a
+  burst as well makes it larger (0.729), and grouped by recording A it is 0.563 (0.490-0.630). The
+  windows before our messages carry it (0.584; after them 0.512); 71% of them sit just after a
+  burst (far windows in v2: 19%). The near windows are outside every burst and every message, so
+  W2a shows they are recording A's samples bit for bit: W2b sees WHERE messages start (they wait
+  for the channel and start as a gap opens), not anything we added. Open for the team (see #49).
+  Results: `docs/validation/whole_dataset_w2b_diagnosis.md`.
+
+---
+
 # 2026-12-22 — Whole-dataset shortcut checks v2: messages placed by time, G judged (Member 1)
 
 - Decided on #49 after v1's W1 FAIL (placement, see whole_dataset_w1_diagnosis.md): Member 3 and
