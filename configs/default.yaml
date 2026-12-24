@@ -70,6 +70,7 @@ shadow_decorr_s: 1.0
 fading: "off"                 # B3: off | rician
 rician_k_db: 10.0
 echoes: "off"                 # B4: off | two_ray | taps
+echo_delay_spread_ns: 30.0    # B4: RMS delay spread of all paths, the direct one included (ns)
 extra_noise_db: 0.0           # B5: floor rise of the whole signal (0 = off)
 extra_noise_type: awgn        # B5: awgn | fitted
 loss_model: "off"             # B8: off | a2a_qpsk
