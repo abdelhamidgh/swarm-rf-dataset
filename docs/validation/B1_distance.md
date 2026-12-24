@@ -81,9 +81,18 @@ code before the commit of these rules):
 - After the fix: median |error| 0.20 / 0.03 dB, 100% / 100% within ±1 dB; n measured from the data 2.00 / 2.00
   (formula 2.00); with the layer off n = 0.00 and V1d fails (as it must).
 
-Gate run: <to fill>
+**Gate run** (commit b31de95, clean code, seed 3131, 40 drone layouts, `free_space`, msg_snr_db 20, recordings
+AIR_0001_00, MA1_0001_00; `B1_distance_evidence.json`): **PASS.**
+- V1d: AIR_0001_00 3,079 messages, median |error| 0.20 dB, 99.8% within ±1 dB (5–95% error −0.27 to −0.14 dB);
+  MA1_0001_00 2,870 messages, median |error| 0.03 dB, 99.8% within ±1 dB (−0.22 to +0.07 dB). Distances 83–494 m.
+  (The −0.2 dB on AIR is A2's known floor-halves offset. The same 40 layouts are used on both recordings.)
+- Path-loss exponent measured from the data: 2.00 (AIR), 2.00 (MA1), 2.00 (both); formula 2.00.
+- V4 control (layer off): fails V1d on both recordings, measured exponent 0.00.
+- V1a–V1c (`tests/test_b1_distance.py`): pass. Literature range: model exponents 2.0–2.2 inside 2.0–2.6: pass.
+- V2/V3 (AERPAW): **not run** (Dryad login; stated limit).
 
 ## 4. Verdict
+**PASS** (V1a–V1d, V4, literature range). V2/V3 not run (stated limit). Validator sign-off pending (section 6).
 ## 5. Measured vs assumed
 - Measured from the data: the SNR of each inserted message (V1d).
 - Assumed: uniform positions in the ranges; one position per drone per pair; LOS; isotropic antennas; flat

@@ -1,3 +1,23 @@
+# 2026-12-22 — B4 echoes (Member 2)
+
+- `scenario/fading.py`: `echo_taps` and `apply_echoes` built (`echoes: "taps"`): a direct path and two echoes per
+  message, new setting `echo_delay_spread_ns` (RMS, direct path included; 3GPP definition). The message keeps its own
+  power, so echoes change only its shape. `two_ray` echoes are not built (B1's `two_ray` path loss already holds the
+  ground reflection). Off by default; output with the layer off unchanged.
+- Rules committed first: `docs/validation/B4_echoes.md`; check script `scripts/validate_echoes.py`; tests
+  `tests/test_b4_echoes.py`.
+
+# 2026-12-22 — B3 fading (Member 2)
+
+- `scenario/fading.py`: `rician_gain` built (`fading: rician`): one new complex gain per message, average power 1, K factor
+  `rician_k_db`. Its power moves the message's SNR (`fade_db`), its phase turns the message. Off by default; output with
+  the layer off unchanged.
+- K per scenario: 15 dB for open land / countryside, 10 dB for city (to be set in the presets).
+- Rules committed first: `docs/validation/B3_fading.md`; check script `scripts/validate_fading.py`; tests
+  `tests/test_b3_fading.py`.
+
+---
+
 # 2026-12-19 — Phase B skeleton: shared interface for parallel work (Member 3)
 
 Plan: `docs/PHASE_B_PLAN.md`. Status: `docs/PHASE_B_STATUS.md`.
