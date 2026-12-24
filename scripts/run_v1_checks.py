@@ -135,6 +135,7 @@ def run_unit_checks(root=None, phase="A"):
             "B4_echoes": ["tests/test_b4_echoes.py"],
             "B5_extra_noise": ["tests/test_b5_extra_noise.py"],
             "B6_data_preparation": ["tests/test_prepare_b6.py"],
+            "B6_background_selection": ["tests/test_b6_background.py"],
             "B6_measurements": [
                 "tests/test_burst_statistics.py",
                 "tests/test_own_bursts.py",

@@ -343,3 +343,29 @@ Phase B component checks must be repeated after the remaining
 component tests are integrated.
 
 Full V1 acceptance and independent validation remain pending.
+
+
+### B6 background selection coverage
+
+The Phase B runner includes a dedicated
+`B6_background_selection` component using
+`tests/test_b6_background.py`.
+
+Compatibility was verified against B6 commit `494a628`
+using its separate worktree and source import path.
+
+| Check | Result |
+|---|---|
+| Runner and audit regression | 108/108 PASS |
+| Missing B6 test files handling | PASS |
+| B6 data preparation through runner | 11/11 PASS |
+| B6 background selection through runner | 10/10 PASS |
+
+Both B6 component groups completed with zero failures,
+errors or skipped tests.
+
+The B6 measurement group remains BLOCKED on the tested
+checkout because its required test files are unavailable.
+
+These results establish component-test compatibility,
+not full scientific V1-V5 acceptance.
