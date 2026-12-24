@@ -1,3 +1,10 @@
+# 2026-12-24 — Presets: B3 fading and B4 echoes on (Member 3)
+
+- `countryside`: `fading: rician`, K 15 dB (TR 36.777 B.1.3); `echoes: taps`, 10 ns (TR 36.777 Tables B.1.1-1/-2, LOS).
+- `city`: K 10 dB (TR 36.777 B.1.1, blocked) with 30 ns (Tables B.1.1-1/-2, NLOS). `open_field` keeps both off (two-ray).
+- B3-e (K inside 7-20 dB) and B4-f (delay spread inside 10-150 ns; never K 15 dB with 100-150 ns) are now checked in
+  `tests/test_b8_loss.py`, with an end-to-end run of each preset through the chain.
+
 # 2026-12-22 — B4 echoes (Member 2)
 
 - `scenario/fading.py`: `echo_taps` and `apply_echoes` built (`echoes: "taps"`): a direct path and two echoes per

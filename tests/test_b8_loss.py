@@ -202,3 +202,30 @@ def test_presets_load_and_stay_inside_the_sources(name):
     for h in cfg.drone_altitude_m:
         s = sigma_db(cfg, h)
         assert 1.9 <= s <= 5.5 or 2.1 <= s <= 8.0
+    # B3-e: K inside 7-20 dB; B4-f: delay spread inside 10-150 ns; never K 15 dB with 100-150 ns (B4 limit)
+    if cfg.fading != "off":
+        assert 7.0 <= cfg.rician_k_db <= 20.0
+    if cfg.echoes != "off":
+        assert 10.0 <= cfg.echo_delay_spread_ns <= 150.0
+        assert not (cfg.rician_k_db >= 15.0 and cfg.echo_delay_spread_ns >= 100.0)
+    if cfg.distance_model == "two_ray":
+        assert cfg.fading == "off" and cfg.echoes == "off"
+
+
+@pytest.mark.parametrize("name", ["open_field", "countryside", "city"])
+def test_presets_run_through_the_chain(name):
+    """Every preset runs end to end (B1, B2, B3, B4 together); fade_db is logged when B3 is on."""
+    import os, sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
+    import validate_echoes as ve
+    from swarmrf.realism import MessageChain
+    from swarmrf.scenario import ScenarioChannel
+    from swarmrf.scenario.presets import apply_scenario
+    cfg = apply_scenario(Config(msg_power=2.0), name)
+    x = next(iter(ve.messages(np.random.default_rng(8)).values()))
+    chain = MessageChain(cfg, 60e6, rng=np.random.default_rng(9),
+                         channel=ScenarioChannel(cfg, 60e6, rng=np.random.default_rng(10)))
+    for src in (1, 2, 1):
+        y, info = chain.apply(x, src, dst_id=3 - src, start=0)
+        assert np.isfinite(y).all() and len(y) == len(x)
+        assert ("fade_db" in info) == (cfg.fading != "off")
