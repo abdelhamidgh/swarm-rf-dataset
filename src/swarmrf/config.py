@@ -102,7 +102,7 @@ class Config:
     echoes: str = "off"              # B4 (Member 2): off | two_ray | taps
     echo_delay_spread_ns: float = 30.0   # B4: RMS delay spread of all paths, direct one included (3GPP)
     extra_noise_db: float = 0.0      # B5 (Member 2): floor rise of the whole signal (0 = off)
-    extra_noise_type: str = "awgn"   # B5: awgn | fitted
+    extra_noise_type: str = "fitted" # B5: fitted (recording A's own noise shape) | awgn (flat)
     loss_model: str = "off"          # B8 (Member 3): off | a2a_qpsk (drone-to-drone packet loss)
     a2a_tx_power_dbm: float = 16.0   # B8: e.i.r.p. (ETSI EN 300 328: 20 dBm, 10 dBm/MHz x 4.05 MHz)
     a2a_noise_figure_db: float = 8.0 # B8: receiver noise figure (USRP B210 < 8 dB; AD9361 3 dB)
@@ -172,6 +172,12 @@ class Config:
             raise ValueError("shadow_sigma_db, shadow_decorr_s and extra_noise_db must be >= 0")
         if self.ref_distance_m <= 0 or self.rx_height_m < 0:
             raise ValueError("ref_distance_m must be > 0 and rx_height_m >= 0")
+        if self.extra_noise_db > 0 and not self.receiver_flaws_dir:
+            raise ValueError("extra_noise_db needs receiver_flaws_dir (the measurement files that hold "
+                             "each recording's floor_power and noise shape)")
+        if self.extra_noise_db > 0 and self.background != "recorded" and self.background_mode == "zero":
+            raise ValueError("extra_noise_db raises a real noise floor: it needs background_mode "
+                             "one_real or both_real (zero has silent gaps)")
         for name in ("drone_altitude_m", "drone_horizontal_m"):
             lo, hi = getattr(self, name)
             if not 0 <= lo <= hi:
@@ -187,9 +193,6 @@ class Config:
         if not 0 < self.echo_delay_spread_ns <= 1000:      # catches a value in seconds or samples
             raise ValueError("echo_delay_spread_ns is in nanoseconds (0 < value <= 1000), got "
                              f"{self.echo_delay_spread_ns!r}")
-        if self.extra_noise_db > 0 and self.adc_bits:
-            raise ValueError("extra_noise_db with adc_bits is not decided yet (Phase B plan, design "
-                             "point 1: the 12-bit rounding only rounds our messages)")
         if self.a2a_ple <= 0 or self.a2a_noise_figure_db < 0:
             raise ValueError("a2a_ple must be > 0 and a2a_noise_figure_db >= 0")
         if self.loss_model != "off" and self.traffic_mode != "simulated":
