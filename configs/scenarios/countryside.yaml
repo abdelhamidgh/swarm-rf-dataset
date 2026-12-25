@@ -1,0 +1,11 @@
+# Rural area (B1, B2 from 3GPP TR 36.777 RMa-AV, LOS; B8). Sources: docs/validation/B1_distance.md,
+# B2_shadowing.md, B8_loss.md. B3 / B4: B3_fading.md, B4_echoes.md.
+distance_model: "tr36777_rma"
+shadow_sigma_db: 1.0            # on; the value comes from the altitude (shadow_model): 2.4-3.7 dB at 30-120 m
+shadow_model: "tr36777_rma"
+loss_model: "a2a_qpsk"
+traffic_mode: "simulated"
+fading: "rician"
+rician_k_db: 15.0               # B3: 3GPP TR 36.777 Annex B B.1.3, aerial links
+echoes: "taps"
+echo_delay_spread_ns: 10.0     # B4: 3GPP TR 36.777 Tables B.1.1-1/-2, clear view (LOS)
