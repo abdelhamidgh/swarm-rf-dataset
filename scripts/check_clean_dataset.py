@@ -16,7 +16,72 @@ from swarmrf.io import load_conditioned, read_catalog
 from swarmrf.overlay import overlap_overlay
 from swarmrf.synthesis import synthesize_and_insert
 from swarmrf.assembly import recording_ids, pair_seed
+from swarmrf.assembly import background_mode_of, build_background
+from swarmrf.assembly import load_measurements, recording_model_names
+from swarmrf.assembly import MessageChain, pair_floor_power
 from swarmrf.clean_checks import check_insertions, check_labels, channel_statistics, runs
+
+
+
+def audit_advanced(catalog_path, outdir, metadata, cfg):
+    """Check deterministic replay of advanced Phase A configurations."""
+    from tempfile import TemporaryDirectory
+    from swarmrf.assembly import run_batch
+
+    outdir = Path(outdir)
+    (outdir / "clean_checks.json").unlink(missing_ok=True)
+
+    if not __debug__:
+        raise RuntimeError("Audit requires Python without -O")
+
+    labels = pd.read_csv(outdir / "labels.csv", keep_default_na=False)
+    logs = pd.read_csv(outdir / "insertion_log.csv", keep_default_na=False)
+
+    assert len(labels) == metadata["n_examples"], "example count mismatch"
+    assert labels.id.is_unique, "duplicate example IDs"
+    assert labels.source_pair.nunique() == metadata["n_source_pairs"]
+    assert len(labels) > 0, "empty dataset"
+
+    with TemporaryDirectory(prefix="swarmrf_audit_") as tmp:
+        replay_dir = Path(tmp)
+        expected_labels, expected_logs, fs = run_batch(
+            catalog_path, cfg, str(replay_dir),
+            max_pairs=metadata["n_source_pairs"])
+
+        assert expected_labels is not None, "empty replay"
+        assert fs == metadata["fs_hz"], "sample rate mismatch"
+
+        for name, actual, expected in [
+            ("labels", labels, expected_labels),
+            ("insertion_log", logs, expected_logs),
+        ]:
+            csv_path = replay_dir / (name + ".csv")
+            expected.to_csv(csv_path, index=False)
+            expected = pd.read_csv(csv_path, keep_default_na=False)
+            pd.testing.assert_frame_equal(actual, expected)
+
+        expected_files = {str(i) + ".npy" for i in labels.id}
+        actual_files = {p.name for p in (outdir / "iq").glob("*.npy")}
+        assert actual_files == expected_files, "IQ file set mismatch"
+
+        for name in sorted(expected_files):
+            actual = np.load(outdir / "iq" / name, allow_pickle=False)
+            expected = np.load(replay_dir / name, allow_pickle=False)
+            assert actual.dtype == expected.dtype, "IQ dtype mismatch"
+            assert np.isfinite(actual).all(), "non-finite IQ"
+            assert np.array_equal(actual, expected), f"saved IQ mismatch: {name}"
+
+    result = {
+        "status": "PASS",
+        "pairs": metadata["n_source_pairs"],
+        "examples": len(labels),
+        "scope": "Advanced dataset deterministic replay",
+        "limitation": "Replay consistency, not independent physical validation"
+    }
+    (outdir / "clean_checks.json").write_text(
+        json.dumps(result, indent=2), encoding="utf-8")
+    print(f"PASS: {len(labels)} examples (advanced replay)")
+    return result
 
 
 def audit(catalog_path, outdir):
@@ -25,6 +90,18 @@ def audit(catalog_path, outdir):
     (outdir / "clean_checks.json").unlink(missing_ok=True)
     metadata = json.loads((outdir / "metadata.json").read_text(encoding="utf-8"))
     cfg = Config(**metadata["config"])
+    if not __debug__:
+        raise RuntimeError("Audit requires Python without -O")
+
+    from swarmrf.scenario.channel import channel_active
+
+    if (cfg.adc_bits or cfg.noise_type != "none"
+            or cfg.traffic_mode == "simulated"
+            or channel_active(cfg)
+            or cfg.extra_noise_db
+            or cfg.background_condition):
+        return audit_advanced(catalog_path, outdir, metadata, cfg)
+
     labels = pd.read_csv(outdir / "labels.csv", keep_default_na=False)
     logs = pd.read_csv(outdir / "insertion_log.csv", keep_default_na=False)
     catalog = read_catalog(catalog_path).reset_index(drop=True)
@@ -43,19 +120,37 @@ def audit(catalog_path, outdir):
         y,b,mb = load_conditioned(rb.conditioned_npz_path)
         # Replay EXACTLY what assembly.run_batch does for one pair (free overlap, no turns).
         before,gaps,meta = overlap_overlay(x,a,ma,y,b,mb,cfg)
-        if cfg.background == "recorded":
-            n = len(before)
-            before = (x[:n]+y[:n]).astype(np.complex64)
+        mode = background_mode_of(cfg)
+        model_names = recording_model_names(catalog)
+        meas_a = meas_b = None
+
+        if cfg.receiver_flaws_dir:
+            meas_a = load_measurements(
+                cfg.receiver_flaws_dir, model_names[i])
+            meas_b = load_measurements(
+                cfg.receiver_flaws_dir, model_names[j])
+
+        before = build_background(
+            x, y, a, b, mode, zeroed=before,
+            floor_x=meas_a and meas_a["floor_power"],
+            floor_y=meas_b and meas_b["floor_power"])
         fs = meta["fs_hz"]
         assert fs == metadata["fs_hz"], "saved sample rate mismatch"
-        after,expected_log = synthesize_and_insert(before,gaps,cfg,
-            np.random.default_rng(pair_seed(pair,cfg.seed)),fs)
+        seed = pair_seed(pair, cfg.seed)
+        chain = MessageChain(
+            cfg, fs,
+            rng=np.random.default_rng([seed, 2]),
+            floor_power=pair_floor_power(mode, meas_a, meas_b),
+            flaws=meas_a)
+        after,expected_log = synthesize_and_insert(
+            before, gaps, cfg,
+            np.random.default_rng(seed), fs, chain=chain)
         aa,bb = np.asarray(a[:len(before)],bool),np.asarray(b[:len(before)],bool)
         # Independent gap check: recompute from the masks with a different routine.
         min_len = int(cfg.min_gap_ms*1e-3*fs)
         assert [(g["start_sample"],g["end_sample"]) for g in gaps] == \
             [(s,e) for s,e in runs(~(aa|bb)) if e-s >= min_len], "gap list differs from masks"
-        if cfg.background == "zero":      # Level 0: exact silence outside both drones' bursts
+        if mode == "zero":      # Level 0: exact silence outside both drones' bursts
             assert not before[~(aa|bb)].any(), "non-zero samples outside drone activity in clean mode"
         placed = check_insertions(before,after,gaps,expected_log,aa|bb,cfg.msg_power,fs,slot_ms=cfg.slot_ms)
         total_inserted += placed

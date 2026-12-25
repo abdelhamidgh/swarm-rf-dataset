@@ -1,0 +1,4647 @@
+{
+  "scope": "Preliminary Phase A component tests and saved IQ grid",
+  "v1_gate": {
+    "status": "FAIL",
+    "reason": "Full V1 acceptance checks are not integrated yet"
+  },
+  "dataset": "<DATA_ROOT>\\audit_test_20261218_152458",
+  "catalog": "<DATA_ROOT>\\conditioned_a1\\corpus_catalog.csv",
+  "checks": {
+    "A0_measurements": {
+      "status": "PASS",
+      "scope": "component_tests",
+      "exit_code": 0,
+      "test_files": [
+        "tests/test_measure.py",
+        "tests/test_measure_recordings.py"
+      ],
+      "tests": 91,
+      "passed": 91,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "output": [
+        "........................................................................ [ 79%]",
+        "...................                                                      [100%]",
+        "91 passed in 655.53s (0:10:55)"
+      ],
+      "errors_output": []
+    },
+    "A1_background": {
+      "status": "PASS",
+      "scope": "component_tests",
+      "exit_code": 0,
+      "test_files": [
+        "tests/test_background.py"
+      ],
+      "tests": 19,
+      "passed": 19,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "output": [
+        "...................                                                      [100%]",
+        "19 passed in 0.61s"
+      ],
+      "errors_output": []
+    },
+    "A2_loudness": {
+      "status": "FAIL",
+      "scope": "component_tests",
+      "exit_code": 1,
+      "test_files": [
+        "tests/test_loudness.py"
+      ],
+      "tests": 40,
+      "passed": 16,
+      "failed": 24,
+      "errors": 0,
+      "skipped": 0,
+      "output": [
+        "E    +      where <ufunc 'absolute'> = np.abs",
+        "E    +      and   array([0.00000000e+00, 0.00000000e+00, 0.00000000e+00, ...,\\n       0.00000000e+00, 0.00000000e+00, 3.77575017e-17], shape=(12180,)) = <function angle at 0x0000022F7E299230>(array([1.00000003+0.00000000e+00j, 1.00000003+0.00000000e+00j,\\n       1.00000003+0.00000000e+00j, ..., 1.00000003+0.00000000e+00j,\\n       1.00000003+0.00000000e+00j, 1.00000003+3.77575028e-17j],\\n      shape=(12180,)))",
+        "E    +        where <function angle at 0x0000022F7E299230> = np.angle",
+        "________________ test_v1a_snr_comes_back_exactly[40.0-0.0005] _________________",
+        "tests\\test_loudness.py:53: in test_v1a_snr_comes_back_exactly",
+        "    assert np.all(np.abs(np.angle(ratio)) < 1e-6)",
+        "E   AssertionError: assert np.False_",
+        "E    +  where np.False_ = <function all at 0x0000022F7E17F470>(array([0.0000000e+00, 0.0000000e+00, 0.0000000e+00, ..., 0.0000000e+00,\\n       7.5254515e-17, 0.0000000e+00], shape=(12180,)) < 1e-06)",
+        "E    +    where <function all at 0x0000022F7E17F470> = np.all",
+        "E    +    and   array([0.0000000e+00, 0.0000000e+00, 0.0000000e+00, ..., 0.0000000e+00,\\n       7.5254515e-17, 0.0000000e+00], shape=(12180,)) = <ufunc 'absolute'>(array([ 0.0000000e+00,  0.0000000e+00,  0.0000000e+00, ...,\\n        0.0000000e+00, -7.5254515e-17, -0.0000000e+00], shape=(12180,)))",
+        "E    +      where <ufunc 'absolute'> = np.abs",
+        "E    +      and   array([ 0.0000000e+00,  0.0000000e+00,  0.0000000e+00, ...,\\n        0.0000000e+00, -7.5254515e-17, -0.0000000e+00], shape=(12180,)) = <function angle at 0x0000022F7E299230>(array([2.23606805+0.00000000e+00j, 2.23606805+0.00000000e+00j,\\n       2.23606805+0.00000000e+00j, ..., 2.23606805+0.00000000e+00j,\\n       2.23606805-1.68274216e-16j, 2.23606805-0.00000000e+00j],\\n      shape=(12180,)))",
+        "E    +        where <function angle at 0x0000022F7E299230> = np.angle",
+        "_________________ test_v1a_snr_comes_back_exactly[40.0-0.01] __________________",
+        "tests\\test_loudness.py:53: in test_v1a_snr_comes_back_exactly",
+        "    assert np.all(np.abs(np.angle(ratio)) < 1e-6)",
+        "E   AssertionError: assert np.False_",
+        "E    +  where np.False_ = <function all at 0x0000022F7E17F470>(array([0.00000000e+00, 0.00000000e+00, 0.00000000e+00, ...,\\n       0.00000000e+00, 0.00000000e+00, 6.04120026e-17], shape=(12180,)) < 1e-06)",
+        "E    +    where <function all at 0x0000022F7E17F470> = np.all",
+        "E    +    and   array([0.00000000e+00, 0.00000000e+00, 0.00000000e+00, ...,\\n       0.00000000e+00, 0.00000000e+00, 6.04120026e-17], shape=(12180,)) = <ufunc 'absolute'>(array([0.00000000e+00, 0.00000000e+00, 0.00000000e+00, ...,\\n       0.00000000e+00, 0.00000000e+00, 6.04120026e-17], shape=(12180,)))",
+        "E    +      where <ufunc 'absolute'> = np.abs",
+        "E    +      and   array([0.00000000e+00, 0.00000000e+00, 0.00000000e+00, ...,\\n       0.00000000e+00, 0.00000000e+00, 6.04120026e-17], shape=(12180,)) = <function angle at 0x0000022F7E299230>(array([10.0000003+0.00000000e+00j, 10.0000003+0.00000000e+00j,\\n       10.0000003+0.00000000e+00j, ..., 10.0000003+0.00000000e+00j,\\n       10.0000003+0.00000000e+00j, 10.0000003+6.04120045e-16j],\\n      shape=(12180,)))",
+        "E    +        where <function angle at 0x0000022F7E299230> = np.angle",
+        "_________________ test_v1a_snr_comes_back_exactly[40.0-0.04] __________________",
+        "tests\\test_loudness.py:53: in test_v1a_snr_comes_back_exactly",
+        "    assert np.all(np.abs(np.angle(ratio)) < 1e-6)",
+        "E   AssertionError: assert np.False_",
+        "E    +  where np.False_ = <function all at 0x0000022F7E17F470>(array([0.00000000e+00, 0.00000000e+00, 0.00000000e+00, ...,\\n       0.00000000e+00, 0.00000000e+00, 6.04120026e-17], shape=(12180,)) < 1e-06)",
+        "E    +    where <function all at 0x0000022F7E17F470> = np.all",
+        "E    +    and   array([0.00000000e+00, 0.00000000e+00, 0.00000000e+00, ...,\\n       0.00000000e+00, 0.00000000e+00, 6.04120026e-17], shape=(12180,)) = <ufunc 'absolute'>(array([0.00000000e+00, 0.00000000e+00, 0.00000000e+00, ...,\\n       0.00000000e+00, 0.00000000e+00, 6.04120026e-17], shape=(12180,)))",
+        "E    +      where <ufunc 'absolute'> = np.abs",
+        "E    +      and   array([0.00000000e+00, 0.00000000e+00, 0.00000000e+00, ...,\\n       0.00000000e+00, 0.00000000e+00, 6.04120026e-17], shape=(12180,)) = <function angle at 0x0000022F7E299230>(array([20.00000061+0.00000000e+00j, 20.00000061+0.00000000e+00j,\\n       20.00000061+0.00000000e+00j, ..., 20.00000061+0.00000000e+00j,\\n       20.00000061+0.00000000e+00j, 20.00000061+1.20824009e-15j],\\n      shape=(12180,)))",
+        "E    +        where <function angle at 0x0000022F7E299230> = np.angle",
+        "============================== warnings summary ===============================",
+        "tests/test_loudness.py: 24 warnings",
+        "  <REPO_ROOT>\\tests\\test_loudness.py:52: RuntimeWarning: invalid value encountered in divide",
+        "    ratio = y / (scale * x)                         # one real positive gain",
+        "",
+        "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+        "24 failed, 16 passed, 24 warnings in 4.85s"
+      ],
+      "errors_output": []
+    },
+    "A3_frequency_shift": {
+      "status": "PASS",
+      "scope": "component_tests",
+      "exit_code": 0,
+      "test_files": [
+        "tests/test_freq_shift.py"
+      ],
+      "tests": 55,
+      "passed": 55,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "output": [
+        ".......................................................                  [100%]",
+        "55 passed in 0.63s"
+      ],
+      "errors_output": []
+    },
+    "A4_receiver_flaws": {
+      "status": "PASS",
+      "scope": "component_tests",
+      "exit_code": 0,
+      "test_files": [
+        "tests/test_receiver_flaws.py"
+      ],
+      "tests": 207,
+      "passed": 207,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "output": [
+        "........................................................................ [ 34%]",
+        "........................................................................ [ 69%]",
+        "...............................................................          [100%]",
+        "207 passed in 9.46s"
+      ],
+      "errors_output": []
+    },
+    "A5_order_band": {
+      "status": "BLOCKED",
+      "reason": "Required tests not available",
+      "missing_files": [
+        "tests/test_a5_insertion.py"
+      ]
+    },
+    "A6_quantization": {
+      "status": "PASS",
+      "scope": "component_tests",
+      "exit_code": 0,
+      "test_files": [
+        "tests/test_quantize.py"
+      ],
+      "tests": 18,
+      "passed": 18,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "output": [
+        "..................                                                       [100%]",
+        "18 passed in 14.77s"
+      ],
+      "errors_output": []
+    },
+    "a4_synthetic": {
+      "status": "PASS",
+      "scope": "A4 synthetic V1 and five broken versions",
+      "official": false,
+      "settings": {
+        "seed": 2027,
+        "build_seed": 12,
+        "value_pairs": 1000,
+        "broken_pairs": 100,
+        "max_pairs": 0
+      },
+      "checks": {
+        "V1a": {
+          "pass": true,
+          "cases": 15000,
+          "share_within_limits": 1.0,
+          "worst_q_gain_error": 1.7252165251946394e-08,
+          "worst_phase_error_deg": 8.120433813707528e-07,
+          "worst_rho_error": 8.758385160412524e-09,
+          "worst_rho_error_vs_its_limit": 1.3781622876865709e-05
+        },
+        "V1b": {
+          "pass": true,
+          "tones": 33,
+          "worst_error_db": 4.912349886865286e-07,
+          "rows": {
+            "flat +0 MHz": {
+              "want_db": 0.0,
+              "got_db": 0.0,
+              "error_db": 0.0
+            },
+            "flat +2 MHz": {
+              "want_db": 0.0,
+              "got_db": 3.647030050034594e-08,
+              "error_db": 3.647030050034594e-08
+            },
+            "flat -2 MHz": {
+              "want_db": 0.0,
+              "got_db": 3.647030050034594e-08,
+              "error_db": 3.647030050034594e-08
+            },
+            "flat +5 MHz": {
+              "want_db": 0.0,
+              "got_db": -7.79481795148468e-08,
+              "error_db": 7.79481795148468e-08
+            },
+            "flat -5 MHz": {
+              "want_db": 0.0,
+              "got_db": -7.79481795148468e-08,
+              "error_db": 7.79481795148468e-08
+            },
+            "flat +10 MHz": {
+              "want_db": 0.0,
+              "got_db": -7.79481795148468e-08,
+              "error_db": 7.79481795148468e-08
+            },
+            "flat -10 MHz": {
+              "want_db": 0.0,
+              "got_db": -7.79481795148468e-08,
+              "error_db": 7.79481795148468e-08
+            },
+            "flat +20 MHz": {
+              "want_db": 0.0,
+              "got_db": -7.79481795148468e-08,
+              "error_db": 7.79481795148468e-08
+            },
+            "flat -20 MHz": {
+              "want_db": 0.0,
+              "got_db": -7.79481795148468e-08,
+              "error_db": 7.79481795148468e-08
+            },
+            "flat +25 MHz": {
+              "want_db": 0.0,
+              "got_db": -7.79481795148468e-08,
+              "error_db": 7.79481795148468e-08
+            },
+            "flat -25 MHz": {
+              "want_db": 0.0,
+              "got_db": -7.79481795148468e-08,
+              "error_db": 7.79481795148468e-08
+            },
+            "steep +0 MHz": {
+              "want_db": 0.0,
+              "got_db": -4.0727241995544325e-08,
+              "error_db": 4.0727241995544325e-08
+            },
+            "steep +2 MHz": {
+              "want_db": 0.18380952380952387,
+              "got_db": 0.18380957609295934,
+              "error_db": 5.22834354699242e-08
+            },
+            "steep -2 MHz": {
+              "want_db": 0.18380952380952387,
+              "got_db": 0.18380957609295934,
+              "error_db": 5.22834354699242e-08
+            },
+            "steep +5 MHz": {
+              "want_db": 0.5665819209039549,
+              "got_db": 0.5665819626816174,
+              "error_db": 4.177766255164528e-08
+            },
+            "steep -5 MHz": {
+              "want_db": 0.5665819209039549,
+              "got_db": 0.5665819626816174,
+              "error_db": 4.177766255164528e-08
+            },
+            "steep +10 MHz": {
+              "want_db": 2.0438095238095237,
+              "got_db": 2.0438095277671873,
+              "error_db": 3.957663530229638e-09
+            },
+            "steep -10 MHz": {
+              "want_db": 2.0438095238095237,
+              "got_db": 2.0438095277671873,
+              "error_db": 3.957663530229638e-09
+            },
+            "steep +20 MHz": {
+              "want_db": -17.028988879921087,
+              "got_db": -17.028988800061565,
+              "error_db": 7.985952166222887e-08
+            },
+            "steep -20 MHz": {
+              "want_db": -17.028988879921087,
+              "got_db": -17.028988800061565,
+              "error_db": 7.985952166222887e-08
+            },
+            "steep +25 MHz": {
+              "want_db": -20.29740651062685,
+              "got_db": -20.29740655584962,
+              "error_db": 4.522276952911852e-08
+            },
+            "steep -25 MHz": {
+              "want_db": -20.29740651062685,
+              "got_db": -20.29740655584962,
+              "error_db": 4.522276952911852e-08
+            },
+            "lopsided +0 MHz": {
+              "want_db": 0.0,
+              "got_db": -9.366373197232975e-08,
+              "error_db": 9.366373197232975e-08
+            },
+            "lopsided +2 MHz": {
+              "want_db": 0.32129629629629675,
+              "got_db": 0.32129629817827765,
+              "error_db": 1.8819809044501312e-09
+            },
+            "lopsided -2 MHz": {
+              "want_db": -0.678703703703704,
+              "got_db": -0.6787037028666665,
+              "error_db": 8.370375503830019e-10
+            },
+            "lopsided +5 MHz": {
+              "want_db": 0.7212962962962967,
+              "got_db": 0.7212962972117367,
+              "error_db": 9.154400570920984e-10
+            },
+            "lopsided -5 MHz": {
+              "want_db": -1.7787037037037035,
+              "got_db": -1.7787036931844402,
+              "error_db": 1.0519263238251142e-08
+            },
+            "lopsided +10 MHz": {
+              "want_db": 1.3879629629629633,
+              "got_db": 1.3879629678007537,
+              "error_db": 4.837790390510577e-09
+            },
+            "lopsided -10 MHz": {
+              "want_db": -3.612037037037038,
+              "got_db": -3.6120370318867527,
+              "error_db": 5.1502850872964245e-09
+            },
+            "lopsided +20 MHz": {
+              "want_db": 2.7212962962962965,
+              "got_db": 2.721296308163816,
+              "error_db": 1.1867519411623562e-08
+            },
+            "lopsided -20 MHz": {
+              "want_db": -7.2787037037037035,
+              "got_db": -7.2787036160195555,
+              "error_db": 8.768414794246837e-08
+            },
+            "lopsided +25 MHz": {
+              "want_db": 3.3879629629629635,
+              "got_db": 3.387962987435717,
+              "error_db": 2.447275360140111e-08
+            },
+            "lopsided -25 MHz": {
+              "want_db": -9.112037037037037,
+              "got_db": -9.112036545802049,
+              "error_db": 4.912349886865286e-07
+            }
+          }
+        },
+        "V1c": {
+          "pass": true,
+          "cases": 15000,
+          "change_db_min_max": [
+            -0.05020531862763058,
+            0.09399633273693908
+          ]
+        },
+        "V1c2": {
+          "pass": true,
+          "cases": 15000,
+          "worst_error_db": 0.010145506189495744,
+          "median_error_db": 0.0010447750742561199,
+          "filter_part_db_min_max": [
+            0.0,
+            0.05081532373615392
+          ],
+          "mirror_part_db_min_max": [
+            -0.04338597001529579,
+            0.04332895538165539
+          ]
+        },
+        "V1d": {
+          "pass": true,
+          "rules": {
+            "1_off_returns_the_same_object": true,
+            "2_bad_mirror_values_stop": true,
+            "3_bad_filter_shapes_stop": true,
+            "3_a_dummy_file_may_leave_the_shape_out": true,
+            "4_length_and_type_kept": true,
+            "5_a_file_with_null_mirror_values_stops": true,
+            "6_filter_off_equals_the_reference_formula": true
+          },
+          "rule_6": {
+            "pass": true,
+            "cases": 5000,
+            "worst_difference_share_of_peak": 0.0
+          }
+        }
+      },
+      "broken_versions": {
+        "a_no_mirror": {
+          "V1a": {
+            "pass": false,
+            "cases": 1500,
+            "share_within_limits": 0.01,
+            "worst_q_gain_error": 0.019623801675214048,
+            "worst_phase_error_deg": 1.9825241346789961,
+            "worst_rho_error": 0.01924878391773872,
+            "worst_rho_error_vs_its_limit": 10.000008115958451
+          }
+        },
+        "b_wrong_sign": {
+          "V1a": {
+            "pass": false,
+            "cases": 1500,
+            "share_within_limits": 0.01,
+            "worst_q_gain_error": 1.5037448397592357e-08,
+            "worst_phase_error_deg": 3.9650482033438337,
+            "worst_rho_error": 0.03460256327556589,
+            "worst_rho_error_vs_its_limit": 19.99997609218728
+          },
+          "V1d_rule_6": {
+            "pass": false,
+            "cases": 500,
+            "worst_difference_share_of_peak": 0.06725222343074207
+          }
+        },
+        "d_filter_flipped": {
+          "V1b": {
+            "pass": false,
+            "tones": 33,
+            "worst_error_db": 12.500000024472754
+          }
+        },
+        "e_centre_not_zero": {
+          "V1b": {
+            "pass": false,
+            "tones": 33,
+            "worst_error_db": 1.6438095599813138
+          },
+          "V1c": {
+            "pass": false,
+            "cases": 1500,
+            "change_db_min_max": [
+              -1.6473851881594435,
+              0.04775200809522314
+            ]
+          },
+          "V1c2": {
+            "pass": false,
+            "cases": 1500,
+            "worst_error_db": 1.6524620897403572,
+            "median_error_db": 0.002331576969267623,
+            "filter_part_db_min_max": [
+              0.0,
+              0.050024887291724926
+            ],
+            "mirror_part_db_min_max": [
+              -0.04279810898798354,
+              0.04294339706960019
+            ]
+          }
+        },
+        "f_no_filter": {
+          "V1b": {
+            "pass": false,
+            "tones": 33,
+            "worst_error_db": 20.29740643267867
+          }
+        }
+      },
+      "caught": {
+        "a_no_mirror": true,
+        "b_wrong_sign": true,
+        "d_filter_flipped": true,
+        "e_centre_not_zero": true,
+        "f_no_filter": true
+      }
+    },
+    "a4_pipeline": {
+      "status": "PASS",
+      "scope": "A4 V1e and broken C saved evidence",
+      "official": false,
+      "coverage_ok": true,
+      "settings_ok": true,
+      "V1e": {
+        "pass": true,
+        "messages": 758,
+        "same_messages_in_both_builds": true,
+        "pairs": 28,
+        "share_within_limits": 1.0,
+        "worst_q_gain_error": 1.9071417556304482e-08,
+        "worst_phase_error_deg": 8.776894803164126e-07,
+        "worst_rho_error": 9.71537901036248e-09,
+        "worst_rho_error_vs_its_limit": 1.1133895162405015e-05,
+        "per_recording_a": {
+          "AIR_0010_00": {
+            "messages": 28,
+            "blocks": 3,
+            "share_within_limits": 1.0,
+            "worst_q_gain_error": 9.254201849273613e-10,
+            "worst_phase_error_deg": 3.2691015672270396e-08,
+            "worst_rho_error": 4.658336955728527e-10,
+            "worst_rho_error_vs_its_limit": 3.4950262626402403e-07,
+            "median_q_gain_error": 3.253197711217126e-10,
+            "median_q_gain_error_95": [
+              1.2041778685301097e-10,
+              3.6596603525396176e-10
+            ],
+            "median_phase_error_deg": 6.11644734860306e-09,
+            "median_phase_error_deg_95": [
+              5.421173732145235e-09,
+              7.095828591374698e-09
+            ]
+          },
+          "AIR_0010_01": {
+            "messages": 189,
+            "blocks": 21,
+            "share_within_limits": 1.0,
+            "worst_q_gain_error": 1.2415919403707676e-08,
+            "worst_phase_error_deg": 6.729217691958667e-07,
+            "worst_rho_error": 7.556832026398856e-09,
+            "worst_rho_error_vs_its_limit": 5.018049956792012e-06,
+            "median_q_gain_error": 1.506198055167829e-09,
+            "median_q_gain_error_95": [
+              1.224027323942778e-09,
+              1.8646364452479247e-09
+            ],
+            "median_phase_error_deg": 8.569043630224371e-08,
+            "median_phase_error_deg_95": [
+              7.765288545513727e-08,
+              1.0389917370901003e-07
+            ]
+          },
+          "INS_0010_02": {
+            "messages": 110,
+            "blocks": 12,
+            "share_within_limits": 1.0,
+            "worst_q_gain_error": 1.3554780631253038e-09,
+            "worst_phase_error_deg": 3.815251137240239e-08,
+            "worst_rho_error": 7.46594006135754e-10,
+            "worst_rho_error_vs_its_limit": 4.939348951235525e-07,
+            "median_q_gain_error": 2.682467026282609e-10,
+            "median_q_gain_error_95": [
+              2.2447160796801313e-10,
+              3.311214635814963e-10
+            ],
+            "median_phase_error_deg": 9.210002871462564e-09,
+            "median_phase_error_deg_95": [
+              7.708312432797015e-09,
+              1.1240880448681878e-08
+            ]
+          },
+          "MIN_0010_00": {
+            "messages": 82,
+            "blocks": 9,
+            "share_within_limits": 1.0,
+            "worst_q_gain_error": 9.856842009270395e-10,
+            "worst_phase_error_deg": 3.928814984455187e-08,
+            "worst_rho_error": 5.483179341198226e-10,
+            "worst_rho_error_vs_its_limit": 6.35458272691109e-07,
+            "median_q_gain_error": 2.917465158347454e-10,
+            "median_q_gain_error_95": [
+              2.560360812253748e-10,
+              4.103779538411345e-10
+            ],
+            "median_phase_error_deg": 1.0606371003696324e-08,
+            "median_phase_error_deg_95": [
+              9.153568680808633e-09,
+              1.1785164233391043e-08
+            ]
+          },
+          "MIN_0010_01": {
+            "messages": 28,
+            "blocks": 3,
+            "share_within_limits": 1.0,
+            "worst_q_gain_error": 7.740417418133916e-09,
+            "worst_phase_error_deg": 3.653441318363093e-07,
+            "worst_rho_error": 3.8731590892571295e-09,
+            "worst_rho_error_vs_its_limit": 4.267387861381207e-06,
+            "median_q_gain_error": 1.683501782423491e-09,
+            "median_q_gain_error_95": [
+              1.549683492640952e-09,
+              2.316204783525677e-09
+            ],
+            "median_phase_error_deg": 1.1335894167796567e-07,
+            "median_phase_error_deg_95": [
+              1.0808319417243695e-07,
+              1.2254324005533945e-07
+            ]
+          },
+          "MA1_0010_00": {
+            "messages": 26,
+            "blocks": 3,
+            "share_within_limits": 1.0,
+            "worst_q_gain_error": 1.1256205967313804e-09,
+            "worst_phase_error_deg": 2.9132875001280922e-08,
+            "worst_rho_error": 5.722325497339371e-10,
+            "worst_rho_error_vs_its_limit": 4.957013630333996e-07,
+            "median_q_gain_error": 1.8373963461826293e-10,
+            "median_q_gain_error_95": [
+              1.7224316417596697e-10,
+              4.872059977678589e-10
+            ],
+            "median_phase_error_deg": 9.976555137569676e-09,
+            "median_phase_error_deg_95": [
+              7.78440467641417e-09,
+              1.0729792943031669e-08
+            ]
+          },
+          "MA1_0010_01": {
+            "messages": 26,
+            "blocks": 3,
+            "share_within_limits": 1.0,
+            "worst_q_gain_error": 1.2917647174148783e-08,
+            "worst_phase_error_deg": 8.776894803164126e-07,
+            "worst_rho_error": 9.71537901036248e-09,
+            "worst_rho_error_vs_its_limit": 1.1133895162405015e-05,
+            "median_q_gain_error": 3.9501028559207896e-09,
+            "median_q_gain_error_95": [
+              2.0890171814613723e-09,
+              5.196727881351393e-09
+            ],
+            "median_phase_error_deg": 7.223715184356827e-08,
+            "median_phase_error_deg_95": [
+              6.836249388797455e-08,
+              1.5328716251872265e-07
+            ]
+          },
+          "DIS_0010_00": {
+            "messages": 133,
+            "blocks": 15,
+            "share_within_limits": 1.0,
+            "worst_q_gain_error": 1.21461729563066e-09,
+            "worst_phase_error_deg": 6.144436531796416e-08,
+            "worst_rho_error": 6.755091113428091e-10,
+            "worst_rho_error_vs_its_limit": 1.3424485891583916e-06,
+            "median_q_gain_error": 3.3927971543334934e-10,
+            "median_q_gain_error_95": [
+              2.8393043471908186e-10,
+              4.0710090853934844e-10
+            ],
+            "median_phase_error_deg": 1.1791944087846673e-08,
+            "median_phase_error_deg_95": [
+              8.561239939197662e-09,
+              1.2837432117329683e-08
+            ]
+          },
+          "DIS_0010_01": {
+            "messages": 136,
+            "blocks": 15,
+            "share_within_limits": 1.0,
+            "worst_q_gain_error": 1.9071417556304482e-08,
+            "worst_phase_error_deg": 5.99219702301923e-07,
+            "worst_rho_error": 9.687427828214315e-09,
+            "worst_rho_error_vs_its_limit": 7.2694982252045104e-06,
+            "median_q_gain_error": 1.5190841917700482e-09,
+            "median_q_gain_error_95": [
+              1.27588273279855e-09,
+              1.802890281510372e-09
+            ],
+            "median_phase_error_deg": 8.22617192142161e-08,
+            "median_phase_error_deg_95": [
+              6.346725589523317e-08,
+              9.957330737719872e-08
+            ]
+          }
+        },
+        "values_given": {
+          "AIR_0010_00": {
+            "q_gain": 0.995,
+            "iq_phase_deg": 1.5,
+            "filter": "flat"
+          },
+          "AIR_0010_01": {
+            "q_gain": 1.015,
+            "iq_phase_deg": 1.5,
+            "filter": "steep"
+          },
+          "DIS_0010_00": {
+            "q_gain": 0.995,
+            "iq_phase_deg": 0.5,
+            "filter": "flat"
+          },
+          "DIS_0010_01": {
+            "q_gain": 1.005,
+            "iq_phase_deg": 1.5,
+            "filter": "steep"
+          },
+          "INS_0010_02": {
+            "q_gain": 0.985,
+            "iq_phase_deg": 1.5,
+            "filter": "flat"
+          },
+          "INS_0010_03": {
+            "q_gain": 0.995,
+            "iq_phase_deg": -1.0,
+            "filter": "steep"
+          },
+          "MIN_0010_00": {
+            "q_gain": 1.015,
+            "iq_phase_deg": 0.5,
+            "filter": "flat"
+          },
+          "MIN_0010_01": {
+            "q_gain": 1.005,
+            "iq_phase_deg": -1.0,
+            "filter": "steep"
+          },
+          "MA1_0010_00": {
+            "q_gain": 0.985,
+            "iq_phase_deg": -1.0,
+            "filter": "flat"
+          },
+          "MA1_0010_01": {
+            "q_gain": 0.985,
+            "iq_phase_deg": 0.5,
+            "filter": "steep"
+          },
+          "MAV_0010_00": {
+            "q_gain": 1.015,
+            "iq_phase_deg": -1.0,
+            "filter": "flat"
+          },
+          "MAV_0010_01": {
+            "q_gain": 1.005,
+            "iq_phase_deg": 0.5,
+            "filter": "steep"
+          }
+        },
+        "official": false,
+        "catalog": "<DATA_ROOT>\\a3_validation_catalog.csv",
+        "settings": {
+          "seed": 2027,
+          "build_seed": 12,
+          "value_pairs": 1000,
+          "broken_pairs": 100,
+          "max_pairs": 0
+        },
+        "elapsed_seconds": 446.30412489996525
+      },
+      "broken_C": {
+        "pass": true,
+        "caught": true,
+        "V1e": {
+          "pass": false,
+          "messages": 758,
+          "same_messages_in_both_builds": true,
+          "pairs": 28,
+          "share_within_limits": 0.0,
+          "worst_q_gain_error": 0.030970074568984818,
+          "worst_phase_error_deg": 2.548404264824169,
+          "worst_rho_error": 0.02682548181152495,
+          "worst_rho_error_vs_its_limit": 27.88280130454491
+        },
+        "official": false,
+        "settings": {
+          "seed": 2027,
+          "build_seed": 12,
+          "value_pairs": 1000,
+          "broken_pairs": 100,
+          "max_pairs": 0
+        },
+        "elapsed_seconds": 370.37000570003875
+      },
+      "limitation": "Saved local evidence, not a fresh pipeline run. Coverage is specific to the current 12 recordings."
+    },
+    "a0_known_truth": {
+      "status": "PASS",
+      "scope": "A0 V1 saved known-truth evidence",
+      "checks": {
+        "find_band": {
+          "expected": 12,
+          "total": 12,
+          "passed": 12,
+          "rows": [
+            {
+              "check": "V1 find_band",
+              "recording": "DIS_0010_00 + nothing added",
+              "value": "no band",
+              "margin": "see rule",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 find_band",
+              "recording": "DIS_0010_00 + +2.0 to +12.0 MHz, 10 dB, on 60%, bursts 1.0 ms",
+              "value": "found +1.76 to +12.07, on 0.5808 (truth 0.58)",
+              "margin": "see rule",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 find_band",
+              "recording": "DIS_0010_00 + +2.0 to +12.0 MHz, 6 dB, on 30%, bursts 1.0 ms",
+              "value": "found +1.76 to +12.07, on 0.284 (truth 0.2812)",
+              "margin": "see rule",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 find_band",
+              "recording": "DIS_0010_00 + +2.0 to +12.0 MHz, 6 dB, on 90%, bursts 1.0 ms",
+              "value": "found +1.76 to +12.07, on 0.8951 (truth 0.9008)",
+              "margin": "see rule",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 find_band",
+              "recording": "DIS_0010_00 + -17.0 to -15.0 MHz, 8 dB, on 30%, bursts 1.0 ms",
+              "value": "found -16.99 to -14.88, on 0.3456 (truth 0.3452)",
+              "margin": "see rule",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 find_band",
+              "recording": "DIS_0010_00 + -2.9 to -1.1 MHz, 8 dB, on 30%, bursts 1.0 ms",
+              "value": "found -2.93 to -1.05, on 0.376 (truth 0.3717)",
+              "margin": "see rule",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 find_band",
+              "recording": "DIS_0010_00 + -5.0 to +5.0 MHz, 6 dB, on 60%, bursts 1.0 ms",
+              "value": "found -5.04 to +5.04, on 0.5904 (truth 0.5892)",
+              "margin": "see rule",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 find_band",
+              "recording": "DIS_0010_00 + +2.0 to +12.0 MHz, 3 dB, on 60%, bursts 1.0 ms",
+              "value": "found +1.76 to +12.07, on 0.5689 (truth 0.5667)",
+              "margin": "see rule",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 find_band",
+              "recording": "DIS_0010_00 + -17.0 to -15.0 MHz, 0 dB, on 30%, bursts 0.1 ms",
+              "value": "found -16.99 to -15.12, on 0.2862 (truth 0.2882)",
+              "margin": "see rule",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 find_band",
+              "recording": "DIS_0010_00 + -17.0 to -15.0 MHz, 0 dB, on 10%, bursts 0.05 ms",
+              "value": "found -16.99 to -15.12, on 0.0992 (truth 0.1)",
+              "margin": "see rule",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 find_band",
+              "recording": "DIS_0010_00 + -17.0 to -15.0 MHz, 3 dB, on 30%, bursts 0.1 ms",
+              "value": "found -16.99 to -15.12, on 0.3108 (truth 0.31)",
+              "margin": "see rule",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 find_band",
+              "recording": "DIS_0010_00 + +2.0 to +12.0 MHz, 0 dB, on 30%, bursts 0.1 ms",
+              "value": "found +1.76 to +11.84, on 0.3026 (truth 0.2978)",
+              "margin": "see rule",
+              "result": "PASS"
+            }
+          ]
+        },
+        "measure_floor": {
+          "expected": 6,
+          "total": 6,
+          "passed": 6,
+          "rows": [
+            {
+              "check": "V1 measure_floor",
+              "recording": "DIS_0010_00 + +2.0 to +12.0 MHz, 10 dB, on 60%, bursts 1.0 ms",
+              "value": "floor -0.006 dB, density -0.015 dB",
+              "margin": "0.2 dB",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 measure_floor",
+              "recording": "DIS_0010_00 + +2.0 to +12.0 MHz, 6 dB, on 90%, bursts 1.0 ms",
+              "value": "floor +0.060 dB, density +0.079 dB",
+              "margin": "0.2 dB",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 measure_floor",
+              "recording": "DIS_0010_00 + -17.0 to -15.0 MHz, 8 dB, on 30%, bursts 1.0 ms",
+              "value": "floor -0.008 dB, density -0.011 dB",
+              "margin": "0.2 dB",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 measure_floor",
+              "recording": "DIS_0010_00 + -5.0 to +5.0 MHz, 6 dB, on 60%, bursts 1.0 ms",
+              "value": "floor +0.003 dB, density +0.005 dB",
+              "margin": "0.2 dB",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 measure_floor",
+              "recording": "DIS_0010_00 + -17.0 to -15.0 MHz, 0 dB, on 30%, bursts 0.1 ms",
+              "value": "floor +0.006 dB, density +0.006 dB",
+              "margin": "0.2 dB",
+              "result": "PASS"
+            },
+            {
+              "check": "V1 measure_floor",
+              "recording": "DIS_0010_00 + +2.0 to +12.0 MHz, 0 dB, on 30%, bursts 0.1 ms",
+              "value": "floor +0.006 dB, density +0.007 dB",
+              "margin": "0.2 dB",
+              "result": "PASS"
+            }
+          ]
+        },
+        "receiver_flaws": {
+          "expected": 12,
+          "total": 12,
+          "passed": 12,
+          "rows": [
+            {
+              "check": "V1 measure_receiver_flaws",
+              "recording": "AIR_0010_00",
+              "value": "worst error q_gain 0.0012, phase 0.024 deg",
+              "margin": "0.005 / 0.2 deg",
+              "result": "PASS",
+              "note": "methods: bursts, wide; noise"
+            },
+            {
+              "check": "V1 measure_receiver_flaws",
+              "recording": "AIR_0010_01",
+              "value": "worst error q_gain 0.0000, phase 0.002 deg",
+              "margin": "0.005 / 0.2 deg",
+              "result": "PASS",
+              "note": "methods: bursts; bursts, wide; noise"
+            },
+            {
+              "check": "V1 measure_receiver_flaws",
+              "recording": "DIS_0010_00",
+              "value": "worst error q_gain 0.0000, phase 0.003 deg",
+              "margin": "0.005 / 0.2 deg",
+              "result": "PASS",
+              "note": "methods: bursts; bursts, wide; noise"
+            },
+            {
+              "check": "V1 measure_receiver_flaws",
+              "recording": "DIS_0010_01",
+              "value": "worst error q_gain 0.0000, phase 0.004 deg",
+              "margin": "0.005 / 0.2 deg",
+              "result": "PASS",
+              "note": "methods: bursts; bursts, wide; noise"
+            },
+            {
+              "check": "V1 measure_receiver_flaws",
+              "recording": "INS_0010_02",
+              "value": "worst error q_gain 0.0005, phase 0.010 deg",
+              "margin": "0.005 / 0.2 deg",
+              "result": "PASS",
+              "note": "methods: bursts; bursts, wide; noise"
+            },
+            {
+              "check": "V1 measure_receiver_flaws",
+              "recording": "INS_0010_03",
+              "value": "worst error q_gain 0.0005, phase 0.010 deg",
+              "margin": "0.005 / 0.2 deg",
+              "result": "PASS",
+              "note": "methods: bursts; bursts, wide; noise"
+            },
+            {
+              "check": "V1 measure_receiver_flaws",
+              "recording": "MA1_0010_00",
+              "value": "worst error q_gain 0.0003, phase 0.008 deg",
+              "margin": "0.005 / 0.2 deg",
+              "result": "PASS",
+              "note": "methods: bursts; bursts, wide; noise"
+            },
+            {
+              "check": "V1 measure_receiver_flaws",
+              "recording": "MA1_0010_01",
+              "value": "worst error q_gain 0.0003, phase 0.007 deg",
+              "margin": "0.005 / 0.2 deg",
+              "result": "PASS",
+              "note": "methods: bursts; bursts, wide; noise"
+            },
+            {
+              "check": "V1 measure_receiver_flaws",
+              "recording": "MAV_0010_00",
+              "value": "worst error q_gain 0.0004, phase 0.008 deg",
+              "margin": "0.005 / 0.2 deg",
+              "result": "PASS",
+              "note": "methods: bursts; bursts, wide; noise"
+            },
+            {
+              "check": "V1 measure_receiver_flaws",
+              "recording": "MAV_0010_01",
+              "value": "worst error q_gain 0.0002, phase 0.005 deg",
+              "margin": "0.005 / 0.2 deg",
+              "result": "PASS",
+              "note": "methods: bursts; bursts, wide; noise"
+            },
+            {
+              "check": "V1 measure_receiver_flaws",
+              "recording": "MIN_0010_00",
+              "value": "worst error q_gain 0.0011, phase 0.021 deg",
+              "margin": "0.005 / 0.2 deg",
+              "result": "PASS",
+              "note": "methods: bursts; bursts, wide; noise"
+            },
+            {
+              "check": "V1 measure_receiver_flaws",
+              "recording": "MIN_0010_01",
+              "value": "worst error q_gain 0.0013, phase 0.024 deg",
+              "margin": "0.005 / 0.2 deg",
+              "result": "PASS",
+              "note": "methods: bursts; bursts, wide; noise"
+            }
+          ]
+        }
+      },
+      "coverage_ok": true,
+      "measurements": 35,
+      "recordings": 12,
+      "methods": {
+        "bursts": 11,
+        "bursts, wide": 12,
+        "noise": 12
+      },
+      "max_q_gain_error": 0.0013099999999999223,
+      "max_phase_error_deg": 0.02400000000000002,
+      "limitation": "Saved evidence, not a fresh measurement run. AIR_0010_00 near-centre method not measurable. V2-V5 are outside this check."
+    },
+    "a5_v1e_local": {
+      "status": "PASS",
+      "scope": "Saved local regression; not integrated branch acceptance",
+      "official": false,
+      "provenance_matches": true,
+      "coverage_complete": true,
+      "before_commit": "ae49c6f",
+      "after_commit": "f17dbe6",
+      "results": {
+        "per_gap": {
+          "pass": true,
+          "iq_identical": 400,
+          "labels": 400,
+          "unknown_to_false": 164,
+          "log_rows": 570,
+          "inserted_messages": 196,
+          "added_log_columns": [
+            "band_on_during_msg",
+            "overlaps_band"
+          ],
+          "old_log_identical": true,
+          "other_labels_identical": true
+        },
+        "simulated": {
+          "pass": true,
+          "iq_identical": 400,
+          "labels": 400,
+          "unknown_to_false": 26,
+          "log_rows": 26,
+          "inserted_messages": 26,
+          "added_log_columns": [
+            "band_on_during_msg",
+            "overlaps_band"
+          ],
+          "old_log_identical": true,
+          "other_labels_identical": true
+        }
+      }
+    },
+    "a6_local_evidence": {
+      "status": "PASS",
+      "reason": "Saved A6 evidence meets local rules",
+      "official": false,
+      "scope": "Saved local A6 regression and synthetic evidence",
+      "numeric_checks": {
+        "V1b_grid": {
+          "value": 7.971706509124488e-06,
+          "limit": 0.001,
+          "pass": true
+        },
+        "V1g_noise": {
+          "value_db": 0.00865265385115066,
+          "limit_db": 0.03,
+          "pass": true
+        },
+        "V1h_distribution_i": {
+          "value": 0.0019302500000000014,
+          "limit": 0.005,
+          "pass": true
+        },
+        "V1h_distribution_q": {
+          "value": 0.0020985000000000153,
+          "limit": 0.005,
+          "pass": true
+        },
+        "negative_plain_empty": {
+          "value": 0.062584,
+          "pass": true
+        },
+        "negative_plain_tv": {
+          "value": 0.0636315,
+          "pass": true
+        },
+        "negative_no_fill": {
+          "value_db": 0.2078618751977075,
+          "pass": true
+        }
+      },
+      "v1k_results": {
+        "per_gap": {
+          "pass": true,
+          "iq_before": 400,
+          "iq_after": 400,
+          "iq_identical": 400,
+          "same_file_names": true,
+          "labels_identical": true,
+          "logs_identical": true,
+          "labels_byte_identical": true,
+          "logs_byte_identical": true,
+          "label_rows": 400,
+          "log_rows": 570
+        },
+        "simulated": {
+          "pass": true,
+          "iq_before": 400,
+          "iq_after": 400,
+          "iq_identical": 400,
+          "same_file_names": true,
+          "labels_identical": true,
+          "logs_identical": true,
+          "labels_byte_identical": true,
+          "logs_byte_identical": true,
+          "label_rows": 400,
+          "log_rows": 26
+        }
+      }
+    },
+    "a1_known_truth": {
+      "status": "PASS",
+      "tolerance_db": 0.5,
+      "measurements": {
+        "gap": {
+          "expected_power": 0.01,
+          "measured_power": 0.009999999776482582,
+          "error_db": -9.707238229145207e-08,
+          "status": "PASS"
+        },
+        "a_only": {
+          "expected_power": 0.01,
+          "measured_power": 0.009999999776482582,
+          "error_db": -9.707238229145207e-08,
+          "status": "PASS"
+        },
+        "b_only": {
+          "expected_power": 0.01,
+          "measured_power": 0.009999999776482582,
+          "error_db": -9.707238229145207e-08,
+          "status": "PASS"
+        }
+      },
+      "overlap_correct": true,
+      "scope": "Synthetic known-truth A1 background"
+    },
+    "a2_known_truth": {
+      "status": "PASS",
+      "scope": "Synthetic known-truth A2 SNR accuracy",
+      "tolerance_db": 0.5,
+      "total_cases": 360,
+      "passed_cases": 360,
+      "failed_cases": 0,
+      "max_abs_error_db": 3.552713678800501e-15,
+      "failures": [],
+      "measurements": [
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -4.821637332766436e-16,
+          "error_db": -4.821637332766436e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -1.9286549331065747e-15,
+          "error_db": -1.9286549331065747e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 9.999999999999998,
+          "error_db": -1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 19.999999999999996,
+          "error_db": -3.552713678800501e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -9.643274665532871e-16,
+          "error_db": -9.643274665532871e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 9.999999999999998,
+          "error_db": -1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -1.446491199829931e-15,
+          "error_db": -1.446491199829931e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 1.928654933106574e-15,
+          "error_db": 1.928654933106574e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.000000000000002,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -1.446491199829931e-15,
+          "error_db": -1.446491199829931e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 1.928654933106574e-15,
+          "error_db": 1.928654933106574e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.000000000000002,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "BEACON",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.000000000000002,
+          "error_db": -1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -4.821637332766436e-16,
+          "error_db": -4.821637332766436e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 19.999999999999996,
+          "error_db": -3.552713678800501e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -9.643274665532871e-16,
+          "error_db": -9.643274665532871e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -1.446491199829931e-15,
+          "error_db": -1.446491199829931e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 19.999999999999996,
+          "error_db": -3.552713678800501e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -1.446491199829931e-15,
+          "error_db": -1.446491199829931e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 19.999999999999996,
+          "error_db": -3.552713678800501e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "ACK",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 1.928654933106574e-15,
+          "error_db": 1.928654933106574e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 9.999999999999998,
+          "error_db": -1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -9.643274665532871e-16,
+          "error_db": -9.643274665532871e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.000000000000002,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 9.999999999999998,
+          "error_db": -1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 9.999999999999998,
+          "error_db": -1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 19.999999999999996,
+          "error_db": -3.552713678800501e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -9.643274665532871e-16,
+          "error_db": -9.643274665532871e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 9.999999999999998,
+          "error_db": -1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -9.643274665532871e-16,
+          "error_db": -9.643274665532871e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 9.999999999999998,
+          "error_db": -1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "POSITION_REPORT",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.000000000000002,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 9.999999999999998,
+          "error_db": -1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.000000000000002,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -9.643274665532871e-16,
+          "error_db": -9.643274665532871e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -9.643274665532871e-16,
+          "error_db": -9.643274665532871e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 1.928654933106574e-15,
+          "error_db": 1.928654933106574e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 19.999999999999996,
+          "error_db": -3.552713678800501e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -9.643274665532871e-16,
+          "error_db": -9.643274665532871e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -9.643274665532871e-16,
+          "error_db": -9.643274665532871e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 1.928654933106574e-15,
+          "error_db": 1.928654933106574e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 19.999999999999996,
+          "error_db": -3.552713678800501e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "COLLISION_WARNING",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 1.928654933106574e-15,
+          "error_db": 1.928654933106574e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 9.999999999999998,
+          "error_db": -1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0001,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 9.64327466553287e-16,
+          "error_db": 9.64327466553287e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 9.999999999999998,
+          "error_db": -1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.0005,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -9.643274665532871e-16,
+          "error_db": -9.643274665532871e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -9.643274665532871e-16,
+          "error_db": -9.643274665532871e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.000000000000002,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.000000000000002,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.01,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -9.999999999999998,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": -10.0,
+          "measured_snr_db": -10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -9.643274665532871e-16,
+          "error_db": -9.643274665532871e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 0.0,
+          "measured_snr_db": 0.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 0.0,
+          "measured_snr_db": -9.643274665532871e-16,
+          "error_db": -9.643274665532871e-16,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.000000000000002,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 10.0,
+          "measured_snr_db": 10.000000000000002,
+          "error_db": 1.7763568394002505e-15,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 20.0,
+          "measured_snr_db": 20.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 30.0,
+          "measured_snr_db": 30.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 1.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 0.01,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        },
+        {
+          "message_type": "TASK_ASSIGN",
+          "floor_power": 0.04,
+          "input_scale": 7.0,
+          "target_snr_db": 40.0,
+          "measured_snr_db": 40.0,
+          "error_db": 0.0,
+          "status": "PASS"
+        }
+      ]
+    },
+    "a3_known_truth": {
+      "status": "PASS",
+      "scope": "A3 V1a frequency shift known-truth validation",
+      "total_cases": 6048,
+      "worst": {
+        "error_hz": 0.010102254724188242,
+        "error_percent": 0.00017585376859585722,
+        "phase_rad": 4.2236535213964345e-06,
+        "power_change": 1.717213704566234e-09,
+        "amplitude": 3.5762786865234375e-07
+      },
+      "length_dtype_and_off_ok": true
+    },
+    "a3_v1b": {
+      "status": "PASS",
+      "scope": "A3 V1b frequency estimation under noise",
+      "total_cases": 2000,
+      "messages_per_snr": 500,
+      "snr_db": {
+        "0": {
+          "median_hz": 45.59701395640536,
+          "p95_hz": 128.22865559230036,
+          "max_hz": 220.80456961599612
+        },
+        "10": {
+          "median_hz": 8.103210006610425,
+          "p95_hz": 22.554280440490583,
+          "max_hz": 38.87115830695984
+        },
+        "20": {
+          "median_hz": 6.0573964639879705,
+          "p95_hz": 16.93406011290043,
+          "max_hz": 28.76566117629045
+        },
+        "30": {
+          "median_hz": 6.400302012317525,
+          "p95_hz": 16.85525172645466,
+          "max_hz": 30.19200119072775
+        }
+      },
+      "p95_limit_hz": 100,
+      "acceptance_snr_db": [
+        10,
+        20,
+        30
+      ]
+    },
+    "a3_v1e": {
+      "status": "PASS",
+      "scope": "A3 V1e frequency shift distribution",
+      "draws": 20000,
+      "ks_statistic": 0.0046765202585684895,
+      "ks_p": 0.7723493846876168,
+      "min_max_ppm": [
+        -19.993837959208882,
+        19.999424053038613
+      ],
+      "std_ppm": 11.546811083265219,
+      "correlation_between_the_two_senders": 0.002364902670996648,
+      "share_caught_if_the_range_were": {
+        "15": 1.0,
+        "19": 1.0,
+        "20": 0.01,
+        "21": 1.0,
+        "25": 1.0
+      }
+    },
+    "a3_v1c": {
+      "status": "PASS",
+      "evidence": {
+        "pass": true,
+        "rules": {
+          "1_within_200_hz": true,
+          "2_one_offset_per_sender": true,
+          "3_spread_is_uniform": true
+        },
+        "messages": 7390,
+        "excluded_touching_a_burst": 0,
+        "share_within_200_hz": 1.0,
+        "median_error_hz": 6.896545811395299,
+        "p95_error_hz": 23.07000552038953,
+        "max_error_hz": 101.35944627594,
+        "offset_draws": 138,
+        "offset_ppm_min_max": [
+          -19.72615887411039,
+          19.910896321691425
+        ],
+        "ks_statistic": 0.06620886873699466,
+        "ks_p": 0.5580286271589862,
+        "per_build": {
+          "seed 7 (simulated)": {
+            "pass": true,
+            "rules": {
+              "1_within_200_hz": true,
+              "2_one_offset_per_sender": true,
+              "3_spread_is_uniform": true
+            },
+            "messages": 753,
+            "excluded_touching_a_burst": 0,
+            "share_within_200_hz": 1.0,
+            "median_error_hz": 6.749668273077987,
+            "p95_error_hz": 21.547866287417307,
+            "max_error_hz": 44.68428845612243,
+            "offset_draws": 84,
+            "offset_ppm_min_max": [
+              -19.72615887411039,
+              19.910896321691425
+            ],
+            "ks_statistic": 0.09312398260863025,
+            "ks_p": 0.4338199787395892
+          },
+          "seed 8 (per_gap)": {
+            "pass": true,
+            "rules": {
+              "1_within_200_hz": true,
+              "2_one_offset_per_sender": true,
+              "3_spread_is_uniform": true
+            },
+            "messages": 6637,
+            "excluded_touching_a_burst": 0,
+            "share_within_200_hz": 1.0,
+            "median_error_hz": 6.909216970962007,
+            "p95_error_hz": 23.261995780678987,
+            "max_error_hz": 101.35944627594,
+            "offset_draws": 54,
+            "offset_ppm_min_max": [
+              -19.1432282815068,
+              19.825793576210767
+            ],
+            "ks_statistic": 0.0694220250668619,
+            "ks_p": 0.940934785093249
+          }
+        }
+      }
+    },
+    "a3_v1d": {
+      "status": "PASS",
+      "evidence": {
+        "pass": true,
+        "rules": {
+          "1_within_0.05_rad": true,
+          "2_spread_is_uniform": true
+        },
+        "messages": 7390,
+        "share_within_0.05_rad": 1.0,
+        "median_error_rad": 0.0016102190680689077,
+        "p95_error_rad": 0.008105358866553586,
+        "max_error_rad": 0.02019658313219619,
+        "ks_statistic": 0.009143436336361721,
+        "ks_p": 0.5638725353445762
+      }
+    },
+    "a3_v1f": {
+      "status": "PASS",
+      "values": {
+        "5": {
+          "seed": 9,
+          "pass": true,
+          "rules": {
+            "1_within_200_hz": true,
+            "2_one_offset_per_sender": true,
+            "3_spread_is_uniform": true
+          },
+          "messages": 775,
+          "excluded_touching_a_burst": 0,
+          "share_within_200_hz": 1.0,
+          "median_error_hz": 6.529314765267372,
+          "p95_error_hz": 19.977126562362614,
+          "max_error_hz": 59.657238367839454,
+          "offset_draws": 84,
+          "offset_ppm_min_max": [
+            -4.964747302022803,
+            4.991783110898605
+          ],
+          "ks_statistic": 0.0881428979048254,
+          "ks_p": 0.5035023675161481
+        },
+        "10": {
+          "seed": 10,
+          "pass": true,
+          "rules": {
+            "1_within_200_hz": true,
+            "2_one_offset_per_sender": true,
+            "3_spread_is_uniform": true
+          },
+          "messages": 749,
+          "excluded_touching_a_burst": 0,
+          "share_within_200_hz": 1.0,
+          "median_error_hz": 6.529716589404416,
+          "p95_error_hz": 21.272705981624863,
+          "max_error_hz": 41.9505181427503,
+          "offset_draws": 84,
+          "offset_ppm_min_max": [
+            -9.31194981607627,
+            9.770554620061233
+          ],
+          "ks_statistic": 0.08023445819147201,
+          "ks_p": 0.6226355333963348
+        },
+        "25": {
+          "seed": 11,
+          "pass": true,
+          "rules": {
+            "1_within_200_hz": true,
+            "2_one_offset_per_sender": true,
+            "3_spread_is_uniform": true
+          },
+          "messages": 754,
+          "excluded_touching_a_burst": 0,
+          "share_within_200_hz": 1.0,
+          "median_error_hz": 6.362839748591796,
+          "p95_error_hz": 21.749383319002664,
+          "max_error_hz": 81.01322961992355,
+          "offset_draws": 84,
+          "offset_ppm_min_max": [
+            -24.639913955396416,
+            24.793114480952823
+          ],
+          "ks_statistic": 0.12096494497832844,
+          "ks_p": 0.1575575907792549
+        }
+      }
+    },
+    "build_adc_grid": {
+      "status": "FAIL",
+      "config_mismatches": {
+        "adc_bits": {
+          "expected": 12,
+          "actual": 0
+        }
+      }
+    }
+  },
+  "status": "FAIL"
+}
