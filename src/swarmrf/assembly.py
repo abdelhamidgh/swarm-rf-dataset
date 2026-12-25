@@ -393,17 +393,20 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
                        band_sources(mode, load_band_times(cfg.receiver_flaws_dir, model_names[i]),
                                     load_band_times(cfg.receiver_flaws_dir, model_names[j])),
                        cfg, fs)
-        # the receiver's ADC rounds the TOTAL once (adc_bits 0 = off): only where our messages
-        # were added, on recording A's own codes; every real sample stays as recorded
-        # Phase B (B5): extra noise on the whole signal (0 dB = off)
+        # Phase B (B5): extra noise on the whole signal (0 dB = off), in the shape of A's own noise
         if cfg.extra_noise_db:
             injected = raise_floor(injected, cfg.extra_noise_db, floor, cfg.extra_noise_type,
-                                   np.random.default_rng([pair_seed(pair_id, cfg.seed), 5]))
+                                   np.random.default_rng([pair_seed(pair_id, cfg.seed), 5]),
+                                   model=meas_a, fs=fs)
+        # the receiver's ADC rounds the TOTAL once (adc_bits 0 = off), on recording A's own codes:
+        # only where our messages were added (every real sample stays as recorded), or the whole
+        # stream when extra noise changed every sample
         if cfg.adc_bits:
             injected = quantize(injected, cfg.adc_bits,
                                 load_converter(cfg.adc_converter_dir, model_names[i]),
                                 before=combined,
-                                rng=np.random.default_rng([pair_seed(pair_id, cfg.seed), 3]))
+                                rng=np.random.default_rng([pair_seed(pair_id, cfg.seed), 3]),
+                                whole=bool(cfg.extra_noise_db))
 
         models = pair_noise_models(cfg, fs, model_names[i], model_names[j])
         rows = cut_and_label_pair(injected, insertions, m1, m2, fs,
