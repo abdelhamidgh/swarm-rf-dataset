@@ -18,3 +18,71 @@ These rules apply to new follow-up checks only. The original preparation, rules 
 - Report missing band/floor/flaw/code measurements, normalization scale and condition balancing requirements. Preserve historical evidence and distinguish rerunning a verifier from fresh conditioning.
 
 Independent reproduction by Member 2 and resolution of the source discrepancy are required before final scientific acceptance.
+
+## Additional reference and deterministic replay rules (2026-12-25)
+
+These rules are frozen before implementing and executing the new
+reference-hardening and deterministic replay checks. Earlier provenance,
+integrity, activity and selector results have already been observed.
+No retrospective preregistration claim is made for those results.
+
+### Reference manifest validation
+
+- Require exactly the 48 expected recording identities, with the correct
+  recording ID, model, condition and relative source path.
+- Reject missing, unexpected or duplicate recording identities and paths.
+- Require valid 64-character hexadecimal SHA256 values, positive byte
+  counts divisible by eight, and distinct raw hashes across all 48 records.
+- Require archive byte counts and SHA256 values to match the corresponding
+  raw reference values, with archive_match explicitly true.
+- Use the existing frozen reference manifest. Do not regenerate it from
+  the candidate inputs.
+- Validate each B6 candidate's identity, expected conditioned path,
+  raw size and raw SHA256 before loading conditioned metadata.
+- Missing, malformed, inconsistent or unreadable inputs must fail
+  with a nonzero exit status.
+- Legacy pickled metadata may only be loaded from trusted local artifacts.
+
+### Deterministic conditioning replay
+
+- Expose fresh conditioning replay through an explicit --recondition
+  option on the public B6 verification CLI.
+- Preserve reference-backed integrity verification as the default mode
+  and retain the historical output-only verification mode separately.
+- For each of the 36 reference-valid B6 recordings, independently rerun
+  the existing, unchanged condition_file implementation using:
+  fs_hz=60000000, fc_hz=2437500000,
+  activity_win_ms=0.2 and activity_k=5.0.
+- Process recordings individually to limit memory consumption.
+- Compare regenerated IQ and activity mask against the saved arrays
+  using exact shape, dtype and elementwise equality.
+- Any replay mismatch must produce FAIL and a nonzero exit status.
+- Do not overwrite raw recordings, conditioned artifacts or earlier
+  validation evidence.
+- Exact replay equality establishes computational reproducibility in
+  the tested environment, not physical realism or scientific acceptance.
+
+### Additional negative controls
+
+- Require a valid known-truth baseline to pass.
+- Require malformed or inconsistent reference manifests to fail.
+- Require a modified IQ array that preserves normalization and metadata
+  to fail deterministic replay.
+- Require a modified activity mask that preserves its active sample count
+  and reported activity fraction to fail deterministic replay.
+- Demonstrate that aggregate-preserving corruptions can pass integrity-only
+  verification but must fail fresh conditioning replay.
+- Exercise the public verification CLI using temporary fixtures.
+  Never modify real source or conditioned files.
+
+### Evidence and acceptance boundaries
+
+- Record verification mode, recording identity, status, failed checks,
+  code revision and execution environment.
+- Preserve earlier evidence and use new output paths for new runs.
+- Do not include personal absolute paths in committed evidence.
+- Do not change acceptance criteria after observing the new results.
+- The earlier 504 integrity checks and selector integration experiments
+  remain historical evidence, not preregistered scientific gates.
+- Independent reviewer reproduction and unresolved physical acceptance
+  requirements remain necessary before final B6 scientific acceptance.
