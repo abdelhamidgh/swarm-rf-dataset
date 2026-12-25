@@ -88,8 +88,9 @@ class Config:
     # Every default below is OFF, so the output stays exactly as before.
     scenario: str = ""               # scenario name (configs/scenarios/<name>.yaml), label only
     background_condition: str = ""   # B6 (Member 4): "" = every recording | clean | blue | wifi | both
-    distance_model: str = "off"      # B1 (Member 3): off | free_space | two_ray | tr38901_rma | tr38901_uma
-    ref_distance_m: float = 100.0    # B1: msg_snr_db is the SNR at this sender-receiver distance
+    distance_model: str = "off"      # B1 (Member 3): off | free_space | two_ray | tr36777_rma | tr36777_uma
+    ref_distance_m: float = 100.0    # B1: msg_snr_db is the SNR of a drone at this 3-D distance ...
+    ref_altitude_m: float = 60.0     # B1: ... and this altitude (the reference drone)
     drone_altitude_m: tuple = (30.0, 120.0)     # B1: altitude range of the drones
     drone_horizontal_m: tuple = (50.0, 500.0)   # B1: horizontal distance range to the receiver
     rx_height_m: float = 1.5         # B1: ground receiver antenna height
@@ -164,6 +165,18 @@ class Config:
             raise ValueError("shadow_sigma_db and extra_noise_db must be >= 0")
         if self.ref_distance_m <= 0 or self.rx_height_m < 0:
             raise ValueError("ref_distance_m must be > 0 and rx_height_m >= 0")
+        for name in ("drone_altitude_m", "drone_horizontal_m"):
+            lo, hi = getattr(self, name)
+            if not 0 <= lo <= hi:
+                raise ValueError(f"{name} must be (low, high) with 0 <= low <= high")
+        if self.drone_altitude_m[0] <= self.rx_height_m:
+            raise ValueError("drone_altitude_m must be above rx_height_m")
+        if self.ref_distance_m < abs(self.ref_altitude_m - self.rx_height_m):
+            raise ValueError("ref_distance_m is shorter than the reference drone's height above "
+                             "the receiver")
+        if self.distance_model == "two_ray" and (self.fading != "off" or self.echoes != "off"):
+            raise ValueError("distance_model two_ray already holds the ground reflection; with "
+                             "fading or echoes on it would be counted twice")
         if not 0 < self.echo_delay_spread_ns <= 1000:      # catches a value in seconds or samples
             raise ValueError("echo_delay_spread_ns is in nanoseconds (0 < value <= 1000), got "
                              f"{self.echo_delay_spread_ns!r}")

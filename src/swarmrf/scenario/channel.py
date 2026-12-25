@@ -27,7 +27,7 @@ class ScenarioChannel:
     def __init__(self, cfg, fs, rng=None):
         self.cfg, self.fs = cfg, fs
         base = rng if rng is not None else np.random.default_rng(0)
-        key = int(base.integers(2 ** 63))
+        key = self._key = int(base.integers(2 ** 63))
         self._rng = {name: np.random.default_rng([key, k]) for k, name in
                      enumerate(("geometry", "shadow", "fading", "echoes", "loss"))}
         self.active = channel_active(cfg)
@@ -35,16 +35,18 @@ class ScenarioChannel:
         self._shadow = ShadowProcess(cfg, self._rng["shadow"])
 
     def position(self, node):
-        if node not in self._pos:
-            self._pos.update(draw_positions(self.cfg, self._rng["geometry"], [node]))
+        if node not in self._pos:    # own stream per node: the order of the messages does not matter
+            rng = np.random.default_rng([self._key, 0, int(node)])
+            self._pos.update(draw_positions(self.cfg, rng, [node]))
         return self._pos[node]
 
     def for_message(self, src, dst, start):
         cfg, info = self.cfg, {}
         extra = 0.0
         if cfg.distance_model != "off":
-            d = distance(self.position(src), receiver_position(cfg))
-            extra += pathloss.snr_offset_db(d, cfg)
+            pos = self.position(src)
+            d = distance(pos, receiver_position(cfg))
+            extra += pathloss.snr_offset_db(d, cfg, h_tx_m=float(pos[2]))
             info["distance_m"] = d
         if cfg.shadow_sigma_db != 0:
             s = self._shadow.shadow_db((src, "rx"), (start or 0) / self.fs)
