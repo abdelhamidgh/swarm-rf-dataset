@@ -1,0 +1,92 @@
+{
+ "step": "B2 shadowing",
+ "practice": false,
+ "sigma_db": 4.0,
+ "draws": 100,
+ "msg_snr_db": 20.0,
+ "seed": 4242,
+ "commit": "6610a189d9a3d088754470db17afd3d4844fdfac",
+ "code_dirty": false,
+ "time_utc": "2026-12-21T16:00:48+00:00",
+ "recordings": [
+  "AIR_0001_00",
+  "MA1_0001_00"
+ ],
+ "results": {
+  "per_recording": {
+   "AIR_0001_00": {
+    "on": {
+     "n_links": 200,
+     "std_db": 3.9330657043877286,
+     "std_ci95": [
+      3.535289842381064,
+      4.31046266316886
+     ],
+     "mean_db": -0.18831296765942088,
+     "pass": true
+    },
+    "vs_drawn": {
+     "n_links": 200,
+     "median_abs_db": 0.19627220360069136,
+     "share_within_1db": 1.0,
+     "mean_measured_minus_mean_drawn_db": -0.19481002807765427,
+     "pass": true
+    },
+    "off_std_db": 0.005239027208846754
+   },
+   "MA1_0001_00": {
+    "on": {
+     "n_links": 200,
+     "std_db": 4.262025812796005,
+     "std_ci95": [
+      3.799146357910619,
+      4.682273816803383
+     ],
+     "mean_db": 0.29567945623998076,
+     "pass": true
+    },
+    "vs_drawn": {
+     "n_links": 200,
+     "median_abs_db": 0.02206083228218436,
+     "share_within_1db": 1.0,
+     "mean_measured_minus_mean_drawn_db": -0.013995248349486233,
+     "pass": true
+    },
+    "off_std_db": 0.007851204724636074
+   }
+  },
+  "v1e_std": {
+   "n_links": 400,
+   "std_db": 4.102864385320835,
+   "std_ci95": [
+    3.793129343674159,
+    4.395678325439832
+   ],
+   "mean_db": 0.05368324429027995,
+   "pass": true
+  },
+  "v1e_vs_drawn": {
+   "n_links": 400,
+   "median_abs_db": 0.14180928539545112,
+   "share_within_1db": 1.0,
+   "mean_measured_minus_mean_drawn_db": -0.10440263821357024,
+   "pass": true
+  },
+  "control_off": {
+   "n_links": 400,
+   "std_db": 0.08892660717926039,
+   "std_ci95": [
+    0.08802120624168343,
+    0.08952174127792878
+   ],
+   "mean_db": -0.10728284759027487,
+   "pass": false,
+   "below_1db": true
+  }
+ },
+ "verdict": {
+  "V1e_std": true,
+  "V1e_vs_drawn": true,
+  "control_off_fails": true
+ }
+}

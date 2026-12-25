@@ -49,7 +49,8 @@ class ScenarioChannel:
             extra += pathloss.snr_offset_db(d, cfg, h_tx_m=float(pos[2]))
             info["distance_m"] = d
         if cfg.shadow_sigma_db != 0:
-            s = self._shadow.shadow_db((src, "rx"), (start or 0) / self.fs)
+            h = float(self.position(src)[2]) if cfg.shadow_model != "fixed" else None
+            s = self._shadow.shadow_db((src, "rx"), (start or 0) / self.fs, h_m=h)
             extra += s
             info["shadow_db"] = s
         phase = 0.0
