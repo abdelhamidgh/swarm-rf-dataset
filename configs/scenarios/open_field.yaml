@@ -1,0 +1,7 @@
+# Open flat field, line of sight (B1 two-ray, B2, B8). Sources: docs/validation/B1_distance.md,
+# B2_shadowing.md, B8_loss.md. B3 fading / B4 echoes stay off: two_ray already holds the ground reflection.
+distance_model: "two_ray"       # Khawaja et al. 2019: two-ray or free space preferred for open flat terrain
+shadow_sigma_db: 2.8            # measured A2G, open field, ground station 1.5 m: 2.79-5.3 dB (Khawaja et al. 2016)
+shadow_model: "fixed"
+loss_model: "a2a_qpsk"
+traffic_mode: "simulated"

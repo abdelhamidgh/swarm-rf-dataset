@@ -59,19 +59,26 @@ adc_full_scale: 1.0      # not used (limits come from the converter files); kept
 # Phase B scenarios (docs/PHASE_B_PLAN.md) — every default is OFF (output unchanged)
 scenario: ""                  # scenario name (configs/scenarios/<name>.yaml), label only
 background_condition: ""      # B6: "" = every recording | clean | blue | wifi | both
-distance_model: "off"         # B1: off | free_space | two_ray | tr38901_rma | tr38901_uma
-ref_distance_m: 100.0         # B1: msg_snr_db is the SNR at this distance
+distance_model: "off"         # B1: off | free_space | two_ray | tr36777_rma | tr36777_uma
+ref_distance_m: 100.0         # B1: msg_snr_db is the SNR of a drone at this 3-D distance ...
+ref_altitude_m: 60.0          # B1: ... and this altitude (the reference drone)
 drone_altitude_m: [30.0, 120.0]
 drone_horizontal_m: [50.0, 500.0]
 rx_height_m: 1.5
-shadow_sigma_db: 0.0          # B2: 0 = off; 4 clear view, 6-8 blocked
-shadow_decorr_s: 1.0
+shadow_sigma_db: 0.0          # B2: 0 = off; else on (and the value for "fixed")
+shadow_model: "fixed"         # B2: fixed | tr36777_rma | tr36777_uma (sigma from altitude)
+shadow_decorr_s: 0.0          # B2: correlation time; 0 = one value per link per pair
 fading: "off"                 # B3: off | rician
 rician_k_db: 10.0
 echoes: "off"                 # B4: off | two_ray | taps
+echo_delay_spread_ns: 30.0    # B4: RMS delay spread of all paths, the direct one included (ns)
 extra_noise_db: 0.0           # B5: floor rise of the whole signal (0 = off)
 extra_noise_type: fitted      # B5: fitted (recording A's own noise shape) | awgn (flat)
 loss_model: "off"             # B8: off | a2a_qpsk
+a2a_tx_power_dbm: 16.0        # B8: e.i.r.p. (ETSI EN 300 328)
+a2a_noise_figure_db: 8.0      # B8: receiver noise figure
+a2a_ple: 2.0                  # B8: air-to-air path-loss exponent (2 = free space)
+gcs_position_m: [20.0, 0.0, 1.5]   # B8: where the GCS stands on the ground
 
 # assembly + labeling (Stage 5)
 example_ms: 5.0

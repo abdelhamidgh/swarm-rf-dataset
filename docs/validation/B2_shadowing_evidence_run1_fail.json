@@ -1,0 +1,70 @@
+{
+ "step": "B2 shadowing",
+ "practice": false,
+ "sigma_db": 4.0,
+ "draws": 100,
+ "msg_snr_db": 20.0,
+ "seed": 2112,
+ "commit": "20076df2f9e8f109356d0113da58acde3c73eb04",
+ "code_dirty": false,
+ "time_utc": "2026-12-21T15:52:34+00:00",
+ "recordings": [
+  "AIR_0001_00",
+  "MA1_0001_00"
+ ],
+ "results": {
+  "per_recording": {
+   "AIR_0001_00": {
+    "on": {
+     "n_links": 200,
+     "std_db": 3.913486771981111,
+     "std_ci95": [
+      3.5250775669799177,
+      4.276253613399362
+     ],
+     "mean_db": -0.5514306623193288,
+     "pass": false
+    },
+    "off_std_db": 0.00497862125146492
+   },
+   "MA1_0001_00": {
+    "on": {
+     "n_links": 200,
+     "std_db": 3.853887046831003,
+     "std_ci95": [
+      3.4993864337984433,
+      4.192210108013893
+     ],
+     "mean_db": -0.7589804620973566,
+     "pass": false
+    },
+    "off_std_db": 0.007862899036024211
+   }
+  },
+  "v1e": {
+   "n_links": 400,
+   "std_db": 3.8803226633447765,
+   "std_ci95": [
+    3.620368307347003,
+    4.129591917599365
+   ],
+   "mean_db": -0.6552055622083427,
+   "pass": false
+  },
+  "control_off": {
+   "n_links": 400,
+   "std_db": 0.08928003900169569,
+   "std_ci95": [
+    0.08840341280694383,
+    0.08987185133309583
+   ],
+   "mean_db": -0.10709306433771135,
+   "pass": false,
+   "below_1db": true
+  }
+ },
+ "verdict": {
+  "V1e": false,
+  "control_off_fails": true
+ }
+}

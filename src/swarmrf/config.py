@@ -88,19 +88,26 @@ class Config:
     # Every default below is OFF, so the output stays exactly as before.
     scenario: str = ""               # scenario name (configs/scenarios/<name>.yaml), label only
     background_condition: str = ""   # B6 (Member 4): "" = every recording | clean | blue | wifi | both
-    distance_model: str = "off"      # B1 (Member 3): off | free_space | two_ray | tr38901_rma | tr38901_uma
-    ref_distance_m: float = 100.0    # B1: msg_snr_db is the SNR at this sender-receiver distance
+    distance_model: str = "off"      # B1 (Member 3): off | free_space | two_ray | tr36777_rma | tr36777_uma
+    ref_distance_m: float = 100.0    # B1: msg_snr_db is the SNR of a drone at this 3-D distance ...
+    ref_altitude_m: float = 60.0     # B1: ... and this altitude (the reference drone)
     drone_altitude_m: tuple = (30.0, 120.0)     # B1: altitude range of the drones
     drone_horizontal_m: tuple = (50.0, 500.0)   # B1: horizontal distance range to the receiver
     rx_height_m: float = 1.5         # B1: ground receiver antenna height
-    shadow_sigma_db: float = 0.0     # B2 (Member 3): 0 = off; 4 clear view, 6-8 blocked (3GPP)
-    shadow_decorr_s: float = 1.0     # B2: time over which the shadowing changes
+    shadow_sigma_db: float = 0.0     # B2 (Member 3): 0 = off; else on (and the value for "fixed")
+    shadow_model: str = "fixed"      # B2: fixed | tr36777_rma | tr36777_uma (sigma from altitude)
+    shadow_decorr_s: float = 0.0     # B2: correlation time; 0 = one value per link per pair
     fading: str = "off"              # B3 (Member 2): off | rician
     rician_k_db: float = 10.0        # B3: Rician K factor
     echoes: str = "off"              # B4 (Member 2): off | two_ray | taps
+    echo_delay_spread_ns: float = 30.0   # B4: RMS delay spread of all paths, direct one included (3GPP)
     extra_noise_db: float = 0.0      # B5 (Member 2): floor rise of the whole signal (0 = off)
     extra_noise_type: str = "fitted" # B5: fitted (recording A's own noise shape) | awgn (flat)
     loss_model: str = "off"          # B8 (Member 3): off | a2a_qpsk (drone-to-drone packet loss)
+    a2a_tx_power_dbm: float = 16.0   # B8: e.i.r.p. (ETSI EN 300 328: 20 dBm, 10 dBm/MHz x 4.05 MHz)
+    a2a_noise_figure_db: float = 8.0 # B8: receiver noise figure (USRP B210 < 8 dB; AD9361 3 dB)
+    a2a_ple: float = 2.0             # B8: air-to-air path-loss exponent (2 = free space)
+    gcs_position_m: tuple = (20.0, 0.0, 1.5)    # B8: where the GCS (id 255) stands on the ground
 
     # --- assembly + labeling (Stage 5) ---
     example_ms: float = 5.0          # length of each labeled example (swarm patterns need
@@ -151,16 +158,18 @@ class Config:
         from .scenario.fading import ECHO_MODELS, FADING_MODELS
         from .scenario.loss import LOSS_MODELS
         from .scenario.pathloss import PATHLOSS_MODELS
+        from .scenario.shadowing import SHADOW_MODELS
         for name, value, allowed in (("background_condition", self.background_condition, CONDITIONS),
                                      ("distance_model", self.distance_model, PATHLOSS_MODELS),
+                                     ("shadow_model", self.shadow_model, SHADOW_MODELS),
                                      ("fading", self.fading, FADING_MODELS),
                                      ("echoes", self.echoes, ECHO_MODELS),
                                      ("extra_noise_type", self.extra_noise_type, EXTRA_NOISE_TYPES),
                                      ("loss_model", self.loss_model, LOSS_MODELS)):
             if value not in allowed:
                 raise ValueError(f"{name} must be one of {allowed}, got {value!r}")
-        if self.shadow_sigma_db < 0 or self.extra_noise_db < 0:
-            raise ValueError("shadow_sigma_db and extra_noise_db must be >= 0")
+        if self.shadow_sigma_db < 0 or self.extra_noise_db < 0 or self.shadow_decorr_s < 0:
+            raise ValueError("shadow_sigma_db, shadow_decorr_s and extra_noise_db must be >= 0")
         if self.ref_distance_m <= 0 or self.rx_height_m < 0:
             raise ValueError("ref_distance_m must be > 0 and rx_height_m >= 0")
         if self.extra_noise_db > 0 and not self.receiver_flaws_dir:
@@ -169,6 +178,23 @@ class Config:
         if self.extra_noise_db > 0 and self.background != "recorded" and self.background_mode == "zero":
             raise ValueError("extra_noise_db raises a real noise floor: it needs background_mode "
                              "one_real or both_real (zero has silent gaps)")
+        for name in ("drone_altitude_m", "drone_horizontal_m"):
+            lo, hi = getattr(self, name)
+            if not 0 <= lo <= hi:
+                raise ValueError(f"{name} must be (low, high) with 0 <= low <= high")
+        if self.drone_altitude_m[0] <= self.rx_height_m:
+            raise ValueError("drone_altitude_m must be above rx_height_m")
+        if self.ref_distance_m < abs(self.ref_altitude_m - self.rx_height_m):
+            raise ValueError("ref_distance_m is shorter than the reference drone's height above "
+                             "the receiver")
+        if self.distance_model == "two_ray" and (self.fading != "off" or self.echoes != "off"):
+            raise ValueError("distance_model two_ray already holds the ground reflection; with "
+                             "fading or echoes on it would be counted twice")
+        if not 0 < self.echo_delay_spread_ns <= 1000:      # catches a value in seconds or samples
+            raise ValueError("echo_delay_spread_ns is in nanoseconds (0 < value <= 1000), got "
+                             f"{self.echo_delay_spread_ns!r}")
+        if self.a2a_ple <= 0 or self.a2a_noise_figure_db < 0:
+            raise ValueError("a2a_ple must be > 0 and a2a_noise_figure_db >= 0")
         if self.loss_model != "off" and self.traffic_mode != "simulated":
             raise ValueError("loss_model needs traffic_mode: simulated (per_gap has no ACKs)")
 

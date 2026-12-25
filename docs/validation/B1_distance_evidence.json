@@ -1,0 +1,72 @@
+{
+ "step": "B1 distance",
+ "practice": false,
+ "model": "free_space",
+ "draws": 40,
+ "msg_snr_db": 20.0,
+ "seed": 3131,
+ "commit": "b31de9579abb518f1fbb72f647b96a6c641bb762",
+ "code_dirty": false,
+ "time_utc": "2026-12-22T11:51:24+00:00",
+ "recordings": [
+  "AIR_0001_00",
+  "MA1_0001_00"
+ ],
+ "results": {
+  "v1d": {
+   "AIR_0001_00": {
+    "n": 3079,
+    "median_abs_error_db": 0.19641037330080025,
+    "share_within_1db": 0.9983760961351088,
+    "p05_error_db": -0.271956684332035,
+    "p95_error_db": -0.14325730040427484,
+    "pass": true,
+    "distance_m_range": [
+     82.87189512922201,
+     494.1476967745025
+    ]
+   },
+   "MA1_0001_00": {
+    "n": 2870,
+    "median_abs_error_db": 0.02774075373163587,
+    "share_within_1db": 0.9982578397212544,
+    "p05_error_db": -0.2205850422704177,
+    "p95_error_db": 0.06598874924500243,
+    "pass": true,
+    "distance_m_range": [
+     82.87189512922201,
+     494.1476967745025
+    ]
+   }
+  },
+  "control_off": {
+   "AIR_0001_00": {
+    "n": 3079,
+    "median_abs_error_db": 10.074019900380186,
+    "share_within_1db": 0.0743747970120169,
+    "p05_error_db": -0.022367040408091288,
+    "p95_error_db": 13.362471976799485,
+    "pass": false
+   },
+   "MA1_0001_00": {
+    "n": 2870,
+    "median_abs_error_db": 10.226361926718525,
+    "share_within_1db": 0.06445993031358885,
+    "p05_error_db": 0.13142324954426476,
+    "p95_error_db": 13.476055252022817,
+    "pass": false
+   }
+  },
+  "fitted_exponent": {
+   "AIR_0001_00": 2.0004895985756694,
+   "MA1_0001_00": 2.0039534911094727,
+   "all": 2.002395008205592,
+   "control_off_all": 0.00028841285922946605,
+   "model_formula": 1.9999999999999982
+  }
+ },
+ "verdict": {
+  "V1d": true,
+  "control_off_fails": true
+ }
+}

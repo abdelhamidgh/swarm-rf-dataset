@@ -221,7 +221,7 @@ def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2), chain=N
         otherwise the old fixed loss_prob draw, exactly as before."""
         if cfg.loss_model == "off" or chain.channel is None:
             return rng.random() >= cfg.loss_prob
-        return chain.channel.received(sender, receiver, m["n_bits"])
+        return chain.channel.received(sender, receiver, m["type"], m["end"] / fs)
 
     def transmit(m, start):
         node, mt = m["node"], m["type"]
@@ -241,6 +241,7 @@ def simulate_traffic(combined_iq, gap_list, cfg, rng, fs, drones=(1, 2), chain=N
         end = start + len(pkt)
         add, info = chain.apply(pkt, node, dst_id=m["dst"], start=start)
         m["n_bits"] = len(bits)
+        m["end"] = end
         iq[start:end] += add
         chan.free_at = end + guard
         rec = {"inserted": True, "skip_reason": "", "msg_id": m["id"], "msg_type": mt.value,
