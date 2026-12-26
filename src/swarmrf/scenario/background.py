@@ -4,8 +4,9 @@ cfg.background_condition: "" = every recording in the catalog (as before), or on
 subset: "clean", "blue" (Bluetooth), "wifi", "both". The real Wi-Fi / Bluetooth in those
 recordings is the interference layer.
 
-Validation: docs/validation/B6_interference.md (with Member 1's burst statistics: inside the
-real-vs-real margin of held-out BLUE / WIFI recordings; CLEAN vs BLUE detected as different).
+Data preparation and functional validation:
+docs/validation/B6_data_preparation.md.
+Scientific interference validation is a separate Member 1 gate.
 """
 
 CONDITIONS = ("", "clean", "blue", "wifi", "both")

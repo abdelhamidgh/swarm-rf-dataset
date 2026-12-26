@@ -1,4 +1,4 @@
-﻿"""Verify the integrity of conditioned B6 recordings."""
+"""Verify the integrity of conditioned B6 recordings."""
 
 import argparse
 import csv
@@ -7,11 +7,13 @@ from pathlib import Path
 import numpy as np
 
 
-def main():
+def historical_main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-root", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
+    if args.out.exists() or args.out.is_symlink():
+        parser.error("Output evidence already exists")
 
     root = args.data_root.resolve()
     catalog = root / "conditioned_b6" / "corpus_catalog.csv"
@@ -90,7 +92,7 @@ def main():
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
 
-    with args.out.open("w", encoding="utf-8", newline="") as f:
+    with args.out.open("x", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(results[0]))
         writer.writeheader()
         writer.writerows(results)
@@ -101,6 +103,18 @@ def main():
     print(f"FINAL: {passed_count}/{len(results)} recordings passed")
 
     return 0 if passed_count == len(results) == 36 else 1
+
+
+def main():
+    """Use frozen-reference verification by default."""
+    import sys
+    from scripts.verify_b6_reference import main as reference_main
+
+    if "--historical-integrity-only" in sys.argv:
+        sys.argv.remove("--historical-integrity-only")
+        return historical_main()
+
+    return reference_main()
 
 
 if __name__ == "__main__":
