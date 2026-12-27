@@ -93,8 +93,19 @@ sign-off pending (section 6).
 
 ## 6. Independent validation (Phase B ring, plan section 4)
 Validator (not the owner): Mohammad Maali (M1)
-- Pass rules committed before the run (commit of the rules: <hash>, of the run: <hash>): yes / no
-- Rerun from a clean checkout with the committed script, config and seed: reproduced yes / no
-- Numbers equal to section 3 (or the difference explained):
-- Main formula read in the code:
-- `Validated by <name>, <date>, commit <hash>, reproduced: yes / no, notes`
+- Pass rules committed before the run (commit of the rules: ade5115; run 1 20076df, FAIL, kept with its evidence;
+  revised rule V1e' committed in 91ab0de before run 2; run 2 6610a18 / report 14cc4dd): yes
+- Rerun from a clean checkout with the committed script, config and seed: reproduced yes. On phaseB 0b8937a,
+  `scripts/validate_shadowing.py --sigma 4 --draws 100 --snr 20 --seed 4242` on the same two recordings as B1;
+  output compared with `B2_shadowing_evidence.json` value by value.
+- Numbers equal to section 3 (or the difference explained): equal. All values agree to about 1e-7 or better
+  (rounding); verdicts identical. Section 3 is typed by hand: every number in it (std 4.10, 3.79-4.40, 3.93 / 4.26,
+  median 0.14, 100%, -0.10, -0.20 / -0.01, off 0.09) matches the evidence file.
+- Main formula read in the code (`scenario/shadowing.py`, `channel.py`): S ~ Normal(0, sigma^2), one value per link
+  (src, rx) and pair when tau = 0, each link on its own random stream; the OU bridge for tau > 0 (not used in the
+  gate). The check script gives each recording its own seed (seed x 100 + k), so the 400 links are independent and
+  the bootstrap by link is right. Run 1's drawn mean (about -0.56 dB, 2.8 standard errors) was therefore an unlucky
+  draw (about 1 in 200); the generator's mean is tested on 20,000 draws (V1a) and run 2's drawn mean is +0.16 dB.
+  The revised rule V1e' is stricter than the old mean rule, not looser.
+- `Validated by Mohammad Maali (M1), 2026-12-27, commit 0b8937a, reproduced: yes, notes: validated after the merge
+  into phaseB; the header's date, commit and seed are still placeholders (the values are in section 3)`

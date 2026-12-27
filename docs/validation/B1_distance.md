@@ -100,8 +100,16 @@ AIR_0001_00, MA1_0001_00; `B1_distance_evidence.json`): **PASS.**
 
 ## 6. Independent validation (Phase B ring, plan section 4)
 Validator (not the owner): Mohammad Maali (M1)
-- Pass rules committed before the run (commit of the rules: <hash>, of the run: <hash>): yes / no
-- Rerun from a clean checkout with the committed script, config and seed: reproduced yes / no
-- Numbers equal to section 3 (or the difference explained):
-- Main formula read in the code:
-- `Validated by <name>, <date>, commit <hash>, reproduced: yes / no, notes`
+- Pass rules committed before the run (commit of the rules: 415607f, of the run: b31de95 / report 1ee0271): yes
+- Rerun from a clean checkout with the committed script, config and seed: reproduced yes. On phaseB 0b8937a,
+  `scripts/validate_distance.py --model free_space --draws 40 --snr 20 --seed 3131` on AIR_0001_00 and MA1_0001_00
+  (taken from DroneDetect V2 with the zip's CRC checked, conditioned, and measured with A0 together with the 12
+  CLEAN measurement files); output compared with `B1_distance_evidence.json` value by value.
+- Numbers equal to section 3 (or the difference explained): equal. Counts (3,079 / 2,870), shares within 1 dB,
+  distance ranges and verdicts identical; medians, percentiles and fitted exponents equal to about 1e-8 (rounding:
+  a later commit and another machine). Section 3's rounded values match the evidence file.
+- Main formula read in the code: expected SNR = msg_snr_db + `pathloss.snr_offset_db(d, cfg, h)`, d from the
+  channel's drone position to the receiver; the same layout for the real run and the off control (same seed).
+- `Validated by Mohammad Maali (M1), 2026-12-27, commit 0b8937a, reproduced: yes, notes: validated after the merge
+  into phaseB; the header's date, commit and seed are still placeholders (the values are in section 3); V2/V3
+  (AERPAW) not run, as stated`
