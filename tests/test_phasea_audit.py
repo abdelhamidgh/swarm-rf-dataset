@@ -144,7 +144,8 @@ def test_failed_rerun_removes_old_pass(replay_case):
     {"shadow_sigma_db": 4.0},
     {"fading": "rician"},
     {"echoes": "two_ray"},
-    {"extra_noise_db": 3.0},
+    {"extra_noise_db": 3.0, "receiver_flaws_dir": "configs/realism/measured",     # B5 needs the floors
+     "background_mode": "one_real", "snr_mode": "floor"},
     {"background_condition": "blue"},
     {"loss_model": "a2a_qpsk", "traffic_mode": "simulated"},
 ])
