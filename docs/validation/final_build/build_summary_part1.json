@@ -1,0 +1,224 @@
+{
+  "date": "2026-12-29T20:09:09",
+  "commit": "08bc702",
+  "uncommitted_changes": false,
+  "seed": 20261229,
+  "condition": "clean",
+  "pairs_per_recording": 2,
+  "measured_here": [],
+  "converter_here": [],
+  "core_recordings": [
+    "AIR_0010_00",
+    "AIR_0010_01",
+    "DIS_0010_00",
+    "DIS_0010_01",
+    "INS_0010_02",
+    "INS_0010_03",
+    "MIN_0010_00",
+    "MIN_0010_01",
+    "MA1_0010_00",
+    "MA1_0010_01",
+    "MAV_0010_00",
+    "MAV_0010_01"
+  ],
+  "extra_test_recordings": [
+    "AIR_0010_02",
+    "AIR_0010_03",
+    "INS_0010_04",
+    "MIN_0010_02",
+    "MIN_0010_03",
+    "MIN_0010_04",
+    "MA1_0010_02",
+    "MA1_0010_03",
+    "MA1_0010_04",
+    "MAV_0010_02",
+    "MAV_0010_03",
+    "MAV_0010_04"
+  ],
+  "recordings": {
+    "AIR_0010_00": {
+      "sha256": "eb2fc4508304ef7ca007546b7f8c14c18ec042dfb1a5f4743e8d10c5b8d5ed5c",
+      "bytes": 960000000
+    },
+    "AIR_0010_01": {
+      "sha256": "330804c9dfbe64ee222c3a14b5de269cf158798dd1adfad47496f51db2ea0317",
+      "bytes": 960000000
+    },
+    "AIR_0010_02": {
+      "sha256": "91a3ba75486450c9f713c4e070d6c73832ed4d6c5933960d66c0057c8b9440f9",
+      "bytes": 960000000
+    },
+    "AIR_0010_03": {
+      "sha256": "0ec6a28e18a612f3443676702fcc4902ba5c5fd01f30c17094699aca6eaf30c0",
+      "bytes": 960000000
+    },
+    "DIS_0010_00": {
+      "sha256": "b03ebde1ea625d32da3de417182966412cdd1168cacb9954ce4710a8e2767cf5",
+      "bytes": 960000000
+    },
+    "DIS_0010_01": {
+      "sha256": "d584170b5707527aa4c5f1059396a558b768809dfbedac38e38cb02af43e2929",
+      "bytes": 960000000
+    },
+    "INS_0010_02": {
+      "sha256": "e3b39e18a28cddbe668278eabc0f25865f7f6749c2d72be29a1b78dec5864e94",
+      "bytes": 960036848
+    },
+    "INS_0010_03": {
+      "sha256": "b808195c6ba9ebc4f433f68c5957b76edb2040a9e703c196c27b68a00a87b23d",
+      "bytes": 960004088
+    },
+    "INS_0010_04": {
+      "sha256": "01efcf6d584968203b026806e39a5be2358f83e5ece0812641d1789ad54a8529",
+      "bytes": 960004088
+    },
+    "MIN_0010_00": {
+      "sha256": "63dd1dfa82f376c09ce353ba875259ee96c55869e3a20fcefd638709935dbedd",
+      "bytes": 960004080
+    },
+    "MIN_0010_01": {
+      "sha256": "5bdfc5da1293b78574418e3f5ba8d0c356b3b513c6b19189648387377260d821",
+      "bytes": 960036848
+    },
+    "MIN_0010_02": {
+      "sha256": "c7c94d2b0b39a36473e99f6c060403ddb085ca4b935397a4eb1d0214bfde06f4",
+      "bytes": 960004088
+    },
+    "MIN_0010_03": {
+      "sha256": "a68000d528dcdf7c5708613bb6a34546cdbd0b83f5cbe78e3032131089a816d6",
+      "bytes": 960004088
+    },
+    "MIN_0010_04": {
+      "sha256": "d476b625df057819102a557e1c24e06d0c5a9b3df9f212d7a97a979ca2ab6bc9",
+      "bytes": 960004040
+    },
+    "MA1_0010_00": {
+      "sha256": "dc116e52d824ab4cc231b63f1b94289b45dd1755dea55e5b595c89581142d38b",
+      "bytes": 960004080
+    },
+    "MA1_0010_01": {
+      "sha256": "454d1a2b4f1dbf1d3bea03d04002749cbb10a9d555569c81bb6833b8db178b8d",
+      "bytes": 960036848
+    },
+    "MA1_0010_02": {
+      "sha256": "e6fe95d3b3f3e3b8e4c961bdcb5e68d7fa8857678a2fd190ff8e7c833362b18b",
+      "bytes": 960036752
+    },
+    "MA1_0010_03": {
+      "sha256": "294814e6bb572a6d631920cd02e47802c0713c71bd31de87de944bd9224a9e2a",
+      "bytes": 960036840
+    },
+    "MA1_0010_04": {
+      "sha256": "e435674d11c5f3b32d6e800a94f636a38fe2c5a55a9ddd2d626949674b7b4359",
+      "bytes": 960036776
+    },
+    "MAV_0010_00": {
+      "sha256": "32cd7a3cc5c8470170c0b73362bf5265332b51176aba365fedf61de85e34883a",
+      "bytes": 960036848
+    },
+    "MAV_0010_01": {
+      "sha256": "4f07c765c10c872aa8aa3bbb8af7169c07c4eea0ffa6cda6bce3d6192cad7859",
+      "bytes": 960036848
+    },
+    "MAV_0010_02": {
+      "sha256": "fe69afbc825377e896800654c8dd774f1b253820822e50ca2a0a4d30ace3ac24",
+      "bytes": 960004088
+    },
+    "MAV_0010_03": {
+      "sha256": "c75ec74515757313c7c3336b9011920756e88560bf559cd184ad1b78e9e8bbe6",
+      "bytes": 960004088
+    },
+    "MAV_0010_04": {
+      "sha256": "1f7b6d3741f1a7028fa2413858c582ddba90744ca49b440957471fb1837000ea",
+      "bytes": 960036832
+    }
+  },
+  "versions": {
+    "base": {
+      "pairs": 9,
+      "build_s": 366,
+      "examples": 3600,
+      "with_message": 240,
+      "messages": 246,
+      "splits": {
+        "train": 2800,
+        "test": 400,
+        "val": 400
+      },
+      "recordings_in_two_splits": 0,
+      "missing_labels_with_message": 0,
+      "pass": true,
+      "audit": "PASS: 3600 examples (advanced replay)",
+      "audit_pass": true,
+      "check_model": "Mean balanced accuracy: **57.0%** (95% t-interval \u00b12.6%)"
+    },
+    "base_extra_test": {
+      "pairs": 12,
+      "build_s": 448,
+      "examples": 4800,
+      "with_message": 319,
+      "messages": 325,
+      "splits": {
+        "test": 4800
+      },
+      "recordings_in_two_splits": 0,
+      "missing_labels_with_message": 0,
+      "pass": true,
+      "audit": "PASS: 4800 examples (advanced replay)",
+      "audit_pass": true,
+      "check_model": "Mean balanced accuracy: **59.3%** (95% t-interval \u00b13.2%)"
+    },
+    "countryside": {
+      "pairs": 9,
+      "build_s": 381,
+      "examples": 3600,
+      "with_message": 237,
+      "messages": 246,
+      "splits": {
+        "train": 2800,
+        "test": 400,
+        "val": 400
+      },
+      "recordings_in_two_splits": 0,
+      "missing_labels_with_message": 0,
+      "pass": true,
+      "audit": "PASS: 3600 examples (advanced replay)",
+      "audit_pass": true,
+      "check_model": "Mean balanced accuracy: **54.0%** (95% t-interval \u00b14.2%)"
+    },
+    "countryside_extra_test": {
+      "pairs": 12,
+      "build_s": 454,
+      "examples": 4800,
+      "with_message": 318,
+      "messages": 325,
+      "splits": {
+        "test": 4800
+      },
+      "recordings_in_two_splits": 0,
+      "missing_labels_with_message": 0,
+      "pass": true,
+      "audit": "PASS: 4800 examples (advanced replay)",
+      "audit_pass": true,
+      "check_model": "Mean balanced accuracy: **59.2%** (95% t-interval \u00b13.8%)"
+    },
+    "city": {
+      "pairs": 9,
+      "build_s": 383,
+      "examples": 3600,
+      "with_message": 237,
+      "messages": 246,
+      "splits": {
+        "train": 2800,
+        "test": 400,
+        "val": 400
+      },
+      "recordings_in_two_splits": 0,
+      "missing_labels_with_message": 0,
+      "pass": true,
+      "audit": "PASS: 3600 examples (advanced replay)",
+      "audit_pass": true,
+      "check_model": "Mean balanced accuracy: **53.4%** (95% t-interval \u00b14.4%)"
+    }
+  }
+}
