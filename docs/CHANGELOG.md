@@ -1,3 +1,12 @@
+# 2026-12-29 — Final build fixes from the first full run (Member 3)
+
+- `scripts/build_final.py`: `--raw` / `--out` made full paths; recordings shorter than 2 s left out (INS_0010_00 / _01);
+  each recording cleaned up in its own process (memory); the 12 new CLEAN recordings (Member 2's files in
+  `configs/realism/new_recordings`, now on this branch) are an extra test set only: paired only with each other, all
+  in the test split, built into `<version>_extra_test` (plan, section 4).
+- New setting `all_recordings_split` ("" = split by `split_fracs`, as before; "test" = every recording in the test split).
+- Tests: `tests/test_build_final.py`, two new tests in `tests/test_pipeline.py`.
+
 # 2026-12-22 — B5 extra noise, whole-stream rounding (Member 2)
 
 - `scenario/extra_noise.py`: `raise_floor` built. `extra_noise_type: fitted` (now the default) gives the noise recording
@@ -57,6 +66,35 @@ Plan: `docs/PHASE_B_PLAN.md`. Status: `docs/PHASE_B_STATUS.md`.
 - Plan: report focus on the problem and the algorithms (problem → algorithm → parameters → validation).
 - Checked: default builds on the real recordings (both traffic modes) are bit-identical to main (labels
   except the 4 new columns, insertion log, all IQ files); audit PASS; 909 existing tests + 32 new pass.
+
+# 2026-12-20 — A4 receiver flaws: AIR_0010_00 borrows its mirror in code (Member 2; validated by Member 3)
+
+- `realism.receiver.with_borrowed_mirror` + `MIRROR_BORROW = {"AIR_0010_00": "AIR_0010_01"}`: a recording in the
+  table whose own `q_gain` and `iq_phase_deg` are both null gets `q_gain`, `iq_phase_deg` and `image_rejection_db`
+  from the other run of the same drone (marked `mirror_borrowed_from`); its own filter shape and floor stay. Every
+  other recording is passed on unchanged (the same object).
+- `assembly.run_batch`: calls it right after loading the measurement files. The pairs with AIR_0010_00 as recording
+  A no longer stop (6 of 28 in the whole-dataset check, PR 49); every other pair is bit for bit as before.
+  `params.load_measurements` is unchanged, so V1d rule 5 and the gate scripts that load files directly are unchanged.
+- `tests/test_mirror_borrow.py` (17 tests) and `scripts/check_mirror_borrow.py` (real recordings, pair by pair,
+  before vs after). Rules and results: `docs/validation/A4_receiver_flaws.md`, section 6.
+
+---
+
+# 2026-12-19 — A4 receiver flaws: known-message fit with the real protocol messages (Member 1; P4.1)
+
+- `scripts/gate_a4_known_message.py`: checks that `apply_receiver_flaws` applies exactly the
+  measurement file's I/Q imbalance and filter to the REAL protocol messages (every message type),
+  without a blind measurement: the clean message is known, so the output is fitted as
+  `mu H(x) + nu H(conj x)` (H = the file's filter, computed independently of the step), and
+  q_gain and the phase come back from mu and from nu. V1: back within 1e-4 / 0.01 deg with a
+  leftover <= 1e-6 of the message power; V4a no flaws, V4b phase sign flipped, V4c imbalance
+  without the filter must fail. Also reports the blind mirror measurement on the same messages,
+  which the messages' own mirror hides (why the held-out check used random-bit messages).
+  Rules first (`--write-rules`, commit, then the run); needs only the measurement files.
+- Tests (`tests/test_gate_a4_known_message.py`): the formulas, the fit on made-up files, the
+  broken versions failing, q_gain exactly 1 still caught, a file without flaw values left out,
+  rules first.
 
 ---
 

@@ -1,0 +1,217 @@
+{
+  "before": {
+    "commit": "8ce885114d200609e8407ea688a1a9e95cff2391",
+    "src_uncommitted_changes": false
+  },
+  "after": {
+    "commit": "4abc786dd4e0cae36d2de6beca30afb2801faed0",
+    "src_uncommitted_changes": false
+  },
+  "settings": {
+    "background_mode": "one_real",
+    "snr_mode": "floor",
+    "msg_snr_db": 20.0,
+    "freq_shift_ppm": 20.0,
+    "apply_receiver_flaws": true,
+    "adc_bits": 12,
+    "seed": 7
+  },
+  "n_pairs": 28,
+  "same_pair_list": true,
+  "R3_other_pairs_bit_identical": {
+    "pass": true,
+    "n": 22,
+    "pairs": {
+      "DJI_Air_2S#2__DJI_Inspire_2#2": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Air_2S#2__DJI_Mavic_2#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Air_2S#2__DJI_Mavic_Mini#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Air_2S#2__DJI_Mavic_Mini#2": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Air_2S#2__DJI_Mavic_Pro#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Air_2S#2__Parrot_Disco#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Inspire_2#1__DJI_Mavic_2#2": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Inspire_2#2__DJI_Mavic_2#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Inspire_2#2__DJI_Mavic_Mini#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Inspire_2#2__DJI_Mavic_Mini#2": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Inspire_2#2__DJI_Mavic_Pro#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Mavic_Mini#1__DJI_Mavic_2#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Mavic_Mini#1__DJI_Mavic_Pro#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Mavic_Mini#2__DJI_Mavic_2#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Mavic_Mini#2__DJI_Mavic_Pro#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "DJI_Mavic_Pro#1__DJI_Mavic_2#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "Parrot_Disco#1__DJI_Inspire_2#2": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "Parrot_Disco#1__DJI_Mavic_2#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "Parrot_Disco#1__DJI_Mavic_Mini#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "Parrot_Disco#1__DJI_Mavic_Mini#2": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "Parrot_Disco#1__DJI_Mavic_Pro#1": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      },
+      "Parrot_Disco#2__DJI_Mavic_Pro#2": {
+        "finished_both": true,
+        "same_stream": true,
+        "same_messages": true,
+        "same_flaws_given": true
+      }
+    }
+  },
+  "R4_borrower_pairs": {
+    "pass": true,
+    "n": 6,
+    "pairs": {
+      "DJI_Air_2S#1__DJI_Inspire_2#2": {
+        "stops_before_naming_q_gain": true,
+        "finishes_after": true,
+        "donor_mirror_given": true,
+        "own_floor_and_filter_kept": true,
+        "marked_borrowed": true
+      },
+      "DJI_Air_2S#1__DJI_Mavic_2#1": {
+        "stops_before_naming_q_gain": true,
+        "finishes_after": true,
+        "donor_mirror_given": true,
+        "own_floor_and_filter_kept": true,
+        "marked_borrowed": true
+      },
+      "DJI_Air_2S#1__DJI_Mavic_Mini#1": {
+        "stops_before_naming_q_gain": true,
+        "finishes_after": true,
+        "donor_mirror_given": true,
+        "own_floor_and_filter_kept": true,
+        "marked_borrowed": true
+      },
+      "DJI_Air_2S#1__DJI_Mavic_Mini#2": {
+        "stops_before_naming_q_gain": true,
+        "finishes_after": true,
+        "donor_mirror_given": true,
+        "own_floor_and_filter_kept": true,
+        "marked_borrowed": true
+      },
+      "DJI_Air_2S#1__DJI_Mavic_Pro#1": {
+        "stops_before_naming_q_gain": true,
+        "finishes_after": true,
+        "donor_mirror_given": true,
+        "own_floor_and_filter_kept": true,
+        "marked_borrowed": true
+      },
+      "DJI_Air_2S#1__Parrot_Disco#1": {
+        "stops_before_naming_q_gain": true,
+        "finishes_after": true,
+        "donor_mirror_given": true,
+        "own_floor_and_filter_kept": true,
+        "marked_borrowed": true
+      }
+    }
+  },
+  "plausibility_not_a_rule": {
+    "borrowed_image_rejection_db": 42.261,
+    "own_noise_image_rejection_db": 42.09,
+    "own_noise_ci": [
+      41.31484,
+      42.89495
+    ],
+    "own_wide_bursts_image_rejection_db": 41.293
+  },
+  "all_pass": true
+}

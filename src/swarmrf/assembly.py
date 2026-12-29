@@ -19,7 +19,7 @@ from .realism.background import build_background
 from .realism.overlap import band_sources, label_overlaps, load_band_times
 from .realism.params import load_measurements, pair_floor_power
 from .realism.converter import load_converter, snap_other_recording
-from .realism.receiver import quantize
+from .realism.receiver import quantize, with_borrowed_mirror
 from .scenario import ScenarioChannel
 from .scenario.background import select_background
 from .scenario.channel import channel_active
@@ -115,6 +115,13 @@ def assign_recording_splits(rec_ids, rng, fracs=(0.6, 0.2, 0.2), model_of=None):
         out = _deal(recs, sizes)
     extra = "could not give every split two different drone models"
     return out, (note + "; " if note else "") + extra
+
+
+def recording_splits(rec_ids, cfg, model_of=None):
+    """(split_by_recording, note): by cfg.split_fracs, or every recording in cfg.all_recordings_split."""
+    if cfg.all_recordings_split:
+        return {r: cfg.all_recordings_split for r in rec_ids}, None
+    return assign_recording_splits(rec_ids, np.random.default_rng(cfg.seed), cfg.split_fracs, model_of=model_of)
 
 
 def select_pairs(catalog, allow_same_drone_pairs, max_per_recording=0):
@@ -337,9 +344,7 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
 
     model_of = (None if cfg.allow_same_drone_pairs
                 else dict(zip(catalog["recording_id"], catalog["drone_model"])))
-    split_of, note = assign_recording_splits(
-        catalog["recording_id"], np.random.default_rng(cfg.seed), cfg.split_fracs,
-        model_of=model_of)
+    split_of, note = recording_splits(catalog["recording_id"], cfg, model_of=model_of)
     if note:
         print(f"  [NOTE] {note}")
     catalog["split"] = catalog["recording_id"].map(split_of)
@@ -370,6 +375,11 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
         if cfg.receiver_flaws_dir:
             meas_a = load_measurements(cfg.receiver_flaws_dir, model_names[i])
             meas_b = load_measurements(cfg.receiver_flaws_dir, model_names[j])
+            # a recording without its own near-centre mirror borrows its drone's other run's
+            # (realism.receiver.MIRROR_BORROW; every other recording is left as loaded)
+            def load(n): return load_measurements(cfg.receiver_flaws_dir, n)
+            meas_a = with_borrowed_mirror(meas_a, model_names[i], load)
+            meas_b = with_borrowed_mirror(meas_b, model_names[j], load)
         combined = build_background(iq1, iq2, m1, m2, mode, zeroed=combined,
                                     floor_x=meas_a and meas_a["floor_power"],
                                     floor_y=meas_b and meas_b["floor_power"])
