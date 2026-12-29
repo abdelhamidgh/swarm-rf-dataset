@@ -1,0 +1,39 @@
+{
+  "check": "A6_V1k",
+  "pass": true,
+  "official": false,
+  "scope": "Local ADC-disabled build regression",
+  "before_commit": "22fcccb",
+  "after_commit": "8dc2f66",
+  "seed": 2026,
+  "adc_bits": 0,
+  "max_pairs": 1,
+  "results": {
+    "per_gap": {
+      "pass": true,
+      "iq_before": 400,
+      "iq_after": 400,
+      "iq_identical": 400,
+      "same_file_names": true,
+      "labels_identical": true,
+      "logs_identical": true,
+      "labels_byte_identical": true,
+      "logs_byte_identical": true,
+      "label_rows": 400,
+      "log_rows": 570
+    },
+    "simulated": {
+      "pass": true,
+      "iq_before": 400,
+      "iq_after": 400,
+      "iq_identical": 400,
+      "same_file_names": true,
+      "labels_identical": true,
+      "logs_identical": true,
+      "labels_byte_identical": true,
+      "logs_byte_identical": true,
+      "label_rows": 400,
+      "log_rows": 26
+    }
+  }
+}

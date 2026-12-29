@@ -237,3 +237,17 @@ def test_one_drone_model_gives_a_note_and_default_matches_yaml():
     here = os.path.dirname(os.path.abspath(__file__))
     yaml_cfg = Config.from_yaml(os.path.join(here, "..", "configs", "default.yaml"))
     assert yaml_cfg.allow_same_drone_pairs == Config().allow_same_drone_pairs
+
+
+def test_select_pairs_caps_pairs_per_recording():
+    import pandas as pd
+    from collections import Counter
+    from swarmrf.assembly import select_pairs
+    cat = pd.DataFrame({"drone_model": list("ABCDEFAB"), "split": ["train"] * 8})
+    full = select_pairs(cat, False)
+    capped = select_pairs(cat, False, max_per_recording=2)
+    assert set(capped) <= set(full) and len(capped) < len(full)
+    use = Counter(i for p in capped for i in p)
+    assert max(use.values()) <= 2
+    assert select_pairs(cat, False, 0) == full                # 0 = every pair, as before
+    assert select_pairs(cat, False, 2) == capped              # fixed: same pairs every time
