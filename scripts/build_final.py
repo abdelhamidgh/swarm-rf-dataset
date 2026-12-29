@@ -10,7 +10,8 @@ model, audit replay, label checks) and writes a summary. Read-only on the raw fi
     python scripts/build_final.py --raw ... --out ... --versions countryside --pairs-per-recording 2
     python scripts/build_final.py --raw D:/BLUE-FLY --out ... --condition blue        (B6: a crowded radio set)
 
-Disk: one pair = 400 examples = about 0.96 GB per version. The script stops before a version that does not fit.
+Disk: one pair = 400 examples = about 0.96 GB per version, and the audit needs the same again for its replay
+(temporary). The script stops before a version that does not fit.
 """
 import argparse
 import datetime
@@ -124,27 +125,13 @@ def gather(found, out, condition):
     return catalog, meas, conv, {"measured_here": missing_m, "converter_here": missing_c}
 
 
-def limit_pairs(per_recording):
-    """Each recording in at most `per_recording` pairs (disk), spread in a fixed mixed order, every split kept."""
-    from swarmrf import assembly
-    orig = assembly.select_pairs
-
-    def select_pairs(catalog, allow):
-        used, out = Counter(), []
-        for i, j in sorted(orig(catalog, allow), key=lambda p: ((p[0] * 7 + p[1] * 13) % 101, p)):
-            if used[i] < per_recording and used[j] < per_recording:
-                out.append((i, j)); used[i] += 1; used[j] += 1
-        return sorted(out)
-    assembly.select_pairs = select_pairs
-    return select_pairs
-
-
-def version_config(version, meas, conv, condition):
+def version_config(version, meas, conv, condition, per_recording=2):
     from swarmrf.config import Config
     from swarmrf.scenario.presets import apply_scenario
     cfg = Config(background_mode="one_real", snr_mode="floor", msg_snr_db=20.0, freq_shift_ppm=20.0,
                  receiver_flaws_dir=meas, apply_receiver_flaws=True, adc_bits=12, adc_converter_dir=conv,
-                 traffic_mode="simulated", background_condition=condition, seed=SEED)
+                 traffic_mode="simulated", background_condition=condition,
+                 max_pairs_per_recording=per_recording, seed=SEED)
     return cfg if version == "base" else apply_scenario(cfg, version)
 
 
@@ -193,20 +180,20 @@ def main():
                "pairs_per_recording": args.pairs_per_recording, **measured_note,
                "recordings": {n: {"sha256": f["sha256"], "bytes": f["bytes"]} for n, f in found.items()},
                "versions": {}}
-    select = limit_pairs(args.pairs_per_recording)
     for version in args.versions.split(","):
-        cfg = version_config(version, meas, conv, args.condition)
-        from swarmrf.assembly import assign_recording_splits, recording_ids
+        cfg = version_config(version, meas, conv, args.condition, args.pairs_per_recording)
+        from swarmrf.assembly import assign_recording_splits, recording_ids, select_pairs
+        from swarmrf.scenario.background import select_background
         from swarmrf.io import read_catalog
         import numpy as np
-        cat = read_catalog(catalog).reset_index(drop=True)
+        cat = select_background(read_catalog(catalog), cfg.background_condition).reset_index(drop=True)
         cat["recording_id"] = recording_ids(cat)
         split_of, _note = assign_recording_splits(cat["recording_id"], np.random.default_rng(cfg.seed),
                                                   cfg.split_fracs, model_of=dict(zip(cat["recording_id"],
                                                                                      cat["drone_model"])))
         cat["split"] = cat["recording_id"].map(split_of)
-        n_pairs = len(select(cat, cfg.allow_same_drone_pairs))
-        need = n_pairs * GB_PER_PAIR * 1.1
+        n_pairs = len(select_pairs(cat, cfg.allow_same_drone_pairs, cfg.max_pairs_per_recording))
+        need = n_pairs * GB_PER_PAIR * 1.1 * (1 if args.no_audit else 2)   # the audit replays into a temp copy
         print(f"4. version {version}: {n_pairs} pairs, about {need:.0f} GB "
               f"({free_gb(args.out):.0f} GB free)", flush=True)
         if free_gb(args.out) < need:

@@ -117,14 +117,25 @@ def assign_recording_splits(rec_ids, rng, fracs=(0.6, 0.2, 0.2), model_of=None):
     return out, (note + "; " if note else "") + extra
 
 
-def select_pairs(catalog, allow_same_drone_pairs):
+def select_pairs(catalog, allow_same_drone_pairs, max_per_recording=0):
     """Row-index pairs (i, j) to overlay: two recordings in the same split and,
     unless allow_same_drone_pairs, of two different drone models.
-    Uses the catalog's recording_id, drone_model and split columns."""
-    return [(i, j) for i, j in itertools.combinations(range(len(catalog)), 2)
-            if catalog.at[i, "split"] == catalog.at[j, "split"]
-            and (allow_same_drone_pairs
-                 or catalog.at[i, "drone_model"] != catalog.at[j, "drone_model"])]
+    Uses the catalog's recording_id, drone_model and split columns.
+    max_per_recording > 0: each recording in at most that many pairs, taken in a fixed mixed order
+    (so the pairs spread over the recordings instead of all starting with the first one)."""
+    pairs = [(i, j) for i, j in itertools.combinations(range(len(catalog)), 2)
+             if catalog.at[i, "split"] == catalog.at[j, "split"]
+             and (allow_same_drone_pairs
+                  or catalog.at[i, "drone_model"] != catalog.at[j, "drone_model"])]
+    if max_per_recording <= 0:
+        return pairs
+    used, out = {}, []
+    for i, j in sorted(pairs, key=lambda p: ((p[0] * 7 + p[1] * 13) % 101, p)):
+        if used.get(i, 0) < max_per_recording and used.get(j, 0) < max_per_recording:
+            out.append((i, j))
+            used[i] = used.get(i, 0) + 1
+            used[j] = used.get(j, 0) + 1
+    return sorted(out)
 
 
 _MODEL_CACHE = {}
@@ -334,7 +345,7 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
     catalog["split"] = catalog["recording_id"].map(split_of)
 
     model_names = recording_model_names(catalog)
-    combos = select_pairs(catalog, cfg.allow_same_drone_pairs)
+    combos = select_pairs(catalog, cfg.allow_same_drone_pairs, cfg.max_pairs_per_recording)
     if max_pairs > 0:
         combos = combos[:max_pairs]
     print(f"  {len(catalog)} recordings -> {len(combos)} same-split pair(s)")
