@@ -116,6 +116,8 @@ class Config:
     allow_same_drone_pairs: bool = False   # False (default, supervisor's preference): a pair is
                                            # two DIFFERENT drone models. True: same-model pairs allowed
     max_pairs_per_recording: int = 0  # 0 = every pair; n = each recording in at most n pairs (disk)
+    all_recordings_split: str = ""   # "" = split by split_fracs; "test" (or train / val) = every
+                                     # recording in that one split (an extra test set of new recordings)
     min_packet_overlap: float = 0.5  # packet counts only if >= this fraction is inside the example
     min_active_frac: float = 0.02    # drone counts as active if it transmits >= this fraction of the example
 
@@ -124,6 +126,9 @@ class Config:
 
     def __post_init__(self):
         self._check_phase_b()
+        if self.all_recordings_split not in ("", "train", "val", "test"):
+            raise ValueError("all_recordings_split must be '' (split by split_fracs), 'train', 'val' or "
+                             f"'test', got {self.all_recordings_split!r}")
         if self.background_mode not in BACKGROUND_MODES:
             raise ValueError(f"background_mode must be one of {BACKGROUND_MODES}, "
                              f"got {self.background_mode!r}")

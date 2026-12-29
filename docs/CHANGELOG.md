@@ -1,3 +1,12 @@
+# 2026-12-29 — Final build fixes from the first full run (Member 3)
+
+- `scripts/build_final.py`: `--raw` / `--out` made full paths; recordings shorter than 2 s left out (INS_0010_00 / _01);
+  each recording cleaned up in its own process (memory); the 12 new CLEAN recordings (Member 2's files in
+  `configs/realism/new_recordings`, now on this branch) are an extra test set only: paired only with each other, all
+  in the test split, built into `<version>_extra_test` (plan, section 4).
+- New setting `all_recordings_split` ("" = split by `split_fracs`, as before; "test" = every recording in the test split).
+- Tests: `tests/test_build_final.py`, two new tests in `tests/test_pipeline.py`.
+
 # 2026-12-22 — B5 extra noise, whole-stream rounding (Member 2)
 
 - `scenario/extra_noise.py`: `raise_floor` built. `extra_noise_type: fitted` (now the default) gives the noise recording

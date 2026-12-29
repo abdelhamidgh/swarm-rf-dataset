@@ -117,6 +117,13 @@ def assign_recording_splits(rec_ids, rng, fracs=(0.6, 0.2, 0.2), model_of=None):
     return out, (note + "; " if note else "") + extra
 
 
+def recording_splits(rec_ids, cfg, model_of=None):
+    """(split_by_recording, note): by cfg.split_fracs, or every recording in cfg.all_recordings_split."""
+    if cfg.all_recordings_split:
+        return {r: cfg.all_recordings_split for r in rec_ids}, None
+    return assign_recording_splits(rec_ids, np.random.default_rng(cfg.seed), cfg.split_fracs, model_of=model_of)
+
+
 def select_pairs(catalog, allow_same_drone_pairs, max_per_recording=0):
     """Row-index pairs (i, j) to overlay: two recordings in the same split and,
     unless allow_same_drone_pairs, of two different drone models.
@@ -337,9 +344,7 @@ def run_batch(catalog_path, cfg, iq_dir, max_pairs=0):
 
     model_of = (None if cfg.allow_same_drone_pairs
                 else dict(zip(catalog["recording_id"], catalog["drone_model"])))
-    split_of, note = assign_recording_splits(
-        catalog["recording_id"], np.random.default_rng(cfg.seed), cfg.split_fracs,
-        model_of=model_of)
+    split_of, note = recording_splits(catalog["recording_id"], cfg, model_of=model_of)
     if note:
         print(f"  [NOTE] {note}")
     catalog["split"] = catalog["recording_id"].map(split_of)

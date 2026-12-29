@@ -251,3 +251,27 @@ def test_select_pairs_caps_pairs_per_recording():
     assert max(use.values()) <= 2
     assert select_pairs(cat, False, 0) == full                # 0 = every pair, as before
     assert select_pairs(cat, False, 2) == capped              # fixed: same pairs every time
+
+
+def test_all_recordings_split_puts_every_example_in_one_split(tmp_path):
+    """The extra test set: every recording, and so every example, in the test split; the check
+    model has no train split there, and the pair-by-pair cross-check still runs."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import make_demo_corpus
+    catalog = make_demo_corpus.build(str(tmp_path / "corpus"))
+    from swarmrf.assembly import run_batch
+    from swarmrf.validation import validate
+    from swarmrf.cli import DEMO_SPS
+    cfg = Config(fs_hz=2_000_000, example_ms=5.0, sps=DEMO_SPS, all_recordings_split="test")
+    iq_dir = str(tmp_path / "iq")
+    labels, insertions, fs = run_batch(catalog, cfg, iq_dir)
+    assert len(labels) > 0 and set(labels["split"]) == {"test"}
+    report, _ = validate(labels, iq_dir, fs, str(tmp_path), cfg)
+    assert os.path.exists(report)
+
+
+def test_all_recordings_split_rejects_unknown_split():
+    import pytest
+    with pytest.raises(ValueError):
+        Config(all_recordings_split="extra")
+    assert Config().all_recordings_split == ""                  # default: split by split_fracs

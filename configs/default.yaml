@@ -85,6 +85,7 @@ example_ms: 5.0
 split_fracs: [0.6, 0.2, 0.2]   # assigned per recording, not per pair
 allow_same_drone_pairs: false  # false (default): a pair is two DIFFERENT drone models; true: same-model pairs allowed
 max_pairs_per_recording: 0     # 0 = every pair; n = each recording in at most n pairs (disk space)
+all_recordings_split: ""       # "" = split by split_fracs; "test" = every recording in the test split (extra test set)
 min_packet_overlap: 0.5
 min_active_frac: 0.02
 

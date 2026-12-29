@@ -35,3 +35,10 @@ def test_new_recordings_have_committed_measurement_files():
     for name in names:
         assert any(os.path.exists(os.path.join(d, name + ".json")) for d in build_final.MEASURED), name
         assert any(os.path.exists(os.path.join(d, name + ".json")) for d in build_final.CONVERTER), name
+
+
+def test_new_recordings_are_the_extra_test_set():
+    found = {n: {} for n in ["AIR_0010_00", "AIR_0010_02", "MAV_0010_01", "MIN_0010_04", "XYZ_0010_09"]}
+    core, extra = build_final.split_core_extra(found)
+    assert core == ["AIR_0010_00", "MAV_0010_01", "XYZ_0010_09"]
+    assert extra == ["AIR_0010_02", "MIN_0010_04"]
