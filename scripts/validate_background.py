@@ -2,7 +2,6 @@ import argparse
 import csv
 import json
 import gc
-import importlib.util
 import numpy as np
 from pathlib import Path
 from swarmrf.io import load_conditioned
@@ -16,12 +15,7 @@ parser.add_argument("--out", type=Path, required=True)
 args = parser.parse_args()
 root = args.data_root.resolve()
 
-spec = importlib.util.spec_from_file_location(
-    "swarmrf.realism.measure_m1",
-    root / "measure_m1.py"
-)
-m1 = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m1)
+from swarmrf.realism import measure as m1
 
 pairs = [
     ("AIR_0010_00", "DIS_0010_00"),
