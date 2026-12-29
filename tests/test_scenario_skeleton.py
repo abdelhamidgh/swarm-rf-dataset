@@ -60,7 +60,6 @@ def test_off_values_pass_through_unchanged():
 # --- 2. switched on but not built yet -> NotImplementedError with the owner ----------------
 NOT_BUILT = {
     "echo_taps (Member 2)": lambda: fading.echo_taps(Config(echoes="two_ray"), np.random.default_rng(0), 60e6),
-    "select_background (Member 4)": lambda: background.select_background(pd.DataFrame(), "blue"),
     "burst_statistics (Member 1)": lambda: measure.burst_statistics(np.zeros(10), np.zeros(10, bool), 60e6),
 }
 
