@@ -51,6 +51,38 @@ def apply_receiver_flaws(msg, flaws, fs=None):
     return y.astype(np.complex64)
 
 
+# A recording whose own near-centre mirror values could not be measured (null in its measurement
+# file) borrows them from the other run of the SAME drone (docs/validation/A4_receiver_flaws.md,
+# sections 5 and 6). Only the mirror is borrowed: the filter shape and the floor stay the
+# recording's own. Any other recording with a null mirror still stops (V1d rule 5).
+MIRROR_BORROW = {"AIR_0010_00": "AIR_0010_01"}
+MIRROR_KEYS = ("q_gain", "iq_phase_deg", "image_rejection_db")
+
+
+def with_borrowed_mirror(meas, name, load):
+    """The measurement dict `meas` of recording `name`, with its mirror values borrowed when needed.
+
+    Borrows only if `name` is listed in MIRROR_BORROW AND both its own q_gain and iq_phase_deg are
+    null. Then q_gain, iq_phase_deg and image_rejection_db come from the listed recording
+    (`load(donor_name)` gives its measurement dict) and "mirror_borrowed_from" names it. In every
+    other case `meas` itself (the same object) is returned, so the output stays bit for bit as
+    before. A donor of another drone model, or a donor with a null mirror, stops with a ValueError."""
+    donor = MIRROR_BORROW.get(name)
+    if meas is None or donor is None or not all(meas.get(k) is None for k in MIRROR_KEYS[:2]):
+        return meas
+    if donor.split("_")[0] != name.split("_")[0]:
+        raise ValueError(f"receiver flaws: {name} may borrow its mirror only from a run of the same "
+                         f"drone, not from {donor}")
+    d = load(donor)
+    out = {**meas, **{k: d.get(k) for k in MIRROR_KEYS}, "mirror_borrowed_from": donor}
+    for key in MIRROR_KEYS[:2]:
+        if out[key] is None:
+            raise ValueError(f"receiver flaws: {name} borrows its mirror from {donor}, but {donor}'s "
+                             f"{key} is null too")
+        _number(out, key)
+    return out
+
+
 def _number(flaws, key):
     """flaws[key] as a float; a missing, empty (null) or NaN value stops with a clear error."""
     value = flaws.get(key)
