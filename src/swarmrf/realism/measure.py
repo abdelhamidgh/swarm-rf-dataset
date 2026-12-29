@@ -1337,3 +1337,13 @@ def measure_receiver_flaws(iq, mask, fs, band_mask=None, checked_mask=None, seed
             if edge.any():
                 out["filter_edge_db"] = round(float(-10 * np.log10(psd[edge].mean() / ref)), 2)
     return out
+
+
+# ---------------------------------------------------------------------------
+# Phase B, layer B6 (owner: Member 1): burst statistics of other radios
+def burst_statistics(iq, mask, fs):
+    """Per recording, the other radios' bursts in the quiet time (Wi-Fi / Bluetooth): a table of
+    start, duration, centre frequency, bandwidth and power over the floor, plus summary values
+    (rate, duty cycle). Used to validate B6 against held-out BLUE / WIFI / BOTH recordings."""
+    from ._todo import not_built
+    not_built("burst_statistics", "Member 1")

@@ -100,6 +100,65 @@
 - Tests (`tests/test_gate_a4_known_message.py`): the formulas, the fit on made-up files, the
   broken versions failing, q_gain exactly 1 still caught, a file without flaw values left out,
   rules first.
+# 2026-12-22 — B5 extra noise, whole-stream rounding (Member 2)
+
+- `scenario/extra_noise.py`: `raise_floor` built. `extra_noise_type: fitted` (now the default) gives the noise recording
+  A's own measured noise shape (`filter_shape_db`); `awgn` is flat, for comparison. New optional arguments `model`, `fs`.
+- Extra noise now works with `adc_bits: 12` (design point 1): the whole stream is rounded again on recording A's codes
+  (`realism/converter.round_whole`, `quantize(..., whole=True)`), swarm and no-swarm examples alike. Without extra noise
+  nothing changes: only the message samples are rounded, as before.
+- `extra_noise_db` needs `receiver_flaws_dir` and a real background (`one_real` / `both_real`).
+- Rules committed first: `docs/validation/B5_extra_noise.md`; check script `scripts/validate_extra_noise.py`; tests
+  `tests/test_b5_extra_noise.py`.
+
+# 2026-12-24 — Presets: B3 fading and B4 echoes on (Member 3)
+
+- `countryside`: `fading: rician`, K 15 dB (TR 36.777 B.1.3); `echoes: taps`, 10 ns (TR 36.777 Tables B.1.1-1/-2, LOS).
+- `city`: K 10 dB (TR 36.777 B.1.1, blocked) with 30 ns (Tables B.1.1-1/-2, NLOS). `open_field` keeps both off (two-ray).
+- B3-e (K inside 7-20 dB) and B4-f (delay spread inside 10-150 ns; never K 15 dB with 100-150 ns) are now checked in
+  `tests/test_b8_loss.py`, with an end-to-end run of each preset through the chain.
+
+# 2026-12-22 — B4 echoes (Member 2)
+
+- `scenario/fading.py`: `echo_taps` and `apply_echoes` built (`echoes: "taps"`): a direct path and two echoes per
+  message, new setting `echo_delay_spread_ns` (RMS, direct path included; 3GPP definition). The message keeps its own
+  power, so echoes change only its shape. `two_ray` echoes are not built (B1's `two_ray` path loss already holds the
+  ground reflection). Off by default; output with the layer off unchanged.
+- Rules committed first: `docs/validation/B4_echoes.md`; check script `scripts/validate_echoes.py`; tests
+  `tests/test_b4_echoes.py`.
+
+# 2026-12-22 — B3 fading (Member 2)
+
+- `scenario/fading.py`: `rician_gain` built (`fading: rician`): one new complex gain per message, average power 1, K factor
+  `rician_k_db`. Its power moves the message's SNR (`fade_db`), its phase turns the message. Off by default; output with
+  the layer off unchanged.
+- K per scenario: 15 dB for open land / countryside, 10 dB for city (to be set in the presets).
+- Rules committed first: `docs/validation/B3_fading.md`; check script `scripts/validate_fading.py`; tests
+  `tests/test_b3_fading.py`.
+
+---
+
+# 2026-12-19 — Phase B skeleton: shared interface for parallel work (Member 3)
+
+Plan: `docs/PHASE_B_PLAN.md`. Status: `docs/PHASE_B_STATUS.md`.
+
+- New package `src/swarmrf/scenario/`, one file per layer and owner: `geometry.py`, `pathloss.py`,
+  `shadowing.py`, `loss.py`, `presets.py`, `channel.py` (M3), `fading.py`, `extra_noise.py` (M2),
+  `background.py` (M4); `realism/measure.burst_statistics` (M1). Layers that are switched on but not built
+  raise NotImplementedError naming their owner.
+- New settings, **all off by default**: `scenario`, `background_condition`, `distance_model`, `ref_distance_m`,
+  `drone_altitude_m`, `drone_horizontal_m`, `rx_height_m`, `shadow_sigma_db`, `shadow_decorr_s`, `fading`,
+  `rician_k_db`, `echoes`, `extra_noise_db`, `extra_noise_type`, `loss_model`. Extra noise with 12-bit rounding
+  is refused until design point 1 is agreed.
+- Chain: frequency shift → echoes + fading phase → receiver flaws → loudness last with
+  `msg_snr_db + distance + shadowing + fading power`. Traffic: packet loss (B8) through `ScenarioChannel.received`
+  when `loss_model` is on, the old `loss_prob` draw otherwise (unchanged).
+- New labels: `distance_m`, `shadow_db`, `fade_db` (per counted message; `none` / `off`), `scenario`.
+- Scenario presets in `configs/scenarios/` (format example only).
+- Gate-report template: independent-validation section (the validation ring).
+- Plan: report focus on the problem and the algorithms (problem → algorithm → parameters → validation).
+- Checked: default builds on the real recordings (both traffic modes) are bit-identical to main (labels
+  except the 4 new columns, insertion log, all IQ files); audit PASS; 909 existing tests + 32 new pass.
 
 ---
 
