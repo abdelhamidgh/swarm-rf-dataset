@@ -35,6 +35,9 @@ CONDITION = {"00": "clean", "01": "blue", "10": "wifi", "11": "both"}     # the 
 # clipped (AIR_0010_04, DIS_0010_02, DIS_0010_04), receiver gain step (DIS_0010_03).
 # INS_0010_02 / _03 of the new set are byte copies of used ones: caught by the SHA-256 check below.
 EXCLUDE = {"AIR_0010_04", "DIS_0010_02", "DIS_0010_03", "DIS_0010_04"}
+# Shorter than 2 s (INS_0010_00 / _01 of CLEAN-FLY): the team uses whole 2 s recordings only.
+MIN_SECONDS = 2.0
+BYTES_PER_SECOND = 60e6 * 8                   # 60 MS/s, interleaved float32 I and Q
 MEASURED = [os.path.join(ROOT, "configs", "realism", "measured"),
             os.path.join(ROOT, "configs", "realism", "new_recordings", "measured")]
 CONVERTER = [os.path.join(ROOT, "configs", "realism", "converter"),
@@ -70,6 +73,9 @@ def find_raw(raw, condition):
             continue
         if name in EXCLUDE:
             print(f"  skip {name}: excluded by the team's rules (clipped or gain step)"); continue
+        seconds = os.path.getsize(p) / BYTES_PER_SECOND
+        if seconds < MIN_SECONDS:
+            print(f"  skip {name}: only {seconds:.2f} s long (shorter than {MIN_SECONDS:g} s)"); continue
         h = sha256(p)
         if h in seen:
             print(f"  skip {name}: same bytes as {seen[h]}"); continue
@@ -78,15 +84,30 @@ def find_raw(raw, condition):
     return found
 
 
-def condition_all(found, out):
+def _condition_one(path, npz, drone):
+    """Clean up one recording; run in its own process (see condition_all)."""
+    sys.path.insert(0, os.path.join(ROOT, "src"))
     from swarmrf.conditioning import condition_file
     from swarmrf.config import Config
     from swarmrf.io import save_conditioned
+    part = npz[:-4] + ".part.npz"                    # renamed when complete, so a crash leaves no half file
+    save_conditioned(part, *condition_file(path, Config(), drone))
+    os.replace(part, npz)
+
+
+def condition_all(found, out):
+    """Each recording is cleaned up in a fresh process, so its memory (several GB) is given back before the
+    next one starts; in one process, 24 recordings ran a PC out of memory."""
+    import multiprocessing
     os.makedirs(out, exist_ok=True)
+    ctx = multiprocessing.get_context("spawn")
     for name, f in found.items():
         f["npz"] = os.path.join(out, name + "_conditioned.npz")
         if not os.path.exists(f["npz"]):
-            save_conditioned(f["npz"], *condition_file(f["path"], Config(), DRONE[name[:3]]))
+            proc = ctx.Process(target=_condition_one, args=(f["path"], f["npz"], DRONE[name[:3]]))
+            proc.start(); proc.join()
+            if proc.exitcode != 0:
+                raise SystemExit(f"cleaning up {name} failed (exit code {proc.exitcode})")
         print(f"  cleaned up {name}", flush=True)
 
 
@@ -159,6 +180,8 @@ def main():
     ap.add_argument("--pairs-per-recording", type=int, default=2)
     ap.add_argument("--no-audit", action="store_true", help="skip the audit replay (saves about 1 min per pair)")
     args = ap.parse_args()
+    # Full paths: the measuring step runs with src/ as its working folder, where relative paths break.
+    args.raw, args.out = os.path.abspath(args.raw), os.path.abspath(args.out)
     from swarmrf.cli import _run_build
     os.makedirs(args.out, exist_ok=True)
     t0 = time.time()
