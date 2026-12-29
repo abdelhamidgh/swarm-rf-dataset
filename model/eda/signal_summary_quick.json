@@ -1,0 +1,490 @@
+{
+  "sample": {
+    "out_countryside": {
+      "neg_weight": 370.1666666666667,
+      "n_neg_all": 4442,
+      "n_pos_all": 12,
+      "n_neg_read": 12
+    },
+    "b6_blue6": {
+      "neg_weight": 62.416666666666664,
+      "n_neg_all": 749,
+      "n_pos_all": 12,
+      "n_neg_read": 12
+    },
+    "final_base": {
+      "neg_weight": 62.416666666666664,
+      "n_neg_all": 749,
+      "n_pos_all": 12,
+      "n_neg_read": 12
+    },
+    "final_countryside": {
+      "neg_weight": 62.416666666666664,
+      "n_neg_all": 749,
+      "n_pos_all": 12,
+      "n_neg_read": 12
+    }
+  },
+  "per_dataset": {
+    "out_countryside": {
+      "n_read": 24,
+      "positives_read": 12,
+      "splits_read": [
+        "train",
+        "val"
+      ],
+      "dtype": [
+        "complex64"
+      ],
+      "n_samples": [
+        300000
+      ],
+      "all_finite": true,
+      "mean_power_db_p10_p50_p90": [
+        -7.38,
+        1.33,
+        6.82
+      ],
+      "floor_db_p10_p50_p90": [
+        -4.59,
+        -4.45,
+        5.35
+      ],
+      "max_abs_p50_max": [
+        5.143,
+        30.986
+      ],
+      "busy_frac_p10_p50_p90": [
+        0.09,
+        0.29,
+        0.57
+      ],
+      "packet_center_excess_db_p10_p50_p90": [
+        25.04,
+        30.78,
+        34.21
+      ],
+      "packet_center_excess_minus_logged_snr_db_p50": 12.4,
+      "packet_flank_excess_db_p10_p50_p90": [
+        1.62,
+        2.0,
+        2.14
+      ],
+      "packets_in_quiet_gap_share": 0.917,
+      "detectors": {
+        "energy": {
+          "roc_auc": 0.2222,
+          "pr_auc_at_true_prevalence": 0.085,
+          "n": 24,
+          "positives": 12,
+          "detected_at_5pct_false_alarm": 0.083,
+          "detected_by_snr_at_5pct_false_alarm": {
+            "10..15 dB": {
+              "n": 4,
+              "detected": 0.0
+            },
+            "15..20 dB": {
+              "n": 4,
+              "detected": 0.0
+            },
+            "20..60 dB": {
+              "n": 4,
+              "detected": 0.25
+            }
+          }
+        },
+        "contrast": {
+          "roc_auc": 0.5139,
+          "pr_auc_at_true_prevalence": 0.0029,
+          "n": 24,
+          "positives": 12,
+          "detected_at_5pct_false_alarm": 0.0,
+          "detected_by_snr_at_5pct_false_alarm": {
+            "10..15 dB": {
+              "n": 4,
+              "detected": 0.0
+            },
+            "15..20 dB": {
+              "n": 4,
+              "detected": 0.0
+            },
+            "20..60 dB": {
+              "n": 4,
+              "detected": 0.0
+            }
+          }
+        },
+        "symrate": {
+          "roc_auc": 0.2361,
+          "pr_auc_at_true_prevalence": 0.0019,
+          "n": 24,
+          "positives": 12,
+          "detected_at_5pct_false_alarm": 0.083,
+          "detected_by_snr_at_5pct_false_alarm": {
+            "10..15 dB": {
+              "n": 4,
+              "detected": 0.0
+            },
+            "15..20 dB": {
+              "n": 4,
+              "detected": 0.0
+            },
+            "20..60 dB": {
+              "n": 4,
+              "detected": 0.25
+            }
+          }
+        }
+      },
+      "prevalence_train_val": 0.0027
+    },
+    "b6_blue6": {
+      "n_read": 24,
+      "positives_read": 12,
+      "splits_read": [
+        "train",
+        "val"
+      ],
+      "dtype": [
+        "complex64"
+      ],
+      "n_samples": [
+        300000
+      ],
+      "all_finite": true,
+      "mean_power_db_p10_p50_p90": [
+        -3.43,
+        2.47,
+        6.01
+      ],
+      "floor_db_p10_p50_p90": [
+        -4.79,
+        -4.52,
+        -2.01
+      ],
+      "max_abs_p50_max": [
+        7.732,
+        15.909
+      ],
+      "busy_frac_p10_p50_p90": [
+        0.12,
+        0.3,
+        0.46
+      ],
+      "packet_center_excess_db_p10_p50_p90": [
+        17.84,
+        19.46,
+        22.55
+      ],
+      "packet_center_excess_minus_logged_snr_db_p50": 14.01,
+      "packet_flank_excess_db_p10_p50_p90": [
+        0.98,
+        1.3,
+        1.9
+      ],
+      "packets_in_quiet_gap_share": 1.0,
+      "detectors": {
+        "energy": {
+          "roc_auc": 0.6042,
+          "pr_auc_at_true_prevalence": 0.021,
+          "n": 24,
+          "positives": 12,
+          "detected_at_5pct_false_alarm": 0.0,
+          "detected_by_snr_at_5pct_false_alarm": {
+            "-10..5 dB": {
+              "n": 5,
+              "detected": 0.0
+            },
+            "5..10 dB": {
+              "n": 6,
+              "detected": 0.0
+            },
+            "20..60 dB": {
+              "n": 1,
+              "detected": 0.0
+            }
+          }
+        },
+        "contrast": {
+          "roc_auc": 0.7292,
+          "pr_auc_at_true_prevalence": 0.0293,
+          "n": 24,
+          "positives": 12,
+          "detected_at_5pct_false_alarm": 0.083,
+          "detected_by_snr_at_5pct_false_alarm": {
+            "-10..5 dB": {
+              "n": 5,
+              "detected": 0.0
+            },
+            "5..10 dB": {
+              "n": 6,
+              "detected": 0.167
+            },
+            "20..60 dB": {
+              "n": 1,
+              "detected": 0.0
+            }
+          }
+        },
+        "symrate": {
+          "roc_auc": 0.6944,
+          "pr_auc_at_true_prevalence": 0.1077,
+          "n": 24,
+          "positives": 12,
+          "detected_at_5pct_false_alarm": 0.083,
+          "detected_by_snr_at_5pct_false_alarm": {
+            "-10..5 dB": {
+              "n": 5,
+              "detected": 0.0
+            },
+            "5..10 dB": {
+              "n": 6,
+              "detected": 0.167
+            },
+            "20..60 dB": {
+              "n": 1,
+              "detected": 0.0
+            }
+          }
+        }
+      },
+      "prevalence_train_val": 0.0158
+    },
+    "final_base": {
+      "n_read": 24,
+      "positives_read": 12,
+      "splits_read": [
+        "train",
+        "val"
+      ],
+      "dtype": [
+        "complex64"
+      ],
+      "n_samples": [
+        300000
+      ],
+      "all_finite": true,
+      "mean_power_db_p10_p50_p90": [
+        -23.96,
+        -7.47,
+        3.71
+      ],
+      "floor_db_p10_p50_p90": [
+        -14.97,
+        -14.71,
+        -11.29
+      ],
+      "max_abs_p50_max": [
+        4.1,
+        13.281
+      ],
+      "busy_frac_p10_p50_p90": [
+        0.05,
+        0.24,
+        0.7
+      ],
+      "packet_center_excess_db_p10_p50_p90": [
+        32.46,
+        33.11,
+        33.36
+      ],
+      "packet_center_excess_minus_logged_snr_db_p50": 13.11,
+      "packet_flank_excess_db_p10_p50_p90": [
+        1.74,
+        1.84,
+        1.93
+      ],
+      "packets_in_quiet_gap_share": 1.0,
+      "detectors": {
+        "energy": {
+          "roc_auc": 0.5625,
+          "pr_auc_at_true_prevalence": 0.1818,
+          "n": 24,
+          "positives": 12,
+          "detected_at_5pct_false_alarm": 0.167,
+          "detected_by_snr_at_5pct_false_alarm": {
+            "20..60 dB": {
+              "n": 12,
+              "detected": 0.167
+            }
+          }
+        },
+        "contrast": {
+          "roc_auc": 1.0,
+          "pr_auc_at_true_prevalence": 1.0,
+          "n": 24,
+          "positives": 12,
+          "detected_at_5pct_false_alarm": 1.0,
+          "detected_by_snr_at_5pct_false_alarm": {
+            "20..60 dB": {
+              "n": 12,
+              "detected": 1.0
+            }
+          }
+        },
+        "symrate": {
+          "roc_auc": 0.4097,
+          "pr_auc_at_true_prevalence": 0.1782,
+          "n": 24,
+          "positives": 12,
+          "detected_at_5pct_false_alarm": 0.167,
+          "detected_by_snr_at_5pct_false_alarm": {
+            "20..60 dB": {
+              "n": 12,
+              "detected": 0.167
+            }
+          }
+        }
+      },
+      "prevalence_train_val": 0.0158
+    },
+    "final_countryside": {
+      "n_read": 24,
+      "positives_read": 12,
+      "splits_read": [
+        "train",
+        "val"
+      ],
+      "dtype": [
+        "complex64"
+      ],
+      "n_samples": [
+        300000
+      ],
+      "all_finite": true,
+      "mean_power_db_p10_p50_p90": [
+        -19.03,
+        -5.18,
+        4.51
+      ],
+      "floor_db_p10_p50_p90": [
+        -14.94,
+        -14.72,
+        -9.38
+      ],
+      "max_abs_p50_max": [
+        4.436,
+        16.35
+      ],
+      "busy_frac_p10_p50_p90": [
+        0.04,
+        0.2,
+        0.66
+      ],
+      "packet_center_excess_db_p10_p50_p90": [
+        17.2,
+        19.77,
+        23.3
+      ],
+      "packet_center_excess_minus_logged_snr_db_p50": 13.2,
+      "packet_flank_excess_db_p10_p50_p90": [
+        1.66,
+        1.8,
+        1.9
+      ],
+      "packets_in_quiet_gap_share": 1.0,
+      "detectors": {
+        "energy": {
+          "roc_auc": 0.4653,
+          "pr_auc_at_true_prevalence": 0.2609,
+          "n": 24,
+          "positives": 12,
+          "detected_at_5pct_false_alarm": 0.25,
+          "detected_by_snr_at_5pct_false_alarm": {
+            "-10..5 dB": {
+              "n": 2,
+              "detected": 0.0
+            },
+            "5..10 dB": {
+              "n": 8,
+              "detected": 0.25
+            },
+            "10..15 dB": {
+              "n": 1,
+              "detected": 0.0
+            },
+            "20..60 dB": {
+              "n": 1,
+              "detected": 1.0
+            }
+          }
+        },
+        "contrast": {
+          "roc_auc": 1.0,
+          "pr_auc_at_true_prevalence": 1.0,
+          "n": 24,
+          "positives": 12,
+          "detected_at_5pct_false_alarm": 1.0,
+          "detected_by_snr_at_5pct_false_alarm": {
+            "-10..5 dB": {
+              "n": 2,
+              "detected": 1.0
+            },
+            "5..10 dB": {
+              "n": 8,
+              "detected": 1.0
+            },
+            "10..15 dB": {
+              "n": 1,
+              "detected": 1.0
+            },
+            "20..60 dB": {
+              "n": 1,
+              "detected": 1.0
+            }
+          }
+        },
+        "symrate": {
+          "roc_auc": 0.3194,
+          "pr_auc_at_true_prevalence": 0.1767,
+          "n": 24,
+          "positives": 12,
+          "detected_at_5pct_false_alarm": 0.167,
+          "detected_by_snr_at_5pct_false_alarm": {
+            "-10..5 dB": {
+              "n": 2,
+              "detected": 0.0
+            },
+            "5..10 dB": {
+              "n": 8,
+              "detected": 0.25
+            },
+            "10..15 dB": {
+              "n": 1,
+              "detected": 0.0
+            },
+            "20..60 dB": {
+              "n": 1,
+              "detected": 0.0
+            }
+          }
+        }
+      },
+      "prevalence_train_val": 0.0158
+    }
+  },
+  "timing": {
+    "examples": 96,
+    "wall_s": 0.4,
+    "examples_per_s_with_workers": 264.0,
+    "workers": 4,
+    "load_ms_mean": 1.7,
+    "numpy_stft_and_detectors_ms_mean": 13.3,
+    "torch_stft": {
+      "batch": 16,
+      "cpu_ms_per_example": 2.32,
+      "mps_ms_per_example": 0.85
+    }
+  },
+  "settings": {
+    "nfft": 256,
+    "hop": 64,
+    "center_band_hz": 2000000.0,
+    "flank_band_hz": [
+      2600000.0,
+      5000000.0
+    ],
+    "packet_frames": 212,
+    "seed": 0
+  }
+}
