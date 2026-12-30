@@ -1,0 +1,307 @@
+{
+ "n_examples": 4800,
+ "n_with_message": 318,
+ "n_pairs": 12,
+ "n_recordings_a": 6,
+ "share_with_message_per_quiet_group": [
+  0.046875,
+  0.08229166666666667,
+  0.07395833333333333,
+  0.06145833333333333,
+  0.06666666666666667
+ ],
+ "code_share_means": {
+  "final": [
+   0.0,
+   4.166666666666667e-09
+  ],
+  "unrounded": [
+   0.0030117923611111125,
+   6.111111111111107e-08
+  ]
+ },
+ "code_share_means_plain_round": [
+  0.0,
+  0.0001375319444444444
+ ],
+ "empty_codes_by_region": {
+  "messages": {
+   "on_empty": 0,
+   "samples": 4338820
+  },
+  "b_region": {
+   "on_empty": 0,
+   "samples": 146271136
+  },
+  "a_own": {
+   "on_empty": 6,
+   "samples": 1289390044
+  }
+ },
+ "w2a": [
+  {
+   "pair": "DJI_Air_2S#1__DJI_Mavic_Pro#3",
+   "differ": 0,
+   "checked": 106362237
+  },
+  {
+   "pair": "DJI_Air_2S#1__DJI_Mavic_2#1",
+   "differ": 0,
+   "checked": 107295577
+  },
+  {
+   "pair": "DJI_Air_2S#2__DJI_Mavic_Pro#3",
+   "differ": 0,
+   "checked": 106348617
+  },
+  {
+   "pair": "DJI_Air_2S#2__DJI_Mavic_2#1",
+   "differ": 0,
+   "checked": 107324817
+  },
+  {
+   "pair": "DJI_Inspire_2__DJI_Mavic_Pro#2",
+   "differ": 0,
+   "checked": 108481948
+  },
+  {
+   "pair": "DJI_Inspire_2__DJI_Mavic_2#2",
+   "differ": 0,
+   "checked": 110626195
+  },
+  {
+   "pair": "DJI_Mavic_Mini#1__DJI_Mavic_Pro#2",
+   "differ": 0,
+   "checked": 108481948
+  },
+  {
+   "pair": "DJI_Mavic_Mini#1__DJI_Mavic_2#2",
+   "differ": 0,
+   "checked": 110583335
+  },
+  {
+   "pair": "DJI_Mavic_Mini#2__DJI_Mavic_Pro#1",
+   "differ": 0,
+   "checked": 105646739
+  },
+  {
+   "pair": "DJI_Mavic_Mini#2__DJI_Mavic_2#3",
+   "differ": 0,
+   "checked": 106291180
+  },
+  {
+   "pair": "DJI_Mavic_Mini#3__DJI_Mavic_Pro#1",
+   "differ": 0,
+   "checked": 105675973
+  },
+  {
+   "pair": "DJI_Mavic_Mini#3__DJI_Mavic_2#3",
+   "differ": 0,
+   "checked": 106275554
+  }
+ ],
+ "feature_names": {
+  "iq": [
+   "power_db",
+   "block_p10_db",
+   "block_p50_db",
+   "block_p90_db",
+   "block_sd_db",
+   "busy_share",
+   "p10_over_floor_db",
+   "p50_over_floor_db",
+   "power_over_floor_db",
+   "kurt_i",
+   "kurt_q",
+   "dc_db",
+   "mirror",
+   "band00",
+   "band01",
+   "band02",
+   "band03",
+   "band04",
+   "band05",
+   "band06",
+   "band07",
+   "band08",
+   "band09",
+   "band10",
+   "band11",
+   "band12",
+   "band13",
+   "band14",
+   "band15"
+  ],
+  "code": [
+   "off_grid_share",
+   "empty_code_share"
+  ],
+  "context": [
+   "quiet_share",
+   "n_gaps",
+   "gap_ms_total",
+   "gap_ms_longest",
+   "n_bursts"
+  ]
+ },
+ "W1": {
+  "n": 4800,
+  "n_pos": 318,
+  "n_groups": 12,
+  "auc": 0.479644580092547,
+  "interval": [
+   0.44422353199518216,
+   0.5139558554368948
+  ],
+  "auc_plain": 0.4867155554432966,
+  "interval_plain": [
+   0.44845230290136323,
+   0.5209934831244829
+  ],
+  "null_abs_975": 0.0460120812463479,
+  "delta": 0.0920241624926958
+ },
+ "G": {
+  "g": -0.028495182687423348,
+  "interval": [
+   -0.0548513404394061,
+   -0.002283932201795948
+  ],
+  "null_abs_975": 0.061146595466421906,
+  "delta": 0.12229319093284381
+ },
+ "V1_plant": {
+  "n": 4800,
+  "n_pos": 318,
+  "n_groups": 12,
+  "auc": 0.9810721669784385,
+  "interval": [
+   0.9566857663472046,
+   0.9927578566649747
+  ]
+ },
+ "V1_plant_G": {
+  "g": 0.4507207726784146,
+  "interval": [
+   0.4220577710026074,
+   0.47624309481250715
+  ]
+ },
+ "V4a_visible": {
+  "n": 4800,
+  "n_pos": 318,
+  "n_groups": 12,
+  "auc": 0.7958163892467143,
+  "interval": [
+   0.7151032576697787,
+   0.8587149144390824
+  ]
+ },
+ "W3": {
+  "n": 4800,
+  "n_pos": 318,
+  "n_groups": 12,
+  "auc": 0.4936854335581319,
+  "interval": [
+   0.4888707631562259,
+   0.5006880346662809
+  ],
+  "null_abs_975": 0.05179698528565693,
+  "delta": 0.10359397057131386
+ },
+ "V4b_unrounded": {
+  "n": 4800,
+  "n_pos": 318,
+  "n_groups": 12,
+  "auc": 1.0,
+  "interval": [
+   1.0,
+   1.0
+  ]
+ },
+ "V4c_plain_round": {
+  "n": 4800,
+  "n_pos": 318,
+  "n_groups": 12,
+  "auc": 0.8531424790707204,
+  "interval": [
+   0.695836602825026,
+   0.9997029880591874
+  ]
+ },
+ "gap_structure_alone": {
+  "n": 4800,
+  "n_pos": 318,
+  "n_groups": 12,
+  "auc": 0.5312918340026773,
+  "interval": [
+   0.5073282799613257,
+   0.5582933883548156
+  ]
+ },
+ "W2b": {
+  "n": 1296,
+  "n_pos": 648,
+  "n_groups": 12,
+  "auc": 0.5516106062338059,
+  "interval": [
+   0.5200979881656804,
+   0.5838269010643493
+  ],
+  "null_abs_975": 0.046321659236396896,
+  "delta": 0.09264331847279379
+ },
+ "by_recording_a": {
+  "W1": {
+   "n": 4800,
+   "n_pos": 318,
+   "n_groups": 6,
+   "auc": 0.4640571597350174,
+   "interval": [
+    0.4228990452307787,
+    0.49515562886444814
+   ]
+  },
+  "G": {
+   "g": -0.015815182462905475,
+   "interval": [
+    -0.04223830249671778,
+    -0.00095594221704004
+   ]
+  },
+  "W3": {
+   "n": 4800,
+   "n_pos": 318,
+   "n_groups": 6,
+   "auc": 0.4949483468465055,
+   "interval": [
+    0.49235547061634016,
+    0.5010969994323028
+   ]
+  },
+  "W2b": {
+   "n": 1296,
+   "n_pos": 648,
+   "n_groups": 6,
+   "auc": 0.5088663122999543,
+   "interval": [
+    0.4824696761402426,
+    0.5382734714832748
+   ]
+  }
+ },
+ "V4a_visible_20db": {
+  "n": 4800,
+  "n_pos": 319,
+  "n_groups": 12,
+  "auc": 0.8758456989070538,
+  "interval": [
+   0.7822675719810915,
+   0.9373120690610554
+  ]
+ },
+ "version": "countryside_extra_test",
+ "build_commit": "08bc702",
+ "label": "final dataset (08bc702)",
+ "pairs_equal_labels": 12
+}
