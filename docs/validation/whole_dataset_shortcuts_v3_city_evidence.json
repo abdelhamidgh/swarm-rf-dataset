@@ -1,0 +1,292 @@
+{
+ "n_examples": 3600,
+ "n_with_message": 237,
+ "n_pairs": 9,
+ "n_recordings_a": 6,
+ "share_with_message_per_quiet_group": [
+  0.05138888888888889,
+  0.0763888888888889,
+  0.0763888888888889,
+  0.06388888888888888,
+  0.06111111111111111
+ ],
+ "code_share_means": {
+  "final": [
+   0.0,
+   1.9444444444444442e-08
+  ],
+  "unrounded": [
+   0.003040185185185186,
+   4.537037037037035e-08
+  ]
+ },
+ "code_share_means_plain_round": [
+  0.0,
+  6.72768518518518e-05
+ ],
+ "empty_codes_by_region": {
+  "messages": {
+   "on_empty": 0,
+   "samples": 3284760
+  },
+  "b_region": {
+   "on_empty": 0,
+   "samples": 159363871
+  },
+  "a_own": {
+   "on_empty": 21,
+   "samples": 917351369
+  }
+ },
+ "w2a": [
+  {
+   "pair": "DJI_Air_2S#1__Parrot_Disco#1",
+   "differ": 0,
+   "checked": 100678520
+  },
+  {
+   "pair": "DJI_Air_2S#1__DJI_Mavic_Pro#1",
+   "differ": 0,
+   "checked": 105514546
+  },
+  {
+   "pair": "DJI_Air_2S#2__DJI_Mavic_Pro#1",
+   "differ": 0,
+   "checked": 105514546
+  },
+  {
+   "pair": "DJI_Air_2S#2__DJI_Mavic_2#1",
+   "differ": 0,
+   "checked": 107403799
+  },
+  {
+   "pair": "Parrot_Disco#1__DJI_Mavic_Mini#2",
+   "differ": 0,
+   "checked": 93944921
+  },
+  {
+   "pair": "Parrot_Disco#2__DJI_Mavic_Mini#2",
+   "differ": 0,
+   "checked": 93944921
+  },
+  {
+   "pair": "Parrot_Disco#2__DJI_Mavic_2#1",
+   "differ": 0,
+   "checked": 107441779
+  },
+  {
+   "pair": "DJI_Inspire_2#1__DJI_Mavic_Mini#1",
+   "differ": 0,
+   "checked": 96581096
+  },
+  {
+   "pair": "DJI_Mavic_Pro#2__DJI_Mavic_2#2",
+   "differ": 0,
+   "checked": 106332357
+  }
+ ],
+ "feature_names": {
+  "iq": [
+   "power_db",
+   "block_p10_db",
+   "block_p50_db",
+   "block_p90_db",
+   "block_sd_db",
+   "busy_share",
+   "p10_over_floor_db",
+   "p50_over_floor_db",
+   "power_over_floor_db",
+   "kurt_i",
+   "kurt_q",
+   "dc_db",
+   "mirror",
+   "band00",
+   "band01",
+   "band02",
+   "band03",
+   "band04",
+   "band05",
+   "band06",
+   "band07",
+   "band08",
+   "band09",
+   "band10",
+   "band11",
+   "band12",
+   "band13",
+   "band14",
+   "band15"
+  ],
+  "code": [
+   "off_grid_share",
+   "empty_code_share"
+  ],
+  "context": [
+   "quiet_share",
+   "n_gaps",
+   "gap_ms_total",
+   "gap_ms_longest",
+   "n_bursts"
+  ]
+ },
+ "W1": {
+  "n": 3600,
+  "n_pos": 237,
+  "n_groups": 9,
+  "auc": 0.4906231741105366,
+  "interval": [
+   0.4597748445426481,
+   0.5170655332134748
+  ],
+  "auc_plain": 0.49585273345704245,
+  "interval_plain": [
+   0.4649967315134447,
+   0.5213898282240939
+  ],
+  "null_abs_975": 0.06135585116038919,
+  "delta": 0.12271170232077838
+ },
+ "G": {
+  "g": -0.006624585492910562,
+  "interval": [
+   -0.03911631333587772,
+   0.021788472739662126
+  ],
+  "null_abs_975": 0.07159969311105836,
+  "delta": 0.14319938622211673
+ },
+ "V1_plant": {
+  "n": 3600,
+  "n_pos": 237,
+  "n_groups": 9,
+  "auc": 0.9837342698641067,
+  "interval": [
+   0.9215915193997659,
+   0.9996425444069416
+  ]
+ },
+ "V1_plant_G": {
+  "g": 0.47346213635354206,
+  "interval": [
+   0.4001040578246277,
+   0.5129821042357867
+  ]
+ },
+ "V4a_visible": {
+  "n": 3600,
+  "n_pos": 237,
+  "n_groups": 9,
+  "auc": 0.6581074010923038,
+  "interval": [
+   0.5820872068226527,
+   0.7363972437030948
+  ]
+ },
+ "W3": {
+  "n": 3600,
+  "n_pos": 237,
+  "n_groups": 9,
+  "auc": 0.4917192681338618,
+  "interval": [
+   0.4832377988326409,
+   0.5
+  ],
+  "null_abs_975": 0.051942772614866906,
+  "delta": 0.10388554522973381
+ },
+ "V4b_unrounded": {
+  "n": 3600,
+  "n_pos": 237,
+  "n_groups": 9,
+  "auc": 1.0,
+  "interval": [
+   1.0,
+   1.0
+  ]
+ },
+ "V4c_plain_round": {
+  "n": 3600,
+  "n_pos": 237,
+  "n_groups": 9,
+  "auc": 0.6379965145646782,
+  "interval": [
+   0.5129166876629679,
+   0.824678712733515
+  ]
+ },
+ "gap_structure_alone": {
+  "n": 3600,
+  "n_pos": 237,
+  "n_groups": 9,
+  "auc": 0.5084105887976754,
+  "interval": [
+   0.48270801068866587,
+   0.5314233919698073
+  ]
+ },
+ "W2b": {
+  "n": 980,
+  "n_pos": 490,
+  "n_groups": 9,
+  "auc": 0.4959225322782174,
+  "interval": [
+   0.4719627597082478,
+   0.521883853546431
+  ],
+  "null_abs_975": 0.0518743231986672,
+  "delta": 0.1037486463973344
+ },
+ "by_recording_a": {
+  "W1": {
+   "n": 3600,
+   "n_pos": 237,
+   "n_groups": 6,
+   "auc": 0.5212321494763428,
+   "interval": [
+    0.5115896255239198,
+    0.5477587756997342
+   ]
+  },
+  "G": {
+   "g": 0.01229249552401357,
+   "interval": [
+    -0.008772268831713396,
+    0.049765850500994024
+   ]
+  },
+  "W3": {
+   "n": 3600,
+   "n_pos": 237,
+   "n_groups": 6,
+   "auc": 0.49071554305917836,
+   "interval": [
+    0.48648940769563337,
+    0.4993455326055656
+   ]
+  },
+  "W2b": {
+   "n": 980,
+   "n_pos": 490,
+   "n_groups": 6,
+   "auc": 0.5090982923781757,
+   "interval": [
+    0.47488677867056245,
+    0.5341611923643715
+   ]
+  }
+ },
+ "V4a_visible_20db": {
+  "n": 3600,
+  "n_pos": 240,
+  "n_groups": 9,
+  "auc": 0.8196812996031746,
+  "interval": [
+   0.7070559031180633,
+   0.9078838276121586
+  ]
+ },
+ "version": "city",
+ "build_commit": "08bc702",
+ "label": "final dataset (08bc702)",
+ "pairs_equal_labels": 9
+}

@@ -1,3 +1,18 @@
+# 2026-12-30 — Whole-dataset checks v3 on the final dataset: 7 of 8 PASS, W2b FAIL on base_extra_test (Member 1)
+
+- `scripts/check_whole_dataset_v3.py`: v2's checks and code on a `build_final.py` dataset (the build's own config from
+  `metadata.json`, its catalog; `catalog_extra_test.csv` for the extra test sets), plus the check that the examples
+  checked are the dataset's (every pair equal to `labels.csv`). One rule changed before the official runs: V4a is
+  judged with every message at 20 dB and the channel layers off (a practice run on a test build, median message SNR
+  12.5 dB, gave V4a 0.647 FAIL); the as-built V4a is reported. Rules committed first (1303184).
+- Results, final dataset at 08bc702 (`docs/validation/whole_dataset_shortcuts_v3_<version>.md`): every version's
+  examples equal the dataset; W1, G, W2a, W3, V1, V4a (20 dB) and V4b PASS in all 8. W2b: core pairs 0.496 (PASS),
+  extra test pairs 0.565 in base (FAIL) and 0.552 in the scenario versions (PASS, just inside): the timing cue of
+  the v2 diagnosis (messages start after a burst ends) is in the extra test pairs. The team's decision on #49 is open.
+- W1, G, W2b and W3 see the background and where messages sit, which the scenarios do not change: countryside, city
+  and open_field give identical numbers, so the 8 runs test two sets of pairs (core and extra), not 8.
+- Tests: `tests/test_whole_dataset_v3.py` (12).
+
 # 2026-12-19 — In-band SNR per recording (Member 1; team decision P1)
 
 - `scripts/inband_snr.py`: the SNR inside the message's own band (centre +-2.025 MHz with the
