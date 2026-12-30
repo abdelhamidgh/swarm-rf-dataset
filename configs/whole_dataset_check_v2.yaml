@@ -1,0 +1,14 @@
+# Whole-dataset shortcut checks v2 (scripts/check_whole_dataset_v2.py): the v1 settings
+# (configs/whole_dataset_check.yaml) with one change, decided on #49 after v1's W1 FAIL:
+# messages are placed by time (the traffic simulation), not one per gap.
+# Paths count from src (run the check from src).
+
+background_mode: one_real        # A1: one real receiver noise (B scaled to A's floor)
+snr_mode: floor                  # A2: message power from the recording's receiver noise (P1)
+msg_snr_db: 20.0
+freq_shift_ppm: 20.0             # A3
+receiver_flaws_dir: ../configs/realism/measured
+apply_receiver_flaws: true       # A4
+adc_bits: 12                     # A6: rounding on A's codes + B re-snapped (P2: stays on)
+adc_converter_dir: ../configs/realism/converter
+traffic_mode: simulated          # v2: timers, random events, ACKs, TDMA (was per_gap in v1)
