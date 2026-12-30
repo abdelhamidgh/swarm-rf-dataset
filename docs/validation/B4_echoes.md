@@ -3,7 +3,7 @@
 Owner: Mohammad Ghabboun (M2) · Validator: Abdelhamid Ghannam (M3) · Date: 22 Dec 2026 · Commit: 1ac9afc (rules: c5cca28)
 · Script: `scripts/validate_echoes.py` · Seed: 20261224
 
-Status: **owner run: 7 of 8 rules PASS; B4-f open (no preset uses echoes yet). Waiting for the validator.**
+Status: **owner run: 8 of 8 rules PASS (B4-f checked on the scenario presets on 25 Dec). Validator approved PR 59 (23 Dec); signed line pending.**
 
 ## 0. What B4 does
 Reflections from the ground and buildings reach the receiver a little later than the direct signal. Each message
@@ -66,7 +66,7 @@ One run on the frozen seed, no uncommitted changes. Numbers: `B4_echoes_evidence
 | B4-c | worst error 1.6e-7 samples | PASS |
 | B4-d | worst error 1.1e-15 | PASS |
 | B4-e | worst change 7.1e-9 dB (10,000 messages) | PASS |
-| B4-f | not tested: no preset switches echoes on yet. To be checked when a preset sets `echo_delay_spread_ns` | OPEN |
+| B4-f | presets (f467974, `configs/scenarios/`): countryside 10 ns, city 30 ns, both inside 10-150 ns; neither combines K 15 dB with 100-150 ns (section 5 limit); open_field has echoes off. Checked on 25 Dec, after the frozen run; no rule changed. Also enforced by `tests/test_b8_loss.py` | PASS |
 | B4-g | off measures 0 ns, so B4-b's rule fails at all 5 set values, as it must | PASS |
 | B4-h | off: bit-identical; on: same SNR, frequency offsets and phases, only the shape differs | PASS |
 

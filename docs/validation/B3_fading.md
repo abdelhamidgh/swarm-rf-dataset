@@ -3,7 +3,7 @@
 Owner: Mohammad Ghabboun (M2) · Validator: Abdelhamid Ghannam (M3) · Date: 22 Dec 2026 · Commit: a1f9670 (rules: 85317d0)
 · Script: `scripts/validate_fading.py` · Seed: 20261221
 
-Status: **owner run: all rules PASS (B3-e on the planned values; no preset uses fading yet). Waiting for the validator.**
+Status: **owner run: all rules PASS; B3-e checked on the scenario presets on 25 Dec. Validator approved PR 61 (23 Dec); signed line pending.**
 
 ## 0. What B3 does
 Reflections add to the direct signal, sometimes helping it and sometimes cancelling it. Each message gets one random
@@ -76,7 +76,7 @@ One run on the frozen seed, no uncommitted changes. Numbers: `B3_fading_evidence
 | B3-b | 1.015 / 1.004 / 1.003 / 1.001 | PASS |
 | B3-c | 0.002 / 0.014 / 0.013 / 0.005 | PASS |
 | B3-d | worst error below 0.000001 dB: 2,000 messages in the chain, 43 + 32 messages in the two builds | PASS |
-| B3-e | planned values 15 and 10 dB are inside 7-20 dB. **No preset uses fading yet:** to be checked again when the presets set K | PASS (planned values) |
+| B3-e | presets (f467974, `configs/scenarios/`): countryside K 15 dB, city K 10 dB, both inside 7-20 dB; open_field has fading off. Checked on 25 Dec, after the frozen run; no rule changed. Also enforced by `tests/test_b8_loss.py` | PASS |
 | B3-f | see below | PASS |
 | B3-g | with fading off K has no finite value, so B3-a fails, as it must | PASS |
 | B3-h | same messages and places in both builds; every gain is new | PASS |
