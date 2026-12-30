@@ -124,8 +124,16 @@ tests).
 
 ## 6. Independent validation (Phase B ring, plan section 4)
 Validator (not the owner): Mohammad Maali (M1)
-- Pass rules committed before the run (commit of the rules: <hash>, of the run: <hash>): yes / no
-- Rerun from a clean checkout with the committed script, config and seed: reproduced yes / no
-- Numbers equal to section 3 (or the difference explained):
-- Main formula read in the code:
-- `Validated by <name>, <date>, commit <hash>, reproduced: yes / no, notes`
+- Pass rules committed before the run (commit of the rules: 7e14022, of the run: 1b85f16, which holds the code and
+  the section 3 results together): yes
+- Rerun from a clean checkout with the committed script, config and seed: reproduced yes (on phaseB 0b8937a:
+  `tests/test_b8_loss.py` 21/21 pass, which hold V1a-V1d, V4 and V4b with their seeds; `scripts/b8_range_test.py`)
+- Numbers equal to section 3 (or the difference explained): the range-test table is identical, 36 of 36 rows. V1d's
+  counts (341 vs 333.2) are inside the test, which passes; there is no separate evidence file to compare them with.
+- Main formula read in the code (`scenario/loss.py`): the link budget (free space at 1 m + 10 n log10 d; noise
+  -174 + 10 log10 R_s + NF); p = Q(sqrt(Es/N0)); the non-Gray mapping (b0 wrong with Q; b1 wrong when exactly one
+  of I, Q is wrong); the preamble term (per symbol 0 / 1 / 2 wrong bits with (1-p)^2, p, p(1-p)) and the voting
+  term (four per-copy outcomes, b0 errors = Q-only + both, b1 errors = Q-only + I-only) checked by hand: correct.
+- `Validated by Mohammad Maali (M1), 2026-12-27, commit 0b8937a, reproduced: yes, notes: validated after the merge
+  into phaseB; the header's date, commit and seed are still placeholders; no evidence file (results come from the
+  seeded tests)`
