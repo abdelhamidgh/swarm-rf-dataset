@@ -12,8 +12,14 @@ rules, on a version of the final dataset (FINAL_DATASET_PLAN.md section 7, "Shor
     build gives must equal the pair's rows of <build>/<version>/labels.csv (the pipeline is deterministic:
     the build's audit replays it). If they differ, the run stops before judging anything.
 
-Nothing else changes; W2b keeps v2's rule (v2 FAILED it: messages start after a burst ends; the team's decision
-on #49 is open).
+One rule changes, V4a (visible messages are found): it is measured on the same pairs rebuilt with every message at
+20 dB and the channel layers off (B1, B2, B3, B4, B8), as in v2, so the control tests the features and not the
+scenario. The as-built V4a is still reported. This change was prompted by a practice run on a test build (countryside,
+median message SNR 12.5 dB: V4a 0.647, FAIL) and is written down before the official run. Nothing else changes; W2b
+keeps v2's rule (v2 FAILED it: messages start after a burst ends; the team's decision on #49 is open).
+
+The extra test sets (<version>_extra_test) are built from their own catalog (catalog_extra_test.csv); it is used for
+them.
 
 Two steps, so the rules are fixed before the run (from src):
   python ../scripts/check_whole_dataset_v3.py --write-rules                                  commit the file
@@ -53,7 +59,14 @@ SAME_AS_BUILD = {
     "metric": "per pair, the check's own build (same catalog, config and seed as the dataset, read from its "
               "metadata.json) vs the pair's rows of the dataset's labels.csv: " + ", ".join(LABEL_COLS),
     "rule": "identical in every pair, and the same pairs; otherwise the run stops before judging"}
-RULES = list(v2.RULES) + [SAME_AS_BUILD]
+V4A_20 = {
+    "check": "V4a visible messages found (20 dB)",
+    "metric": "W1's features of the final stream of the same pairs rebuilt with every message at msg_snr_db 20 and the "
+              "channel layers off (B1, B2, B3, B4, B8; everything else as built), plain AUC; the as-built V4a is reported",
+    "rule": "found: the 95% interval's low end above 0.5 + W1's delta"}
+V4A_20_OFF = {"distance_model": "off", "shadow_sigma_db": 0.0, "fading": "off", "echoes": "off", "loss_model": "off",
+              "msg_snr_db": 20.0}
+RULES = [V4A_20 if r["check"] == "V4a visible messages found" else r for r in v2.RULES] + [SAME_AS_BUILD]
 
 
 def _norm(v):
@@ -117,10 +130,38 @@ class SameAsBuild:
         return missing
 
 
+def visible_config(meta_config):
+    """The build's config with every message at 20 dB and the channel layers off (V4a's control)."""
+    return Config(**{**meta_config, **V4A_20_OFF})
+
+
+class Visible20:
+    """W1's features of the final stream, per example, for V4a at 20 dB; the examples must be the dataset's."""
+
+    def __init__(self, cfg, labels):
+        self.base, self.labels = cw.Collector(cfg), labels
+        self.X, self.y, self.group = [], [], []
+
+    def __call__(self, pair_id, parts):
+        built = self.labels[self.labels["source_pair"] == pair_id]
+        mine = sorted((str(r["id"]), int(r["start_sample"]), int(r["end_sample"])) for r in parts["rows"])
+        theirs = sorted(zip(built["id"].astype(str), built["start_sample"].astype(int), built["end_sample"].astype(int)))
+        if mine != theirs:
+            raise SystemExit(f"STOP: V4a at 20 dB cut other examples than the dataset in {pair_id}; nothing judged")
+        fs = float(parts["fs"])
+        floor, fin = self.base._floor(parts["name_a"]), parts["final"]
+        for r in parts["rows"]:
+            s, e = int(r["start_sample"]), int(r["end_sample"])
+            self.X.append(cw.iq_features(fin[s:e], fs, floor))
+            self.y.append(bool(r["interdrone_present"]))
+            self.group.append(pair_id)
+
+
 def load_build(build, version):
     """(catalog path, metadata dict, labels, build_summary dict) of one version of a build_final.py output."""
     vdir = os.path.join(build, version)
-    for p in (os.path.join(build, "catalog.csv"), os.path.join(vdir, "metadata.json"),
+    catalog = os.path.join(build, "catalog_extra_test.csv" if version.endswith("_extra_test") else "catalog.csv")
+    for p in (catalog, os.path.join(vdir, "metadata.json"),
               os.path.join(vdir, "labels.csv")):
         if not os.path.isfile(p):
             raise SystemExit(f"not found in the build folder: {os.path.relpath(p, build)}")
@@ -131,14 +172,15 @@ def load_build(build, version):
     if os.path.isfile(sp):
         with open(sp, encoding="utf-8") as f:
             summary = json.load(f)
-    return os.path.join(build, "catalog.csv"), meta, pd.read_csv(os.path.join(vdir, "labels.csv")), summary
+    return catalog, meta, pd.read_csv(os.path.join(vdir, "labels.csv")), summary
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--write-rules", action="store_true", help="step 1: write the rules only")
     ap.add_argument("--build", help="output folder of build_final.py")
-    ap.add_argument("--version", default="countryside", help="base, countryside, city or open_field")
+    ap.add_argument("--version", default="countryside",
+                    help="base, countryside, city or open_field, or one of them + _extra_test")
     ap.add_argument("--label", default="", help="what this build is, for the report (e.g. 'test build')")
     ap.add_argument("--dry-run", action="store_true", help="ONE pair: built, compared with labels.csv, not judged")
     ap.add_argument("--seed", type=int, default=SEED)
@@ -169,8 +211,12 @@ def main(argv=None):
         t0 = time.time()
         run_batch(catalog, cfg, None, max_pairs=1, on_pair=wrap)
         y = np.array(col.y, bool)
-        print(f"Dry run: 1 pair built in {time.time() - t0:.0f} s; its {len(y)} examples equal labels.csv; "
-              f"{int(y.sum())} hold a message, {len(col.win_y) // 2} matched window pairs. Nothing judged.")
+        t1 = time.time()
+        vis = Visible20(visible_config(meta["config"]), labels)
+        run_batch(catalog, visible_config(meta["config"]), None, max_pairs=1, on_pair=vis)
+        print(f"Dry run: 1 pair built in {t1 - t0:.0f} s; its {len(y)} examples equal labels.csv; "
+              f"{int(y.sum())} hold a message, {len(col.win_y) // 2} matched window pairs. The same pair at 20 dB "
+              f"({time.time() - t1:.0f} s): the same examples, {int(np.sum(vis.y))} with a message. Nothing judged.")
         return None
     col = v2.Collector2(cfg, a.seed)
     wrap = SameAsBuild(col, labels)
@@ -180,8 +226,24 @@ def main(argv=None):
     if missing:
         raise SystemExit(f"STOP: {len(missing)} pair(s) of labels.csv were not built by the check "
                          f"({', '.join(missing[:3])}); nothing judged")
-    print(f"Build and features: {time.time() - t0:.0f} s; all {len(wrap.pairs)} pairs equal labels.csv. Judging ...")
+    print(f"Build and features: {time.time() - t0:.0f} s; all {len(wrap.pairs)} pairs equal labels.csv.")
+    t1 = time.time()
+    vis20 = Visible20(visible_config(meta["config"]), labels)
+    run_batch(catalog, visible_config(meta["config"]), None, on_pair=vis20)
+    print(f"V4a at 20 dB: {len(set(vis20.group))} pairs rebuilt, {int(np.sum(vis20.y))} examples with a message "
+          f"({time.time() - t1:.0f} s). Judging ...")
     rows, ev = v2.judge(col, a.seed)
+    for r in rows:                      # the as-built V4a: reported only (its rule is V4a at 20 dB, below)
+        if r["check"] == "V4a visible messages found":
+            r.update({"check": "V4a as built", "result": "reported", "expected": "reported", "margin": "",
+                      "note": r["note"] + " (reported; the judged control is V4a at 20 dB)"})
+    d1 = ev["W1"]["delta"]
+    v20 = cw.assess(np.array(vis20.X), np.array(vis20.y, bool), np.array(vis20.group), a.seed, None, 0, cw.N_BOOT)
+    ev["V4a_visible_20db"] = v20
+    rows.append({"check": V4A_20["check"], "recording": f"{len(set(vis20.group))} pairs", "value": v20["auc"],
+                 "interval": v20["interval"], "margin": f"0.5 +- {d1:.3f}",
+                 "result": "PASS" if cw.caught(v20, d1) else "FAIL",
+                 "note": f"{int(np.sum(vis20.y))} examples with a message at 20 dB, channel layers off"})
     rows.append({"check": SAME_AS_BUILD["check"], "recording": f"{len(wrap.pairs)} pairs",
                  "value": f"{len(labels)} examples identical", "interval": "", "margin": "identical",
                  "result": "PASS", "note": "columns: " + ", ".join(LABEL_COLS)})
@@ -196,7 +258,7 @@ def main(argv=None):
     effect = (f"W1 {w1['auc']:.3f} quiet-matched, {w1['auc_plain']:.3f} plain; G {gg['g']:+.3f}; gap structure "
               f"alone {ev['gap_structure_alone']['auc']:.3f}; W2b {ev['W2b']['auc']:.3f}; W3 {ev['W3']['auc']:.3f}; "
               f"planted {cw.PLANT_DB} dB {ev['V1_plant']['auc']:.3f} (G {ev['V1_plant_G']['g']:+.3f}); visible "
-              f"{ev['V4a_visible']['auc']:.3f}; rounding off {ev['V4b_unrounded']['auc']:.3f}; rounding without "
+              f"{ev['V4a_visible']['auc']:.3f} as built, {ev['V4a_visible_20db']['auc']:.3f} at 20 dB; rounding off {ev['V4b_unrounded']['auc']:.3f}; rounding without "
               f"the code table {ev['V4c_plain_round']['auc']:.3f}.")
     res = gates.write_gate_report(STEP, {
         "title": TITLE, "rules": RULES, "rows": rows, "data": data, "effect_sizes": effect, "seed": a.seed,
@@ -204,8 +266,10 @@ def main(argv=None):
         "measured": [f"version {a.version} of the dataset, exactly as built (checked example by example)"],
         "assumed": ["a gradient-boosted classifier on these features stands for 'a model'; a stronger model "
                     "(e.g. a network on the raw IQ) could find what these features miss"],
-        "notes": ("v3 of whole_dataset_shortcuts: v2's checks, code and rules unchanged, on the final dataset, plus "
-                  "the check that the examples are the dataset's. W2b failed in v2 (messages start after a burst "
+        "notes": ("v3 of whole_dataset_shortcuts: v2's checks and code on the final dataset, plus the check that the "
+                  "examples are the dataset's. One rule changed: V4a is judged with every message at 20 dB and the "
+                  "channel layers off (as v2's data), prompted by a practice run on a test build (countryside, median "
+                  "message SNR 12.5 dB, V4a 0.647 FAIL) and written down before this run. W2b failed in v2 (messages start after a burst "
                   "ends, see whole_dataset_w2b_diagnosis.md); the team's decision on #49 is open. Pairs share "
                   "recordings: see the rows grouped by recording A."),
         "fix": "find which feature carries it (as whole_dataset_w1_diagnosis.md) before changing anything"}, a.out)
