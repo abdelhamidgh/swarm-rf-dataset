@@ -1,9 +1,9 @@
 # Gate report: B8 packet loss (does the other drone hear the message?)
 
-Owner: Abdelhamid Ghannam (M3) · Validator: Mohammad Maali (M1) · Date: <run date> · Commit: <run hash>
-· Tests: `tests/test_b8_loss.py` · Seed: <new seed>
+Owner: Abdelhamid Ghannam (M3) · Validator: Mohammad Maali (M1) · Date: 21 Dec 2026 · Commit: 1b85f16 (rules: 7e14022)
+· Tests: `tests/test_b8_loss.py` · Seeds: fixed in the tests (no separate evidence file)
 
-Status: **pass rules (written before any run).** Builds on B1 (positions) and B2 (shadowing).
+Status: **PASS (21 Dec); validated by M1 on 27 Dec (reproduced, section 6).** Rules written before any run. Builds on B1 (positions) and B2 (shadowing).
 
 ## 0. What B8 does
 B8 changes only **who hears what** (ACKs, resends, labels), never the recorded IQ. For a message from node A to

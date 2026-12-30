@@ -1,9 +1,9 @@
 # Gate report: B2 shadowing (a random gain per link: buildings, trees, the drone's body)
 
-Owner: Abdelhamid Ghannam (M3) · Validator: Mohammad Maali (M1) · Date: <run date> · Commit: <run hash>
-· Script: `scripts/validate_shadowing.py` · Seed: <new seed, chosen at run time>
+Owner: Abdelhamid Ghannam (M3) · Validator: Mohammad Maali (M1) · Date: 21 Dec 2026 · Commit: 6610a18 (run 2, report 14cc4dd; run 1 20076df FAIL, kept; rules: ade5115, V1e' 91ab0de)
+· Script: `scripts/validate_shadowing.py` · Seed: 4242
 
-Status: **pass rules (written before any run).** Builds on B1 (`docs/validation/B1_distance.md`).
+Status: **run 1 FAIL (kept); run 2 PASS (21 Dec); validated by M1 on 27 Dec (reproduced, section 6).** Rules written before any run. Builds on B1 (`docs/validation/B1_distance.md`).
 
 ## 0. What B2 does
 Every link (drone → ground receiver) gets a log-normal shadowing value S in dB, added to the message's SNR after B1:

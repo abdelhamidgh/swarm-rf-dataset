@@ -1,9 +1,9 @@
 # Gate report: B1 distance (path loss sets each message's SNR)
 
-Owner: Abdelhamid Ghannam (M3) · Validator: Mohammad Maali (M1) · Date: <run date> · Commit: <run hash>
-· Script: `scripts/validate_distance.py` · Seed: <new seed, chosen at run time>
+Owner: Abdelhamid Ghannam (M3) · Validator: Mohammad Maali (M1) · Date: 22 Dec 2026 · Commit: b31de95 (report 1ee0271; rules: 415607f)
+· Script: `scripts/validate_distance.py` · Seed: 3131
 
-Status: **pass rules (written before the gate run).** A practice run of V1d on the 2 hovering recordings of this
+Status: **gate run PASS (22 Dec); validated by M1 on 27 Dec (reproduced, section 6).** Rules written before the gate run. A practice run of V1d on the 2 hovering recordings of this
 laptop was made while writing the script (seed 11, 4 layouts, disclosed in section 3); the gate run uses a new seed.
 
 ## 0. What B1 does
