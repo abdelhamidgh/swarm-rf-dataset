@@ -1,0 +1,56 @@
+<!-- One shared reference list (IEEE style). Add your sources at the end; the compiler renumbers them
+     in order of first citation when the report is assembled. Mark anything not yet checked with (to verify). -->
+
+# REFERENCES
+
+[1] M. S. Allahham, M. F. Al-Sa'd, A. Al-Ali, A. Mohamed, T. Khattab, and A. Erbad, "DroneRF dataset: A dataset
+of drones for RF-based detection, classification and identification," *Data in Brief*, vol. 26, Art. no. 104313,
+2019, doi: 10.1016/j.dib.2019.104313. (authors to verify)
+
+[2] C. J. Swinney and J. C. Woods, "DroneDetect Dataset: A Radio Frequency dataset of Unmanned Aerial System (UAS)
+Signals for Machine Learning Detection & Classification," IEEE DataPort, 2021, doi: 10.21227/5jjj-1m32.
+
+[3] R. Geirhos, J.-H. Jacobsen, C. Michaelis, R. Zemel, W. Brendel, M. Bethge, and F. A. Wichmann, "Shortcut
+learning in deep neural networks," *Nature Machine Intelligence*, vol. 2, pp. 665–673, 2020,
+doi: 10.1038/s42256-020-00257-z.
+
+[4] MAVLink Developer Guide, "Heartbeat/Connection Protocol" and "Command Protocol." [Online]. Available:
+https://mavlink.io/en/services/heartbeat.html, https://mavlink.io/en/services/command.html (accessed Nov. 2026).
+
+[5] PX4 Autopilot, "mavlink_main.cpp" (default MAVLink stream rates). [Online]. Available:
+https://github.com/PX4/PX4-Autopilot/blob/main/src/modules/mavlink/mavlink_main.cpp (accessed Nov. 2026).
+
+[6] T. Clausen, C. Dearlove, and B. Adamson, "Jitter Considerations in Mobile Ad Hoc Networks (MANETs),"
+IETF RFC 5148, Feb. 2008.
+
+[7] H. T. Friis, "A note on a simple transmission formula," *Proc. IRE*, vol. 34, no. 5, pp. 254–256, 1946, doi: 10.1109/JRPROC.1946.234568.
+
+[8] S. J. Maeng, H. Kwon, O. Ozdemir, and İ. Güvenç, "Impact of 3-D antenna radiation pattern in UAV air-to-ground path loss modeling and RSRP-based localization in rural area," *IEEE Open J. Antennas Propag.*, vol. 4, pp. 1029–1043, 2023, doi: 10.1109/OJAP.2023.3322145.
+
+[9] 3GPP, "Study on enhanced LTE support for aerial vehicles (Release 15)," 3GPP TR 36.777 V15.0.0, Dec. 2017.
+
+[10] ITU-R, "Electrical characteristics of the surface of the Earth," Recommendation ITU-R P.527-6, Sep. 2021.
+
+[11] ITU-R, "Effects of building materials and structures on radiowave propagation above about 100 MHz," Recommendation ITU-R P.2040-4, Sep. 2025.
+
+[12] N. Ahmed, S. S. Kanhere, and S. Jha, "On the importance of link characterization for aerial wireless sensor networks," *IEEE Commun. Mag.*, vol. 54, no. 5, pp. 52–57, 2016, doi: 10.1109/MCOM.2016.7470935.
+
+[13] E. Yanmaz, R. Kuschnig, and C. Bettstetter, "Achieving air-ground communications in 802.11 networks with three-dimensional aerial mobility," in *Proc. IEEE INFOCOM*, 2013, pp. 120–124, doi: 10.1109/INFCOM.2013.6566747.
+
+[14] W. Khawaja, I. Guvenc, D. W. Matolak, U.-C. Fiebig, and N. Schneckenburger, "A survey of air-to-ground propagation channel modeling for unmanned aerial vehicles," *IEEE Commun. Surveys Tuts.*, vol. 21, no. 3, pp. 2361–2391, 2019, doi: 10.1109/COMST.2019.2915069.
+
+[15] "Sionna ray tracing vs. real-world measurements: Signal strength comparison in rural scenarios with foliage," NSF AERPAW dataset, Dryad, doi: 10.5061/dryad.ttdz08m8r (CC0).
+
+[16] T. Liu, Z. Zhang, H. Jiang, Y. Qian, K. Liu, J. Dang, and L. Wu, "Measurement-based characterization and modeling for low-altitude UAV air-to-air channels," *IEEE Access*, vol. 7, pp. 98832–98840, 2019, doi: 10.1109/ACCESS.2019.2929955.
+
+[17] M. Gudmundson, "Correlation model for shadow fading in mobile radio systems," *Electron. Lett.*, vol. 27, no. 23, pp. 2145–2146, 1991, doi: 10.1049/el:19911328.
+
+[18] 3GPP, "Study on channel model for frequencies from 0.5 to 100 GHz (Release 17)," 3GPP TR 38.901 V17.0.0 (ETSI TR 138 901), Apr. 2022.
+
+[19] J. G. Proakis and M. Salehi, *Digital Communications*, 5th ed. New York, NY, USA: McGraw-Hill, 2008.
+
+[20] ETSI, "Wideband transmission systems; Data transmission equipment operating in the 2,4 GHz band; Harmonised Standard for access to radio spectrum," ETSI EN 300 328 V2.2.2, Jul. 2019.
+
+[21] Ettus Research, "USRP B200/B210 bus series," product specification sheet.
+
+[22] Analog Devices, "AD9361 RF Agile Transceiver," data sheet, Rev. G.

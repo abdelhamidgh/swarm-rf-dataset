@@ -1,0 +1,40 @@
+{
+  "check": "A5_V1e",
+  "pass": true,
+  "official": false,
+  "before_commit": "ae49c6f",
+  "after_commit": "f17dbe6",
+  "seed": 2026,
+  "max_pairs": 1,
+  "scope": "Local default regression, both traffic modes",
+  "results": {
+    "per_gap": {
+      "pass": true,
+      "iq_identical": 400,
+      "labels": 400,
+      "unknown_to_false": 164,
+      "log_rows": 570,
+      "inserted_messages": 196,
+      "added_log_columns": [
+        "band_on_during_msg",
+        "overlaps_band"
+      ],
+      "old_log_identical": true,
+      "other_labels_identical": true
+    },
+    "simulated": {
+      "pass": true,
+      "iq_identical": 400,
+      "labels": 400,
+      "unknown_to_false": 26,
+      "log_rows": 26,
+      "inserted_messages": 26,
+      "added_log_columns": [
+        "band_on_during_msg",
+        "overlaps_band"
+      ],
+      "old_log_identical": true,
+      "other_labels_identical": true
+    }
+  }
+}

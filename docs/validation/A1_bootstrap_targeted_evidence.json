@@ -1,0 +1,20 @@
+{
+  "commit": "8af1eb1eac8e7c968e77bac23d6767e04234dea1",
+  "seed": 2026,
+  "scope": "Targeted bootstrap diagnostic",
+  "processed_recordings": [
+    "AIR_0010_00",
+    "AIR_0010_01",
+    "DIS_0010_00"
+  ],
+  "a": "AIR_0010_00",
+  "b": "DIS_0010_00",
+  "scale": 0.18378710952273475,
+  "distance_db": 2.491433135301854,
+  "retained_distance_db": 2.032303489762985,
+  "ci_low_db": 1.802713053442111,
+  "ci_high_db": 2.223492597411011,
+  "reference_limit_db": 7.253756580109629,
+  "effect_db": -4.762323444807775,
+  "passed": true
+}

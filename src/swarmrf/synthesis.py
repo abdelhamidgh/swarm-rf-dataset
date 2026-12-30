@@ -130,7 +130,7 @@ def synthesize_and_insert(combined_iq, gap_list, cfg, rng, fs, chain=None):
             else:
                 background = gap_background_power(iq, s, e)
                 offset = lo + int(rng.integers(0, hi - lo - plen + 1))
-                add, info = chain.apply(packet, src)
+                add, info = chain.apply(packet, src, dst_id=dst, start=offset)
                 iq[offset:offset + plen] += add
                 rec.update({"inserted": True, "skip_reason": "",
                             "msg_type": name, "src_id": src, "dst_id": dst,
