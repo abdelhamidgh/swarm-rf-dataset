@@ -1,3 +1,10 @@
+# 2026-12-29 — Final dataset built: results (Member 1)
+
+- `docs/validation/final_build/`: the full build at commit 08bc702 (all 4 versions and their extra test sets, 2 pairs
+  per recording, seed 20261229): both build summaries and the 8 validation reports. Every part: labels PASS, audit
+  replay PASS, check model 53.4% to 59.3%. Built in two runs (the first stopped during the audit of
+  `city_extra_test`; city was rebuilt with identical numbers). Note: val and test are 1 pair each in the core set.
+
 # 2026-12-29 — Final build fixes from the first full run (Member 3)
 
 - `scripts/build_final.py`: `--raw` / `--out` made full paths; recordings shorter than 2 s left out (INS_0010_00 / _01);
