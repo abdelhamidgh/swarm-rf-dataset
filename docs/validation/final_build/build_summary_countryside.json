@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-29T20:09:09",
-  "commit": "08bc702",
+  "date": "2026-12-31T14:21:58",
+  "commit": "620b080",
   "uncommitted_changes": false,
   "seed": 20261229,
   "condition": "clean",
@@ -134,11 +134,11 @@
     }
   },
   "versions": {
-    "base": {
+    "countryside": {
       "pairs": 9,
-      "build_s": 366,
+      "build_s": 415,
       "examples": 3600,
-      "with_message": 240,
+      "with_message": 239,
       "messages": 246,
       "splits": {
         "train": 2800,
@@ -150,11 +150,11 @@
       "pass": true,
       "audit": "PASS: 3600 examples (advanced replay)",
       "audit_pass": true,
-      "check_model": "Mean balanced accuracy: **57.0%** (95% t-interval \u00b12.6%)"
+      "check_model": "Mean balanced accuracy: **54.4%** (95% t-interval \u00b13.7%)"
     },
-    "base_extra_test": {
+    "countryside_extra_test": {
       "pairs": 12,
-      "build_s": 448,
+      "build_s": 487,
       "examples": 4800,
       "with_message": 319,
       "messages": 325,
@@ -166,59 +166,8 @@
       "pass": true,
       "audit": "PASS: 4800 examples (advanced replay)",
       "audit_pass": true,
-      "check_model": "Mean balanced accuracy: **59.3%** (95% t-interval \u00b13.2%)"
-    },
-    "countryside": {
-      "pairs": 9,
-      "build_s": 381,
-      "examples": 3600,
-      "with_message": 237,
-      "messages": 246,
-      "splits": {
-        "train": 2800,
-        "test": 400,
-        "val": 400
-      },
-      "recordings_in_two_splits": 0,
-      "missing_labels_with_message": 0,
-      "pass": true,
-      "audit": "PASS: 3600 examples (advanced replay)",
-      "audit_pass": true,
-      "check_model": "Mean balanced accuracy: **54.0%** (95% t-interval \u00b14.2%)"
-    },
-    "countryside_extra_test": {
-      "pairs": 12,
-      "build_s": 454,
-      "examples": 4800,
-      "with_message": 318,
-      "messages": 325,
-      "splits": {
-        "test": 4800
-      },
-      "recordings_in_two_splits": 0,
-      "missing_labels_with_message": 0,
-      "pass": true,
-      "audit": "PASS: 4800 examples (advanced replay)",
-      "audit_pass": true,
-      "check_model": "Mean balanced accuracy: **59.2%** (95% t-interval \u00b13.8%)"
-    },
-    "city": {
-      "pairs": 9,
-      "build_s": 383,
-      "examples": 3600,
-      "with_message": 237,
-      "messages": 246,
-      "splits": {
-        "train": 2800,
-        "test": 400,
-        "val": 400
-      },
-      "recordings_in_two_splits": 0,
-      "missing_labels_with_message": 0,
-      "pass": true,
-      "audit": "PASS: 3600 examples (advanced replay)",
-      "audit_pass": true,
-      "check_model": "Mean balanced accuracy: **53.4%** (95% t-interval \u00b14.4%)"
+      "check_model": "Mean balanced accuracy: **56.1%** (95% t-interval \u00b14.2%)"
     }
-  }
+  },
+  "total_s": 1421
 }

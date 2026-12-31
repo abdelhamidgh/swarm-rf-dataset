@@ -2,7 +2,7 @@
 
 Owner: Member 1 (Mohammad Maali) · Rules written: 2026-12-30 · Commit: 1549c0b
 
-Report written: 2026-12-30 · Commit: 1303184 · Config: the build's own (metadata.json of base_extra_test; dataset seed 20261229) · Seed: 20261222
+Report written: 2026-12-31 · Commit: 620b080 · Config: the build's own (metadata.json of base_extra_test; dataset seed 20261229) · Seed: 20261222
 
 ## 1. Pass rules (written BEFORE running)
 
@@ -23,14 +23,14 @@ Rules fingerprint: sha256:dc53cb66be0c7b3a0f4eba81a54646391bd4f711f305ae630c8624
 
 ## 2. Data
 
-final dataset (08bc702): version base_extra_test built by build_final.py at commit 08bc702, dataset seed 20261229, 2 pair(s) per recording, scenario none. The check rebuilt it in memory (assembly.run_batch, same catalog and config, no files written) and found every example equal to labels.csv: 12 pairs, 4800 examples of 5 ms, 319 holding a message.
+final dataset, W2b fix gap_start random (620b080): version base_extra_test built by build_final.py at commit 620b080, dataset seed 20261229, 2 pair(s) per recording, scenario none. The check rebuilt it in memory (assembly.run_batch, same catalog and config, no files written) and found every example equal to labels.csv: 12 pairs, 4800 examples of 5 ms, 322 holding a message.
 
 ## 3. Results
 
 | Check | Recording | Value | 95% interval | Margin / tolerance | Result | Note |
 |---|---|---|---|---|---|---|
-| W1 quiet-matched | 12 pairs | 0.4581 | 0.4213 to 0.4894 | 0.5 +- 0.096 | PASS | 4800 examples, 319 with a message; AUC within quiet-time groups |
-| G beyond the gap structure | 12 pairs | -0.02424 | -0.05534 to 0.003733 | 0 +- 0.127 | PASS | gap structure alone 0.531; shuffled /G/ 97.5th pct 0.0633 |
+| W1 quiet-matched | 12 pairs | 0.4993 | 0.4594 to 0.5392 | 0.5 +- 0.107 | PASS | 4800 examples, 322 with a message; AUC within quiet-time groups |
+| G beyond the gap structure | 12 pairs | 0.01716 | -0.01019 to 0.04776 | 0 +- 0.097 | PASS | gap structure alone 0.494; shuffled /G/ 97.5th pct 0.0487 |
 | W2a untouched | DJI_Air_2S#1__DJI_Mavic_Pro#3 | 0 |  | 0 | PASS | 106362237 samples checked |
 | W2a untouched | DJI_Air_2S#1__DJI_Mavic_2#1 | 0 |  | 0 | PASS | 107295577 samples checked |
 | W2a untouched | DJI_Air_2S#2__DJI_Mavic_Pro#3 | 0 |  | 0 | PASS | 106348617 samples checked |
@@ -43,34 +43,32 @@ final dataset (08bc702): version base_extra_test built by build_final.py at comm
 | W2a untouched | DJI_Mavic_Mini#2__DJI_Mavic_2#3 | 0 |  | 0 | PASS | 106291180 samples checked |
 | W2a untouched | DJI_Mavic_Mini#3__DJI_Mavic_Pro#1 | 0 |  | 0 | PASS | 105675973 samples checked |
 | W2a untouched | DJI_Mavic_Mini#3__DJI_Mavic_2#3 | 0 |  | 0 | PASS | 106275554 samples checked |
-| W2b around messages | 12 pairs | 0.5653 | 0.5314 to 0.6012 | 0.5 +- 0.090 | FAIL | 1296 windows (648 near, 648 far, matched) |
-| W3 12-bit grid | 12 pairs | 0.495 | 0.4908 to 0.5014 | 0.5 +- 0.103 | PASS | mean share off grid / on empty codes: 0.00e+00, 4.17e-09 |
-| V1 planted leak caught by W1 | 12 pairs | 0.9805 | 0.9544 to 0.9927 | 0.5 +- 0.096 | PASS | 0.5 dB lift on the examples with a message, quiet-matched |
-| V1 planted leak caught by G | 12 pairs | 0.4515 | 0.4257 to 0.4725 | 0 +- 0.127 | PASS | the same lift, G |
-| V4a as built | 12 pairs | 0.8758 | 0.7823 to 0.9373 |  | reported | W1's features of the final stream (reported; the judged control is V4a at 20 dB) |
-| V4b rounding off found | 12 pairs | 1 | 1 to 1 | 0.5 +- 0.103 | PASS | mean share off grid / on empty codes before rounding: 3.01e-03, 5.35e-08 |
-| W1 plain | 12 pairs | 0.4633 | 0.4317 to 0.4916 |  | reported | all examples together |
-| V4c rounded without the code table | 12 pairs | 0.8632 | 0.7059 to 0.9996 |  | reported | W3's features; mean share off grid / on empty codes: 0.00e+00, 1.42e-04 |
-| Gap structure alone | 12 pairs | 0.5306 | 0.5073 to 0.5553 |  | reported | plain AUC |
+| W2b around messages | 12 pairs | 0.499 | 0.4725 to 0.5241 | 0.5 +- 0.099 | PASS | 1300 windows (650 near, 650 far, matched) |
+| W3 12-bit grid | 12 pairs | 0.4926 | 0.4885 to 0.4976 | 0.5 +- 0.090 | PASS | mean share off grid / on empty codes: 0.00e+00, 4.17e-09 |
+| V1 planted leak caught by W1 | 12 pairs | 0.9834 | 0.9633 to 0.9932 | 0.5 +- 0.107 | PASS | 0.5 dB lift on the examples with a message, quiet-matched |
+| V1 planted leak caught by G | 12 pairs | 0.4904 | 0.4588 to 0.5187 | 0 +- 0.097 | PASS | the same lift, G |
+| V4a as built | 12 pairs | 0.8803 | 0.7931 to 0.9394 |  | reported | W1's features of the final stream (reported; the judged control is V4a at 20 dB) |
+| V4b rounding off found | 12 pairs | 1 | 1 to 1 | 0.5 +- 0.090 | PASS | mean share off grid / on empty codes before rounding: 3.01e-03, 6.60e-08 |
+| W1 plain | 12 pairs | 0.5045 | 0.466 to 0.5408 |  | reported | all examples together |
+| V4c rounded without the code table | 12 pairs | 0.8709 | 0.7131 to 1 |  | reported | W3's features; mean share off grid / on empty codes: 0.00e+00, 1.42e-04 |
+| Gap structure alone | 12 pairs | 0.4937 | 0.464 to 0.5245 |  | reported | plain AUC |
 | Empty codes: our messages | 12 pairs | 0 |  |  | reported | final-stream samples on A's empty codes, of 4338820 in the examples |
 | Empty codes: B's region | 12 pairs | 0 |  |  | reported | final-stream samples on A's empty codes, of 146271136 in the examples |
 | Empty codes: A's own samples | 12 pairs | 6 |  |  | reported | final-stream samples on A's empty codes, of 1289390044 in the examples |
-| By recording A: W1 | 12 pairs | 0.4619 | 0.4026 to 0.5027 |  | reported | folds and bootstrap grouped by recording A (6 groups) |
-| By recording A: G | 12 pairs | -0.01286 | -0.03795 to 0.008079 |  | reported | folds and bootstrap grouped by recording A (6 groups) |
-| By recording A: W2b | 12 pairs | 0.5344 | 0.51 to 0.5662 |  | reported | folds and bootstrap grouped by recording A (6 groups) |
-| By recording A: W3 | 12 pairs | 0.4947 | 0.4897 to 0.5 |  | reported | folds and bootstrap grouped by recording A (6 groups) |
-| V4a visible messages found (20 dB) | 12 pairs | 0.8758 | 0.7823 to 0.9373 | 0.5 +- 0.096 | PASS | 319 examples with a message at 20 dB, channel layers off |
+| By recording A: W1 | 12 pairs | 0.5061 | 0.4684 to 0.5464 |  | reported | folds and bootstrap grouped by recording A (6 groups) |
+| By recording A: G | 12 pairs | 0.02266 | -0.01606 to 0.05962 |  | reported | folds and bootstrap grouped by recording A (6 groups) |
+| By recording A: W2b | 12 pairs | 0.4749 | 0.4482 to 0.5006 |  | reported | folds and bootstrap grouped by recording A (6 groups) |
+| By recording A: W3 | 12 pairs | 0.4972 | 0.4933 to 0.5022 |  | reported | folds and bootstrap grouped by recording A (6 groups) |
+| V4a visible messages found (20 dB) | 12 pairs | 0.8803 | 0.7931 to 0.9394 | 0.5 +- 0.107 | PASS | 322 examples with a message at 20 dB, channel layers off |
 | The examples checked are the examples built | 12 pairs | 4800 examples identical |  | identical | PASS | columns: id, source_pair, start_sample, end_sample, interdrone_present, num_packets, interdrone_msg_types, interdrone_links, msg_snr_db, distance_m, shadow_db, fade_db, rec_a, rec_b, split |
 
 Effect sizes:
 
-W1 0.458 quiet-matched, 0.463 plain; G -0.024; gap structure alone 0.531; W2b 0.565; W3 0.495; planted 0.5 dB 0.981 (G +0.451); visible 0.876 as built, 0.876 at 20 dB; rounding off 1.000; rounding without the code table 0.863.
+W1 0.499 quiet-matched, 0.505 plain; G +0.017; gap structure alone 0.494; W2b 0.499; W3 0.493; planted 0.5 dB 0.983 (G +0.490); visible 0.880 as built, 0.880 at 20 dB; rounding off 1.000; rounding without the code table 0.871.
 
 ## 4. Verdict
 
-**FAIL** (1 of 32 rows not as required)
-
-What changes before the next run: find which feature carries it (as whole_dataset_w1_diagnosis.md) before changing anything
+**PASS**
 
 ## 5. Measured vs assumed
 

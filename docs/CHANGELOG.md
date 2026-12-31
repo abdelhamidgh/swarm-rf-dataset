@@ -1,3 +1,19 @@
+# 2026-12-31 — W2b fix: messages no longer start right after a burst; dataset rebuilt, v3: 8 of 8 PASS (Member 1)
+
+- Cause (whole_dataset_w2b_diagnosis.md): a message blocked by a recorded burst moved to the START of the next gap,
+  0.1 ms after the burst ended, so the windows before messages sat right after bursts. A real swarm radio cannot
+  see the recorded drone's bursts, so this timing was an artefact of our gap rule.
+- `gap_start` setting (`config.py`, `traffic.py`): "first" = as before (the default; traffic bit-identical, checked
+  against the old code for TDMA and CSMA); "random" = such a message starts at a uniformly random point of the next
+  gap where it fits, within its wait limit (TDMA slots and CSMA back-off still apply). `build_final.py` uses
+  "random". Tests: `tests/test_gap_start.py` (9).
+- Final dataset rebuilt at 620b080 (one version per process; one process for all 8 parts ran out of memory in an
+  extra-test audit): all 8 parts labels PASS, audit PASS, check model 54.0% to 59.8%. Same number of messages on air
+  as before (base 246, base_extra_test 325); median wait from ready to on air 2.4 ms (base).
+- Whole-dataset checks v3 rerun with the SAME committed rules (1303184) on the rebuilt dataset: 8 of 8 PASS. W2b on
+  the extra test pairs 0.499 (base) and 0.492 (scenarios), was 0.565 (FAIL) and 0.552; core pairs 0.506 to 0.520.
+  The fix was made after W2b failed, and the reports before it are in git at 5ca24e7.
+
 # 2026-12-30 — Whole-dataset checks v3 on the final dataset: 7 of 8 PASS, W2b FAIL on base_extra_test (Member 1)
 
 - `scripts/check_whole_dataset_v3.py`: v2's checks and code on a `build_final.py` dataset (the build's own config from
