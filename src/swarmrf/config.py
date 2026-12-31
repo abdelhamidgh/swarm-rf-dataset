@@ -38,6 +38,9 @@ class Config:
     traffic_mode: str = "per_gap"    # "per_gap": one message in some gaps (coin flip)
                                      # "simulated": timers, events, ACKs, MAC (traffic spec)
     mac: str = "tdma"                # channel access: "tdma" (slots) | "csma" (listen, back off)
+    gap_start: str = "first"         # a message blocked by a recorded burst waits for a later gap and starts:
+                                     # "first" = at its start, 0.1 ms after the burst (as before) | "random" =
+                                     # anywhere in it where it fits (W2b fix, docs/validation/whole_dataset_w2b_*)
     include_gcs: bool = True         # the GCS (id 255) shares the channel with the drones
     beacon_hz: float = 1.0           # MAVLink heartbeat practice (sourced)
     position_hz: float = 5.0         # PX4 GLOBAL_POSITION_INT, 5 Hz, NORMAL mode (sourced)
@@ -126,6 +129,8 @@ class Config:
 
     def __post_init__(self):
         self._check_phase_b()
+        if self.gap_start not in ("first", "random"):
+            raise ValueError(f"gap_start must be 'first' or 'random', got {self.gap_start!r}")
         if self.all_recordings_split not in ("", "train", "val", "test"):
             raise ValueError("all_recordings_split must be '' (split by split_fracs), 'train', 'val' or "
                              f"'test', got {self.all_recordings_split!r}")

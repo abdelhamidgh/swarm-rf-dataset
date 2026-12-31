@@ -170,7 +170,7 @@ def version_config(version, meas, conv, condition, per_recording=2, all_split=""
     from swarmrf.scenario.presets import apply_scenario
     cfg = Config(background_mode="one_real", snr_mode="floor", msg_snr_db=20.0, freq_shift_ppm=20.0,
                  receiver_flaws_dir=meas, apply_receiver_flaws=True, adc_bits=12, adc_converter_dir=conv,
-                 traffic_mode="simulated", background_condition=condition,
+                 traffic_mode="simulated", gap_start="random", background_condition=condition,
                  max_pairs_per_recording=per_recording, all_recordings_split=all_split, seed=SEED)
     return cfg if version == "base" else apply_scenario(cfg, version)
 

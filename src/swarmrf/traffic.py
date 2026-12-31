@@ -65,6 +65,7 @@ class _Channel:
         self.slot = int(cfg.slot_ms * 1e-3 * fs)
         self.unit = max(1, int(cfg.csma_backoff_us * 1e-6 * fs))
         self.cw = cfg.csma_cw
+        self.gap_start = cfg.gap_start   # "first" | "random": where a message blocked by a burst starts
         self.rng = rng
         self.free_at = 0                 # the channel is busy until this sample
 
@@ -72,7 +73,13 @@ class _Channel:
         return self.nodes[k % len(self.nodes)]
 
     def _fit_in_gaps(self, s, L, limit):
-        """Earliest start >= s with [start, start+L) inside one usable interval."""
+        """Earliest start >= s with [start, start+L) inside one usable interval.
+
+        A message that cannot start at s (a recorded burst is on air, or the rest of the gap is too short)
+        moves to a later gap. gap_start "first": the start of that gap, 0.1 ms after the burst ends (as
+        before). "random": a uniformly random start in that gap where the packet still fits and the wait
+        limit is kept, so messages do not line up with the ends of the recording's bursts (whole-dataset
+        check W2b). A message that can start at s (inside a gap) is never moved."""
         i = int(np.searchsorted(self.starts, s, side="right")) - 1
         i = max(i, 0)
         while i < len(self.iv):
@@ -81,6 +88,9 @@ class _Channel:
             if start > limit:
                 return None
             if start + L <= b:
+                if self.gap_start == "random" and s < a:
+                    hi = min(b - L, limit)
+                    start = a + int(self.rng.integers(0, hi - a + 1))
                 return start
             i += 1
         return None
