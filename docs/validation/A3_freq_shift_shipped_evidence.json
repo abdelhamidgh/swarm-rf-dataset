@@ -1,0 +1,1613 @@
+{
+ "step": "A3 frequency shift, rerun with the shipped pipeline",
+ "commit": "58d69b738fde5082a5df0f3fe4822776937781c8",
+ "uncommitted_changes": false,
+ "seeds": {
+  "main_and_V4": 20270101,
+  "shipped_and_scenarios": 20261229
+ },
+ "config": {
+  "fs_hz": 60000000,
+  "fc_hz": 2437500000.0,
+  "activity_win_ms": 0.2,
+  "activity_k": 5.0,
+  "min_gap_ms": 0.5,
+  "background": "zero",
+  "slot_ms": 2.0,
+  "insert_prob": 0.4,
+  "sps": 20,
+  "rrc_beta": 0.35,
+  "use_real_messages": true,
+  "msg_power": 1.0,
+  "traffic_mode": "simulated",
+  "mac": "tdma",
+  "include_gcs": true,
+  "beacon_hz": 1.0,
+  "position_hz": 5.0,
+  "collision_warning_per_min": 4.0,
+  "task_assign_per_min": 12.0,
+  "timer_jitter": 0.25,
+  "ack_required": [
+   "TASK_ASSIGN",
+   "COLLISION_WARNING"
+  ],
+  "ack_delay_ms": [
+   1.0,
+   5.0
+  ],
+  "ack_timeout_ms": 250.0,
+  "max_retries": 3,
+  "loss_prob": 0.0,
+  "csma_backoff_us": 20.0,
+  "csma_cw": 16,
+  "max_queue_delay_ms": 1000.0,
+  "noise_type": "none",
+  "noise_snr_db": 10.0,
+  "noise_model_path": "",
+  "background_mode": "one_real",
+  "snr_mode": "floor",
+  "msg_snr_db": 20.0,
+  "freq_shift_ppm": 20.0,
+  "apply_receiver_flaws": true,
+  "adc_bits": 12,
+  "adc_full_scale": 1.0,
+  "scenario": "",
+  "background_condition": "clean",
+  "distance_model": "off",
+  "ref_distance_m": 100.0,
+  "ref_altitude_m": 60.0,
+  "drone_altitude_m": [
+   30.0,
+   120.0
+  ],
+  "drone_horizontal_m": [
+   50.0,
+   500.0
+  ],
+  "rx_height_m": 1.5,
+  "shadow_sigma_db": 0.0,
+  "shadow_model": "fixed",
+  "shadow_decorr_s": 0.0,
+  "fading": "off",
+  "rician_k_db": 10.0,
+  "echoes": "off",
+  "echo_delay_spread_ns": 30.0,
+  "extra_noise_db": 0.0,
+  "extra_noise_type": "fitted",
+  "loss_model": "off",
+  "a2a_tx_power_dbm": 16.0,
+  "a2a_noise_figure_db": 8.0,
+  "a2a_ple": 2.0,
+  "gcs_position_m": [
+   20.0,
+   0.0,
+   1.5
+  ],
+  "example_ms": 5.0,
+  "split_fracs": [
+   0.6,
+   0.2,
+   0.2
+  ],
+  "allow_same_drone_pairs": false,
+  "max_pairs_per_recording": 0,
+  "all_recordings_split": "",
+  "min_packet_overlap": 0.5,
+  "min_active_frac": 0.02,
+  "seed": 20270101
+ },
+ "versions": {
+  "python": "3.14.6",
+  "numpy": "2.5.5",
+  "scipy": "1.18.1"
+ },
+ "recordings": [
+  "AIR_0010_00",
+  "AIR_0010_01",
+  "DIS_0010_00",
+  "DIS_0010_01",
+  "INS_0010_02",
+  "INS_0010_03",
+  "MIN_0010_00",
+  "MIN_0010_01",
+  "MA1_0010_00",
+  "MA1_0010_01",
+  "MAV_0010_00",
+  "MAV_0010_01"
+ ],
+ "builds": {
+  "main": {
+   "pairs": 27,
+   "S1": {
+    "pass": true,
+    "messages": 721,
+    "share_within_200_hz": 1.0,
+    "median_hz": 0.6388830040814355,
+    "p95_hz": 2.6707596504602407,
+    "max_hz": 7.76119168526202,
+    "per_background_recording": {
+     "AIR_0010_00": {
+      "messages": 164,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.49734763670130633,
+      "p95_hz": 1.304805870887139,
+      "max_hz": 1.8699914307189829,
+      "judged": true
+     },
+     "AIR_0010_01": {
+      "messages": 156,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.47441756137595803,
+      "p95_hz": 1.402934106959492,
+      "max_hz": 1.9003165248814184,
+      "judged": true
+     },
+     "DIS_0010_00": {
+      "messages": 105,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.5000081464331743,
+      "p95_hz": 1.3833791325458151,
+      "max_hz": 1.4669941993970497,
+      "judged": true
+     },
+     "DIS_0010_01": {
+      "messages": 107,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.556270845423569,
+      "p95_hz": 1.4777992825322135,
+      "max_hz": 2.5280070196336055,
+      "judged": true
+     },
+     "INS_0010_02": {
+      "messages": 27,
+      "share_within_200_hz": 1.0,
+      "median_hz": 1.2351722836538102,
+      "p95_hz": 3.596481169146227,
+      "max_hz": 3.807037121761823,
+      "judged": false
+     },
+     "INS_0010_03": {
+      "messages": 28,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.9564180281395238,
+      "p95_hz": 2.7589425465945165,
+      "max_hz": 3.540736274808296,
+      "judged": false
+     },
+     "MA1_0010_00": {
+      "messages": 52,
+      "share_within_200_hz": 1.0,
+      "median_hz": 1.1432541530921299,
+      "p95_hz": 3.1503011112145023,
+      "max_hz": 3.7304615166322037,
+      "judged": true
+     },
+     "MIN_0010_00": {
+      "messages": 82,
+      "share_within_200_hz": 1.0,
+      "median_hz": 1.9800554003832076,
+      "p95_hz": 4.777075364954726,
+      "max_hz": 7.76119168526202,
+      "judged": true
+     }
+    }
+   },
+   "S2": {
+    "pass": true,
+    "messages": 633,
+    "share_within_200_hz": 1.0,
+    "median_hz": 5.2501825704912335,
+    "p95_hz": 16.21995470627298,
+    "max_hz": 28.22946894270717,
+    "excluded": {
+     "burst": 0,
+     "band_on": 51,
+     "band_unknown": 37
+    },
+    "december_rule_bursts_only_reported": {
+     "messages": 721,
+     "share_within_200_hz": 1.0,
+     "median_hz": 5.318835533660604,
+     "p95_hz": 16.410640099195007,
+     "max_hz": 29.42829718883877
+    }
+   },
+   "S3": {
+    "pass": true,
+    "messages": 721,
+    "share_within_0.05_rad": 1.0,
+    "median_rad": 0.008248961961244916,
+    "p95_rad": 0.011132614488929438,
+    "max_rad": 0.013048980719107452,
+    "ks_statistic": 0.02888031285535686,
+    "ks_p": 0.5743597857977643
+   },
+   "S4": {
+    "pass": true,
+    "one_offset_per_sender": true,
+    "spread_is_uniform": true,
+    "offset_draws": 81,
+    "offset_ppm_min_max": [
+     -19.925683583931587,
+     19.993523187398733
+    ],
+    "ks_statistic": 0.10531036303511576,
+    "ks_p": 0.3082490139747438
+   },
+   "reported": {
+    "per_background_recording": {
+     "AIR_0010_00": {
+      "messages": 164,
+      "blocks": 18,
+      "median_error_hz_95": [
+       0.4201480277952214,
+       0.6391961992630968
+      ],
+      "median_phase_error_rad_95": [
+       0.007352767814989636,
+       0.0076767385831558645
+      ],
+      "mean_phase_turn_rad": 0.007544638346212878,
+      "predicted_phase_turn_rad": 0.00758210906444587
+     },
+     "AIR_0010_01": {
+      "messages": 156,
+      "blocks": 18,
+      "median_error_hz_95": [
+       0.41085460830436205,
+       0.5956679603582528
+      ],
+      "median_phase_error_rad_95": [
+       0.007407795808504603,
+       0.007691940882701089
+      ],
+      "mean_phase_turn_rad": 0.0075645980088632925,
+      "predicted_phase_turn_rad": 0.00758210906444587
+     },
+     "DIS_0010_00": {
+      "messages": 105,
+      "blocks": 12,
+      "median_error_hz_95": [
+       0.4423726581262599,
+       0.7001215383083945
+      ],
+      "median_phase_error_rad_95": [
+       0.008579894411389066,
+       0.0089762101546628
+      ],
+      "mean_phase_turn_rad": 0.00889553547774453,
+      "predicted_phase_turn_rad": 0.009021946260054559
+     },
+     "DIS_0010_01": {
+      "messages": 107,
+      "blocks": 12,
+      "median_error_hz_95": [
+       0.47900048403971596,
+       0.713693401110504
+      ],
+      "median_phase_error_rad_95": [
+       0.01056992810300032,
+       0.010687223037319789
+      ],
+      "mean_phase_turn_rad": 0.01061826382910899,
+      "predicted_phase_turn_rad": 0.01055563003747792
+     },
+     "INS_0010_02": {
+      "messages": 27,
+      "blocks": 3,
+      "median_error_hz_95": [
+       0.8703246926161228,
+       1.7423745814298854
+      ],
+      "median_phase_error_rad_95": [
+       0.00873806093021503,
+       0.009872910341735916
+      ],
+      "mean_phase_turn_rad": 0.009816786357000284,
+      "predicted_phase_turn_rad": 0.009622794849206674
+     },
+     "INS_0010_03": {
+      "messages": 28,
+      "blocks": 3,
+      "median_error_hz_95": [
+       0.29746087744206307,
+       3.198213225703512
+      ],
+      "median_phase_error_rad_95": [
+       0.008733224316273547,
+       0.009955765402797523
+      ],
+      "mean_phase_turn_rad": 0.00984407717360894,
+      "predicted_phase_turn_rad": 0.010073426859210591
+     },
+     "MA1_0010_00": {
+      "messages": 52,
+      "blocks": 6,
+      "median_error_hz_95": [
+       0.8438611866768042,
+       1.4065480119752465
+      ],
+      "median_phase_error_rad_95": [
+       0.007704224876165301,
+       0.008648359093624776
+      ],
+      "mean_phase_turn_rad": 0.007967149623795855,
+      "predicted_phase_turn_rad": 0.007994527152925654
+     },
+     "MIN_0010_00": {
+      "messages": 82,
+      "blocks": 9,
+      "median_error_hz_95": [
+       1.389856153459732,
+       2.219557284763141
+      ],
+      "median_phase_error_rad_95": [
+       0.007916831685030113,
+       0.008772734461548271
+      ],
+      "mean_phase_turn_rad": 0.008412175125459375,
+      "predicted_phase_turn_rad": 0.00851956936647729
+     }
+    },
+    "snr_db_min_median_max": [
+     20.0,
+     20.0,
+     20.0
+    ],
+    "start_phase_as_received": {
+     "messages": 633,
+     "share_within_0.05_rad": 1.0,
+     "median_rad": 0.008253623673131955,
+     "p95_rad": 0.011663293215061543,
+     "max_rad": 0.014713870753553016
+    }
+   }
+  },
+  "shipped": {
+   "pairs": 9,
+   "S1": {
+    "pass": true,
+    "messages": 246,
+    "share_within_200_hz": 1.0,
+    "median_hz": 0.6211501683283132,
+    "p95_hz": 2.321615214871599,
+    "max_hz": 6.392131939772298,
+    "per_background_recording": {
+     "AIR_0010_00": {
+      "messages": 56,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.44361868888154277,
+      "p95_hz": 1.4325429273235386,
+      "max_hz": 1.9250229351946473,
+      "judged": true
+     },
+     "AIR_0010_01": {
+      "messages": 57,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.4750289510093353,
+      "p95_hz": 1.6497516300123605,
+      "max_hz": 1.8557814711375613,
+      "judged": true
+     },
+     "DIS_0010_00": {
+      "messages": 27,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.5870376539096469,
+      "p95_hz": 1.1728396738035372,
+      "max_hz": 1.4543289676694258,
+      "judged": false
+     },
+     "DIS_0010_01": {
+      "messages": 51,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.7855800476609147,
+      "p95_hz": 1.848698190632149,
+      "max_hz": 3.046201408640627,
+      "judged": true
+     },
+     "INS_0010_02": {
+      "messages": 28,
+      "share_within_200_hz": 1.0,
+      "median_hz": 1.2208047222047753,
+      "p95_hz": 4.730641322535846,
+      "max_hz": 5.603218315049162,
+      "judged": false
+     },
+     "MA1_0010_01": {
+      "messages": 27,
+      "share_within_200_hz": 1.0,
+      "median_hz": 1.3655915481758711,
+      "p95_hz": 3.934887026592241,
+      "max_hz": 6.392131939772298,
+      "judged": false
+     }
+    }
+   },
+   "S2": {
+    "pass": true,
+    "messages": 220,
+    "share_within_200_hz": 1.0,
+    "median_hz": 4.917597859465332,
+    "p95_hz": 15.661763539370392,
+    "max_hz": 28.362962756102206,
+    "excluded": {
+     "burst": 0,
+     "band_on": 23,
+     "band_unknown": 3
+    },
+    "december_rule_bursts_only_reported": {
+     "messages": 246,
+     "share_within_200_hz": 1.0,
+     "median_hz": 5.04599980526109,
+     "p95_hz": 15.813176285292684,
+     "max_hz": 28.362962756102206
+    }
+   },
+   "S3": {
+    "pass": true,
+    "messages": 246,
+    "share_within_0.05_rad": 1.0,
+    "median_rad": 0.00819285595836641,
+    "p95_rad": 0.011838932734998538,
+    "max_rad": 0.01355018452033743,
+    "ks_statistic": 0.03917441358510737,
+    "ks_p": 0.8300587803445942
+   },
+   "S4": {
+    "pass": true,
+    "one_offset_per_sender": true,
+    "spread_is_uniform": true,
+    "offset_draws": 27,
+    "offset_ppm_min_max": [
+     -15.315085504944168,
+     19.47175509340842
+    ],
+    "ks_statistic": 0.1171228623763958,
+    "ks_p": 0.8116057551693692
+   },
+   "reported": {
+    "per_background_recording": {
+     "AIR_0010_00": {
+      "messages": 56,
+      "blocks": 6,
+      "median_error_hz_95": [
+       0.27084663447499224,
+       0.6230065306008328
+      ],
+      "median_phase_error_rad_95": [
+       0.007369334174080144,
+       0.007639330267297484
+      ],
+      "mean_phase_turn_rad": 0.007498462934317489,
+      "predicted_phase_turn_rad": 0.00758210906444587
+     },
+     "AIR_0010_01": {
+      "messages": 57,
+      "blocks": 6,
+      "median_error_hz_95": [
+       0.22989848506404087,
+       0.7449474176755757
+      ],
+      "median_phase_error_rad_95": [
+       0.007219553280982449,
+       0.007769825162232702
+      ],
+      "mean_phase_turn_rad": 0.007546398829915083,
+      "predicted_phase_turn_rad": 0.00758210906444587
+     },
+     "DIS_0010_00": {
+      "messages": 27,
+      "blocks": 3,
+      "median_error_hz_95": [
+       0.4680575422135007,
+       0.7573817334487103
+      ],
+      "median_phase_error_rad_95": [
+       0.008809619805490132,
+       0.009247158637731633
+      ],
+      "mean_phase_turn_rad": 0.009040116213200578,
+      "predicted_phase_turn_rad": 0.009021946260054559
+     },
+     "DIS_0010_01": {
+      "messages": 51,
+      "blocks": 6,
+      "median_error_hz_95": [
+       0.38167722715888885,
+       1.4057560025803468
+      ],
+      "median_phase_error_rad_95": [
+       0.010425273224452148,
+       0.011105455569955925
+      ],
+      "mean_phase_turn_rad": 0.010695366907551202,
+      "predicted_phase_turn_rad": 0.01055563003747792
+     },
+     "INS_0010_02": {
+      "messages": 28,
+      "blocks": 3,
+      "median_error_hz_95": [
+       0.7223663796576147,
+       1.3653178485837998
+      ],
+      "median_phase_error_rad_95": [
+       0.009216882692748906,
+       0.01066305842445961
+      ],
+      "mean_phase_turn_rad": 0.009880081177620494,
+      "predicted_phase_turn_rad": 0.009622794849206674
+     },
+     "MA1_0010_01": {
+      "messages": 27,
+      "blocks": 3,
+      "median_error_hz_95": [
+       0.7951963654500105,
+       1.5032039695624917
+      ],
+      "median_phase_error_rad_95": [
+       0.006598370171161562,
+       0.007818639820974749
+      ],
+      "mean_phase_turn_rad": 0.007581518048685424,
+      "predicted_phase_turn_rad": 0.007443829259755816
+     }
+    },
+    "snr_db_min_median_max": [
+     20.0,
+     20.0,
+     20.0
+    ],
+    "start_phase_as_received": {
+     "messages": 220,
+     "share_within_0.05_rad": 1.0,
+     "median_rad": 0.008182535449661434,
+     "p95_rad": 0.012029760907774075,
+     "max_rad": 0.014144126370851053
+    }
+   }
+  },
+  "countryside": {
+   "pairs": 9,
+   "S1": {
+    "pass": true,
+    "messages": 246,
+    "share_within_200_hz": 1.0,
+    "median_hz": 1.7525851040818452,
+    "p95_hz": 7.256252938613898,
+    "max_hz": 19.655285958739114,
+    "per_background_recording": {
+     "AIR_0010_00": {
+      "messages": 56,
+      "share_within_200_hz": 1.0,
+      "median_hz": 1.4642434958896047,
+      "p95_hz": 5.3913417079374995,
+      "max_hz": 10.977136768520722,
+      "judged": true
+     },
+     "AIR_0010_01": {
+      "messages": 57,
+      "share_within_200_hz": 1.0,
+      "median_hz": 1.840198426216375,
+      "p95_hz": 4.8707827432623105,
+      "max_hz": 15.80466737185634,
+      "judged": true
+     },
+     "DIS_0010_00": {
+      "messages": 27,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.6191498048083304,
+      "p95_hz": 3.098572941735437,
+      "max_hz": 5.3327282838727115,
+      "judged": false
+     },
+     "DIS_0010_01": {
+      "messages": 51,
+      "share_within_200_hz": 1.0,
+      "median_hz": 2.006700817941237,
+      "p95_hz": 6.306574202151296,
+      "max_hz": 9.521417638594357,
+      "judged": true
+     },
+     "INS_0010_02": {
+      "messages": 28,
+      "share_within_200_hz": 1.0,
+      "median_hz": 1.4167867805390415,
+      "p95_hz": 7.017454816078133,
+      "max_hz": 10.000611028430285,
+      "judged": false
+     },
+     "MA1_0010_01": {
+      "messages": 27,
+      "share_within_200_hz": 1.0,
+      "median_hz": 3.831295353715177,
+      "p95_hz": 14.391911155707927,
+      "max_hz": 19.655285958739114,
+      "judged": false
+     }
+    }
+   },
+   "S4_one_offset_only": {
+    "pass": true,
+    "spread_reported": {
+     "pass": true,
+     "one_offset_per_sender": true,
+     "spread_is_uniform": true,
+     "offset_draws": 27,
+     "offset_ppm_min_max": [
+      -15.31512685252966,
+      19.47198179625221
+     ],
+     "ks_statistic": 0.1171218286867585,
+     "ks_p": 0.8116138829209134
+    }
+   },
+   "reported": {
+    "S2": {
+     "pass": true,
+     "messages": 220,
+     "share_within_200_hz": 1.0,
+     "median_hz": 9.295933627791555,
+     "p95_hz": 39.5319866016927,
+     "max_hz": 128.5877746550941,
+     "excluded": {
+      "burst": 0,
+      "band_on": 23,
+      "band_unknown": 3
+     },
+     "december_rule_bursts_only_reported": {
+      "messages": 246,
+      "share_within_200_hz": 1.0,
+      "median_hz": 9.301570987158811,
+      "p95_hz": 38.886804930104745,
+      "max_hz": 128.5877746550941
+     }
+    },
+    "S3": {
+     "pass": false,
+     "messages": 246,
+     "share_within_0.05_rad": 0.008130081300813009,
+     "median_rad": 1.605701367981781,
+     "p95_rad": 3.019931800775612,
+     "max_rad": 3.140989609574816,
+     "ks_statistic": 0.051262582094208975,
+     "ks_p": 0.5208894410667093
+    },
+    "per_background_recording": {
+     "AIR_0010_00": {
+      "messages": 56,
+      "blocks": 6,
+      "median_error_hz_95": [
+       0.7471372829932079,
+       2.5654303753647127
+      ],
+      "median_phase_error_rad_95": [
+       2.0036985653793122,
+       2.360993415451806
+      ],
+      "mean_phase_turn_rad": 2.823976265838176,
+      "predicted_phase_turn_rad": 0.00758210906444587
+     },
+     "AIR_0010_01": {
+      "messages": 57,
+      "blocks": 6,
+      "median_error_hz_95": [
+       0.9603897228516871,
+       2.6234935175634746
+      ],
+      "median_phase_error_rad_95": [
+       1.1377104727749865,
+       2.295160523559908
+      ],
+      "mean_phase_turn_rad": 2.706745440471707,
+      "predicted_phase_turn_rad": 0.00758210906444587
+     },
+     "DIS_0010_00": {
+      "messages": 27,
+      "blocks": 3,
+      "median_error_hz_95": [
+       0.618166409269179,
+       2.872527755542251
+      ],
+      "median_phase_error_rad_95": [
+       1.1121204827821791,
+       1.8410788080062293
+      ],
+      "mean_phase_turn_rad": -1.532710034540316,
+      "predicted_phase_turn_rad": 0.009021946260054559
+     },
+     "DIS_0010_01": {
+      "messages": 51,
+      "blocks": 6,
+      "median_error_hz_95": [
+       1.4948025671865253,
+       2.6617507059518175
+      ],
+      "median_phase_error_rad_95": [
+       1.20697175129527,
+       1.9769973464626707
+      ],
+      "mean_phase_turn_rad": 0.5395510600559738,
+      "predicted_phase_turn_rad": 0.01055563003747792
+     },
+     "INS_0010_02": {
+      "messages": 28,
+      "blocks": 3,
+      "median_error_hz_95": [
+       0.5884572234572261,
+       1.9135791589342261
+      ],
+      "median_phase_error_rad_95": [
+       0.9220363702590297,
+       2.5086211593287557
+      ],
+      "mean_phase_turn_rad": 2.322610004596734,
+      "predicted_phase_turn_rad": 0.009622794849206674
+     },
+     "MA1_0010_01": {
+      "messages": 27,
+      "blocks": 3,
+      "median_error_hz_95": [
+       1.3971695664131403,
+       5.767819414991209
+      ],
+      "median_phase_error_rad_95": [
+       1.2610282666122647,
+       1.7624477307399187
+      ],
+      "mean_phase_turn_rad": 1.8865730839083044,
+      "predicted_phase_turn_rad": 0.007443829259755816
+     }
+    },
+    "snr_db_min_median_max": [
+     1.4061459088422126,
+     10.602624921628891,
+     39.718491330561605
+    ],
+    "start_phase_as_received": {
+     "messages": 220,
+     "share_within_0.05_rad": 0.00909090909090909,
+     "median_rad": 1.6047747184826366,
+     "p95_rad": 2.9994218529263983,
+     "max_rad": 3.130134908760199
+    }
+   }
+  },
+  "city": {
+   "pairs": 9,
+   "S1": {
+    "pass": true,
+    "messages": 246,
+    "share_within_200_hz": 1.0,
+    "median_hz": 3.969329062878387,
+    "p95_hz": 17.27612319301045,
+    "max_hz": 51.537066784010676,
+    "per_background_recording": {
+     "AIR_0010_00": {
+      "messages": 56,
+      "share_within_200_hz": 1.0,
+      "median_hz": 4.331844020756762,
+      "p95_hz": 13.841891796874279,
+      "max_hz": 21.648573594353365,
+      "judged": true
+     },
+     "AIR_0010_01": {
+      "messages": 57,
+      "share_within_200_hz": 1.0,
+      "median_hz": 3.804166072512089,
+      "p95_hz": 15.80977143116961,
+      "max_hz": 51.537066784010676,
+      "judged": true
+     },
+     "DIS_0010_00": {
+      "messages": 27,
+      "share_within_200_hz": 1.0,
+      "median_hz": 1.7928758604757604,
+      "p95_hz": 9.641956797914824,
+      "max_hz": 10.87115916062612,
+      "judged": false
+     },
+     "DIS_0010_01": {
+      "messages": 51,
+      "share_within_200_hz": 1.0,
+      "median_hz": 3.9741993432908203,
+      "p95_hz": 16.328945730580017,
+      "max_hz": 21.08847314635932,
+      "judged": true
+     },
+     "INS_0010_02": {
+      "messages": 28,
+      "share_within_200_hz": 1.0,
+      "median_hz": 3.468210127843122,
+      "p95_hz": 16.421657452852923,
+      "max_hz": 17.913713482681487,
+      "judged": false
+     },
+     "MA1_0010_01": {
+      "messages": 27,
+      "share_within_200_hz": 1.0,
+      "median_hz": 7.451461953974103,
+      "p95_hz": 29.01642776727694,
+      "max_hz": 40.484045957459784,
+      "judged": false
+     }
+    }
+   },
+   "S4_one_offset_only": {
+    "pass": true,
+    "spread_reported": {
+     "pass": true,
+     "one_offset_per_sender": true,
+     "spread_is_uniform": true,
+     "offset_draws": 27,
+     "offset_ppm_min_max": [
+      -15.314617463261483,
+      19.47104310326745
+     ],
+     "ks_statistic": 0.11713456341846293,
+     "ks_p": 0.8115137434018536
+    }
+   },
+   "reported": {
+    "S2": {
+     "pass": true,
+     "messages": 220,
+     "share_within_200_hz": 0.9954545454545455,
+     "median_hz": 12.352288068850612,
+     "p95_hz": 64.81652336173569,
+     "max_hz": 223.61631374377248,
+     "excluded": {
+      "burst": 0,
+      "band_on": 23,
+      "band_unknown": 3
+     },
+     "december_rule_bursts_only_reported": {
+      "messages": 246,
+      "share_within_200_hz": 0.9959349593495935,
+      "median_hz": 12.105142491790502,
+      "p95_hz": 63.3983599210751,
+      "max_hz": 223.61631374377248
+     }
+    },
+    "S3": {
+     "pass": false,
+     "messages": 246,
+     "share_within_0.05_rad": 0.016260162601626018,
+     "median_rad": 1.6490752393349015,
+     "p95_rad": 3.0111976056175926,
+     "max_rad": 3.1150474307049882,
+     "ks_statistic": 0.05045545836784521,
+     "ks_p": 0.5413180124483148
+    },
+    "per_background_recording": {
+     "AIR_0010_00": {
+      "messages": 56,
+      "blocks": 6,
+      "median_error_hz_95": [
+       2.384323847003543,
+       7.859166414218635
+      ],
+      "median_phase_error_rad_95": [
+       1.918432255618609,
+       2.5214163152420883
+      ],
+      "mean_phase_turn_rad": 2.7474263400743464,
+      "predicted_phase_turn_rad": 0.00758210906444587
+     },
+     "AIR_0010_01": {
+      "messages": 57,
+      "blocks": 6,
+      "median_error_hz_95": [
+       2.6243770993241924,
+       4.512975997240574
+      ],
+      "median_phase_error_rad_95": [
+       1.1706237731225086,
+       2.2192025396305763
+      ],
+      "mean_phase_turn_rad": 2.6631418500633153,
+      "predicted_phase_turn_rad": 0.00758210906444587
+     },
+     "DIS_0010_00": {
+      "messages": 27,
+      "blocks": 3,
+      "median_error_hz_95": [
+       1.746462942501239,
+       5.606692034441949
+      ],
+      "median_phase_error_rad_95": [
+       1.0903156635391074,
+       1.7792429064162603
+      ],
+      "mean_phase_turn_rad": -1.6036378242528706,
+      "predicted_phase_turn_rad": 0.009021946260054559
+     },
+     "DIS_0010_01": {
+      "messages": 51,
+      "blocks": 6,
+      "median_error_hz_95": [
+       2.8553288311895813,
+       5.4731312834458095
+      ],
+      "median_phase_error_rad_95": [
+       1.2023527885500627,
+       1.9869100878071202
+      ],
+      "mean_phase_turn_rad": 0.42823751799368814,
+      "predicted_phase_turn_rad": 0.01055563003747792
+     },
+     "INS_0010_02": {
+      "messages": 28,
+      "blocks": 3,
+      "median_error_hz_95": [
+       1.8981268391071353,
+       9.040602002018204
+      ],
+      "median_phase_error_rad_95": [
+       0.8064787101813324,
+       2.5231779859351926
+      ],
+      "mean_phase_turn_rad": 2.2422280465641378,
+      "predicted_phase_turn_rad": 0.009622794849206674
+     },
+     "MA1_0010_01": {
+      "messages": 27,
+      "blocks": 3,
+      "median_error_hz_95": [
+       0.8485785109169228,
+       8.822250199637892
+      ],
+      "median_phase_error_rad_95": [
+       1.3097238304563013,
+       1.9441051568986973
+      ],
+      "mean_phase_turn_rad": 1.8947942399252817,
+      "predicted_phase_turn_rad": 0.007443829259755816
+     }
+    },
+    "snr_db_min_median_max": [
+     -1.879657410391367,
+     8.568516281299281,
+     39.800254111378784
+    ],
+    "start_phase_as_received": {
+     "messages": 220,
+     "share_within_0.05_rad": 0.01818181818181818,
+     "median_rad": 1.6497691809302175,
+     "p95_rad": 2.9921353843617555,
+     "max_rad": 3.1031431658366406
+    }
+   }
+  },
+  "open_field": {
+   "pairs": 9,
+   "S1": {
+    "pass": true,
+    "messages": 246,
+    "share_within_200_hz": 1.0,
+    "median_hz": 0.7606530923876562,
+    "p95_hz": 5.027282743840033,
+    "max_hz": 9.752584198597106,
+    "per_background_recording": {
+     "AIR_0010_00": {
+      "messages": 56,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.44287247774991556,
+      "p95_hz": 1.811618014573014,
+      "max_hz": 9.752584198597106,
+      "judged": true
+     },
+     "AIR_0010_01": {
+      "messages": 57,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.5688911844154063,
+      "p95_hz": 2.0318799194666997,
+      "max_hz": 3.3139683112349303,
+      "judged": true
+     },
+     "DIS_0010_00": {
+      "messages": 27,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.7427650822646683,
+      "p95_hz": 1.2239618342930043,
+      "max_hz": 1.4155410924922762,
+      "judged": false
+     },
+     "DIS_0010_01": {
+      "messages": 51,
+      "share_within_200_hz": 1.0,
+      "median_hz": 1.0185566460986593,
+      "p95_hz": 4.11806746644379,
+      "max_hz": 6.379409665638377,
+      "judged": true
+     },
+     "INS_0010_02": {
+      "messages": 28,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.7884407593919605,
+      "p95_hz": 4.86109990955956,
+      "max_hz": 5.435013809550583,
+      "judged": false
+     },
+     "MA1_0010_01": {
+      "messages": 27,
+      "share_within_200_hz": 1.0,
+      "median_hz": 3.0344843746115657,
+      "p95_hz": 7.420855345738164,
+      "max_hz": 9.210116834950895,
+      "judged": false
+     }
+    }
+   },
+   "S4_one_offset_only": {
+    "pass": true,
+    "spread_reported": {
+     "pass": true,
+     "one_offset_per_sender": true,
+     "spread_is_uniform": true,
+     "offset_draws": 27,
+     "offset_ppm_min_max": [
+      -15.315184191839121,
+      19.47197598286677
+     ],
+     "ks_statistic": 0.11712039520402198,
+     "ks_p": 0.8116251539935297
+    }
+   },
+   "reported": {
+    "S2": {
+     "pass": true,
+     "messages": 220,
+     "share_within_200_hz": 1.0,
+     "median_hz": 6.536677379581306,
+     "p95_hz": 17.56221748717704,
+     "max_hz": 28.569057379219885,
+     "excluded": {
+      "burst": 0,
+      "band_on": 23,
+      "band_unknown": 3
+     },
+     "december_rule_bursts_only_reported": {
+      "messages": 246,
+      "share_within_200_hz": 1.0,
+      "median_hz": 6.536677379581306,
+      "p95_hz": 18.8506817235193,
+      "max_hz": 28.569057379219885
+     }
+    },
+    "S3": {
+     "pass": true,
+     "messages": 246,
+     "share_within_0.05_rad": 1.0,
+     "median_rad": 0.00833333301483854,
+     "p95_rad": 0.012033123028405224,
+     "max_rad": 0.01562042880690351,
+     "ks_statistic": 0.03886397406686648,
+     "ks_p": 0.8370627377314797
+    },
+    "per_background_recording": {
+     "AIR_0010_00": {
+      "messages": 56,
+      "blocks": 6,
+      "median_error_hz_95": [
+       0.35131222385098226,
+       0.9035349285469865
+      ],
+      "median_phase_error_rad_95": [
+       0.00729281272778628,
+       0.007533665173008042
+      ],
+      "mean_phase_turn_rad": 0.0074774273500624825,
+      "predicted_phase_turn_rad": 0.00758210906444587
+     },
+     "AIR_0010_01": {
+      "messages": 57,
+      "blocks": 6,
+      "median_error_hz_95": [
+       0.3829864687177178,
+       0.840527247863065
+      ],
+      "median_phase_error_rad_95": [
+       0.007278695465278151,
+       0.0076230707421192315
+      ],
+      "mean_phase_turn_rad": 0.007637445899583542,
+      "predicted_phase_turn_rad": 0.00758210906444587
+     },
+     "DIS_0010_00": {
+      "messages": 27,
+      "blocks": 3,
+      "median_error_hz_95": [
+       0.5644399276297918,
+       0.8350596446143754
+      ],
+      "median_phase_error_rad_95": [
+       0.007773354846152835,
+       0.009228478914340988
+      ],
+      "mean_phase_turn_rad": 0.008952819268829751,
+      "predicted_phase_turn_rad": 0.009021946260054559
+     },
+     "DIS_0010_01": {
+      "messages": 51,
+      "blocks": 6,
+      "median_error_hz_95": [
+       0.6474278543591936,
+       1.5606155463879077
+      ],
+      "median_phase_error_rad_95": [
+       0.010350644174517143,
+       0.011019698213140972
+      ],
+      "mean_phase_turn_rad": 0.010629419593273124,
+      "predicted_phase_turn_rad": 0.01055563003747792
+     },
+     "INS_0010_02": {
+      "messages": 28,
+      "blocks": 3,
+      "median_error_hz_95": [
+       0.7290341219359107,
+       0.8720180426898878
+      ],
+      "median_phase_error_rad_95": [
+       0.009244822628395112,
+       0.010141793668809098
+      ],
+      "mean_phase_turn_rad": 0.009822132232698191,
+      "predicted_phase_turn_rad": 0.009622794849206674
+     },
+     "MA1_0010_01": {
+      "messages": 27,
+      "blocks": 3,
+      "median_error_hz_95": [
+       0.24106150547413563,
+       3.8788543104783457
+      ],
+      "median_phase_error_rad_95": [
+       0.00589902969583167,
+       0.008427423309762538
+      ],
+      "mean_phase_turn_rad": 0.0073390347789361885,
+      "predicted_phase_turn_rad": 0.007443829259755816
+     }
+    },
+    "snr_db_min_median_max": [
+     8.451444593798028,
+     14.718026524211396,
+     38.39640883774334
+    ],
+    "start_phase_as_received": {
+     "messages": 220,
+     "share_within_0.05_rad": 1.0,
+     "median_rad": 0.007976066840633983,
+     "p95_rad": 0.013978048337133857,
+     "max_rad": 0.02110948656407796
+    }
+   }
+  }
+ },
+ "V4": {
+  "pass": true,
+  "versions": {
+   "a_step_off": {
+    "S1": {
+     "pass": true,
+     "messages": 266,
+     "share_within_200_hz": 1.0,
+     "median_hz": 0.4715409701183815,
+     "p95_hz": 2.7786538854488647,
+     "max_hz": 4.873829425522953,
+     "per_background_recording": {
+      "AIR_0010_00": {
+       "messages": 54,
+       "share_within_200_hz": 1.0,
+       "median_hz": 0.31664835985048334,
+       "p95_hz": 0.73828288334498,
+       "max_hz": 1.084981301489307,
+       "judged": true
+      },
+      "AIR_0010_01": {
+       "messages": 50,
+       "share_within_200_hz": 1.0,
+       "median_hz": 0.28538491941594324,
+       "p95_hz": 0.8530250141340769,
+       "max_hz": 1.169475562286015,
+       "judged": true
+      },
+      "DIS_0010_01": {
+       "messages": 52,
+       "share_within_200_hz": 1.0,
+       "median_hz": 0.27106866736503044,
+       "p95_hz": 0.8142205435962092,
+       "max_hz": 1.0227209499512162,
+       "judged": true
+      },
+      "INS_0010_02": {
+       "messages": 27,
+       "share_within_200_hz": 1.0,
+       "median_hz": 1.16727312910091,
+       "p95_hz": 3.082727975247303,
+       "max_hz": 4.873829425522953,
+       "judged": false
+      },
+      "INS_0010_03": {
+       "messages": 28,
+       "share_within_200_hz": 1.0,
+       "median_hz": 0.8058352890133231,
+       "p95_hz": 3.916929944725664,
+       "max_hz": 4.866181350457544,
+       "judged": false
+      },
+      "MIN_0010_00": {
+       "messages": 55,
+       "share_within_200_hz": 1.0,
+       "median_hz": 1.3053631717837302,
+       "p95_hz": 3.0352674123240275,
+       "max_hz": 3.3705815908979395,
+       "judged": true
+      }
+     }
+    },
+    "S4": {
+     "pass": false,
+     "one_offset_per_sender": true,
+     "spread_is_uniform": false,
+     "offset_draws": 30,
+     "offset_ppm_min_max": [
+      -0.0008338715950290367,
+      0.0005761237489988132
+     ],
+     "ks_statistic": 0.499985596906275,
+     "ks_p": 1.8485574528490578e-07
+    },
+    "caught": true
+   },
+   "b_sign_flipped": {
+    "S1": {
+     "pass": false,
+     "messages": 266,
+     "share_within_200_hz": 0.0,
+     "median_hz": 50343.99105264652,
+     "p95_hz": 90073.76968557244,
+     "max_hz": 96619.13572851062,
+     "per_background_recording": {
+      "AIR_0010_00": {
+       "messages": 54,
+       "share_within_200_hz": 0.0,
+       "median_hz": 82215.84864870126,
+       "p95_hz": 86379.90701052111,
+       "max_hz": 90074.08196610582,
+       "judged": true
+      },
+      "AIR_0010_01": {
+       "messages": 50,
+       "share_within_200_hz": 0.0,
+       "median_hz": 38548.713925938384,
+       "p95_hz": 89628.72350485274,
+       "max_hz": 89629.04944903785,
+       "judged": true
+      },
+      "DIS_0010_01": {
+       "messages": 52,
+       "share_within_200_hz": 0.0,
+       "median_hz": 50345.39324381125,
+       "p95_hz": 85385.68856415008,
+       "max_hz": 85387.4719888233,
+       "judged": true
+      },
+      "INS_0010_02": {
+       "messages": 27,
+       "share_within_200_hz": 0.0,
+       "median_hz": 78570.05260886287,
+       "p95_hz": 96618.55310869828,
+       "max_hz": 96619.13572851062,
+       "judged": false
+      },
+      "INS_0010_03": {
+       "messages": 28,
+       "share_within_200_hz": 0.0,
+       "median_hz": 57619.68840223606,
+       "p95_hz": 63974.57197828608,
+       "max_hz": 67399.709670891,
+       "judged": false
+      },
+      "MIN_0010_00": {
+       "messages": 55,
+       "share_within_200_hz": 0.0,
+       "median_hz": 28479.016469074857,
+       "p95_hz": 79467.94409734163,
+       "max_hz": 85811.88582520517,
+       "judged": true
+      }
+     }
+    },
+    "S4": {
+     "pass": true,
+     "one_offset_per_sender": true,
+     "spread_is_uniform": true,
+     "offset_draws": 30,
+     "offset_ppm_min_max": [
+      -17.602075418085835,
+      19.818566063959622
+     ],
+     "ks_statistic": 0.23740740470677052,
+     "ks_p": 0.05687470905242131
+    },
+    "caught": true
+   },
+   "c_ppm_times_sample_rate": {
+    "S1": {
+     "pass": true,
+     "messages": 266,
+     "share_within_200_hz": 1.0,
+     "median_hz": 0.8249177590744239,
+     "p95_hz": 3.4564178478635625,
+     "max_hz": 6.485311634255822,
+     "per_background_recording": {
+      "AIR_0010_00": {
+       "messages": 54,
+       "share_within_200_hz": 1.0,
+       "median_hz": 0.7220922488773169,
+       "p95_hz": 1.5005684126850722,
+       "max_hz": 1.649935369585819,
+       "judged": true
+      },
+      "AIR_0010_01": {
+       "messages": 50,
+       "share_within_200_hz": 1.0,
+       "median_hz": 0.588980010914419,
+       "p95_hz": 1.7616629918190192,
+       "max_hz": 1.9860035310503008,
+       "judged": true
+      },
+      "DIS_0010_01": {
+       "messages": 52,
+       "share_within_200_hz": 1.0,
+       "median_hz": 0.7797669590021314,
+       "p95_hz": 2.4332072727688834,
+       "max_hz": 2.8678385380883356,
+       "judged": true
+      },
+      "INS_0010_02": {
+       "messages": 27,
+       "share_within_200_hz": 1.0,
+       "median_hz": 2.5809090967635484,
+       "p95_hz": 4.674562891496193,
+       "max_hz": 6.485311634255822,
+       "judged": false
+      },
+      "INS_0010_03": {
+       "messages": 28,
+       "share_within_200_hz": 1.0,
+       "median_hz": 1.3451249878862086,
+       "p95_hz": 3.6630653441360037,
+       "max_hz": 3.9717747351069193,
+       "judged": false
+      },
+      "MIN_0010_00": {
+       "messages": 55,
+       "share_within_200_hz": 1.0,
+       "median_hz": 1.2478681472165647,
+       "p95_hz": 3.55609531359255,
+       "max_hz": 5.324647145213248,
+       "judged": true
+      }
+     }
+    },
+    "S4": {
+     "pass": false,
+     "one_offset_per_sender": true,
+     "spread_is_uniform": false,
+     "offset_draws": 30,
+     "offset_ppm_min_max": [
+      -0.4877838580777247,
+      0.4335519299876158
+     ],
+     "ks_statistic": 0.48916120175030964,
+     "ks_p": 3.845598861885574e-07
+    },
+    "caught": true
+   },
+   "d_new_offset_every_message": {
+    "S1": {
+     "pass": true,
+     "messages": 266,
+     "share_within_200_hz": 1.0,
+     "median_hz": 0.8011190763099876,
+     "p95_hz": 3.489813410063789,
+     "max_hz": 8.095282925409265,
+     "per_background_recording": {
+      "AIR_0010_00": {
+       "messages": 54,
+       "share_within_200_hz": 1.0,
+       "median_hz": 0.4811069705483533,
+       "p95_hz": 1.5055208531757662,
+       "max_hz": 2.0582607113183258,
+       "judged": true
+      },
+      "AIR_0010_01": {
+       "messages": 50,
+       "share_within_200_hz": 1.0,
+       "median_hz": 0.6782241013625026,
+       "p95_hz": 1.6222389910341002,
+       "max_hz": 2.588906478784338,
+       "judged": true
+      },
+      "DIS_0010_01": {
+       "messages": 52,
+       "share_within_200_hz": 1.0,
+       "median_hz": 0.8733043400252427,
+       "p95_hz": 2.0540024052523207,
+       "max_hz": 3.2872224445782194,
+       "judged": true
+      },
+      "INS_0010_02": {
+       "messages": 27,
+       "share_within_200_hz": 1.0,
+       "median_hz": 1.252556948307756,
+       "p95_hz": 3.586580988124205,
+       "max_hz": 5.544139761460059,
+       "judged": false
+      },
+      "INS_0010_03": {
+       "messages": 28,
+       "share_within_200_hz": 1.0,
+       "median_hz": 0.8011190763099876,
+       "p95_hz": 3.484511737506227,
+       "max_hz": 3.540736274808296,
+       "judged": false
+      },
+      "MIN_0010_00": {
+       "messages": 55,
+       "share_within_200_hz": 1.0,
+       "median_hz": 1.5704797335438343,
+       "p95_hz": 4.85572760118084,
+       "max_hz": 8.095282925409265,
+       "judged": true
+      }
+     }
+    },
+    "S4": {
+     "pass": false,
+     "one_offset_per_sender": false,
+     "spread_is_uniform": true,
+     "offset_draws": 30,
+     "offset_ppm_min_max": [
+      -16.53058415768911,
+      9.07915129914754
+     ],
+     "ks_statistic": 0.2730212175213115,
+     "ks_p": 0.01817858639854797
+    },
+    "caught": true
+   },
+   "e_start_phase_always_0": {
+    "S3": {
+     "pass": false,
+     "messages": 266,
+     "share_within_0.05_rad": 1.0,
+     "median_rad": 0.008947142419207882,
+     "p95_rad": 0.011705101945151076,
+     "max_rad": 0.012970800563281247,
+     "ks_statistic": 0.9979356329744946,
+     "ks_p": 0.0
+    },
+    "caught": true
+   },
+   "f_start_phase_logged_not_applied": {
+    "S3": {
+     "pass": false,
+     "messages": 266,
+     "share_within_0.05_rad": 0.007518796992481203,
+     "median_rad": 1.73742125183501,
+     "p95_rad": 2.9810668301815455,
+     "max_rad": 3.1406490083927125,
+     "ks_statistic": 0.9979356329744946,
+     "ks_p": 0.0
+    },
+    "caught": true
+   }
+  },
+  "pairs": 10,
+  "real_chain_on_the_same_pairs_reported": {
+   "S1": {
+    "pass": true,
+    "messages": 266,
+    "share_within_200_hz": 1.0,
+    "median_hz": 0.6538109814209747,
+    "p95_hz": 3.4224138651152316,
+    "max_hz": 7.76119168526202,
+    "per_background_recording": {
+     "AIR_0010_00": {
+      "messages": 54,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.43662935653264867,
+      "p95_hz": 1.2884013514500106,
+      "max_hz": 1.4214860551946913,
+      "judged": true
+     },
+     "AIR_0010_01": {
+      "messages": 50,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.5205652127333451,
+      "p95_hz": 1.1463192212196645,
+      "max_hz": 1.9003165248814184,
+      "judged": true
+     },
+     "DIS_0010_01": {
+      "messages": 52,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.49536875746707665,
+      "p95_hz": 1.491778252744915,
+      "max_hz": 2.5280070196336055,
+      "judged": true
+     },
+     "INS_0010_02": {
+      "messages": 27,
+      "share_within_200_hz": 1.0,
+      "median_hz": 1.2351722836538102,
+      "p95_hz": 3.596481169146227,
+      "max_hz": 3.807037121761823,
+      "judged": false
+     },
+     "INS_0010_03": {
+      "messages": 28,
+      "share_within_200_hz": 1.0,
+      "median_hz": 0.9564180281395238,
+      "p95_hz": 2.7589425465945165,
+      "max_hz": 3.540736274808296,
+      "judged": false
+     },
+     "MIN_0010_00": {
+      "messages": 55,
+      "share_within_200_hz": 1.0,
+      "median_hz": 1.969605769001646,
+      "p95_hz": 4.934314255765638,
+      "max_hz": 7.76119168526202,
+      "judged": true
+     }
+    }
+   },
+   "S3": {
+    "pass": true,
+    "messages": 266,
+    "share_within_0.05_rad": 1.0,
+    "median_rad": 0.008473144795164034,
+    "p95_rad": 0.011646821586630168,
+    "max_rad": 0.012634657958883936,
+    "ks_statistic": 0.048357352852706204,
+    "ks_p": 0.5463105694552033
+   },
+   "S4": {
+    "pass": true,
+    "one_offset_per_sender": true,
+    "spread_is_uniform": true,
+    "offset_draws": 30,
+    "offset_ppm_min_max": [
+     -19.818899940777918,
+     17.60184153583435
+    ],
+    "ks_statistic": 0.23740912846721451,
+    "ks_p": 0.05687179641285156
+   }
+  }
+ },
+ "passes": {
+  "main S1": true,
+  "main S2": true,
+  "main S3": true,
+  "main S4": true,
+  "shipped S1": true,
+  "shipped S2": true,
+  "shipped S3": true,
+  "shipped S4": true,
+  "countryside S1": true,
+  "countryside S4_one_offset_only": true,
+  "city S1": true,
+  "city S4_one_offset_only": true,
+  "open_field S1": true,
+  "open_field S4_one_offset_only": true,
+  "V4": true
+ },
+ "all_pass": true,
+ "seconds": 2878
+}

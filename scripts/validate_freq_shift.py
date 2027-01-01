@@ -167,8 +167,8 @@ def build(catalog, work, seed, traffic, ppm=PPM):
     rows, clean = [], []
     max_hz = max(60e3, 1.3 * ppm * 1e-6 * Config().fc_hz)
 
-    def keep_clean_message(self, pkt, src_id):
-        add, info = original_apply(self, pkt, src_id)
+    def keep_clean_message(self, pkt, src_id, *args, **kwargs):     # dst_id, start since Phase B
+        add, info = original_apply(self, pkt, src_id, *args, **kwargs)
         clean.append(pkt)
         return add, {**info, "clean_index": len(clean) - 1}
 

@@ -1,6 +1,7 @@
 # Gate report: A3 frequency shift
 
 Owner: Mohammad Ghabboun (Member 2) · Pass rules written: 2026-12-13, before any check was run ·
+**Rerun with the shipped pipeline: section 6**, 2027-01-01, PASS, not yet validated ·
 **Result that counts: second run**, 2026-12-13 · Code: commit `b599e45` · Config and seeds: sections 1 and 1b ·
 Numbers: `A3_freq_shift_evidence.json` · Script: `scripts/validate_freq_shift.py`
 
@@ -214,6 +215,7 @@ range matches real drones.
 
 **A3 must be run again** when `one_real` (A1), loudness (A2) and the receiver flaws (A4) are built: these checks used
 the `both_real` background and the same fixed power for every message.
+*(Update 2027-01-01: done, see section 6.)*
 
 ## 5. Measured vs assumed
 - **Measured from the data:** nothing. V1a–V1c and V4 show that the step does what it says. They do **not**
@@ -239,3 +241,148 @@ the `both_real` background and the same fixed power for every message.
 - **Separate risk for the team:** before the shift, every message sits at exactly 0 Hz, the receiver's centre.
   ±48.75 kHz is small next to the ~4 MHz message width, so a model could still learn "energy at the centre"
   as a shortcut. This step does not remove that risk.
+
+## 6. Rerun with the pipeline as it ships (rules written 2027-01-01, before any run)
+Owner: Mohammad Ghabboun (Member 2) · Validator: Abdelhamid (Member 3) ·
+Script: `scripts/validate_freq_shift_shipped.py` · Numbers: `A3_freq_shift_shipped_evidence.json`
+
+**Why.** Section 4 asks for this rerun: the December checks used `both_real` and one fixed message power, without
+receiver flaws or rounding. Here the settings are those of `scripts/build_final.py` (`version_config`): `one_real`,
+20 dB over recording A's noise floor, receiver flaws on, 12-bit rounding on A's codes (with the re-snap of B),
+`freq_shift_ppm: 20`, `traffic_mode: simulated`.
+
+**Not repeated.** V1a, V1b and V1e test the shift function, the blind estimator and the offset draw alone. Their
+code (`transmit.py`, `messages.py`, `MessageChain.shift_hz` and `start_phase`) is unchanged since `b599e45`. V1f
+(5, 10, 25 ppm) is not repeated because the dataset uses 20 ppm only. V2, V3, V5 stay N/A (section 5).
+
+### 6.1 Builds
+The 12 recordings of section 2, in the order of the final build. The background around a message is always
+recording A's.
+
+| Build | Settings | Seed | Pairs |
+|---|---|---|---|
+| main | base | 20270101 (new) | all (27) |
+| shipped | base, the final dataset's own pair list | 20261229 | 2 per recording (9) |
+| countryside, city, open_field | the scenario presets | 20261229 | the same 9 |
+| V4 (a)-(f) | base, one thing broken | 20270101 | 2 per recording (10) |
+
+### 6.2 What is measured
+- **Message alone:** the final stream minus the background before our messages, over the message's samples. It holds
+  our message after every step, plus the rounding error. The shift and start phase come from a line fitted to the
+  phase of `y * conj(x)` (strongest FFT line, then a weighted fit over 32 blocks, as in V1d), x = the clean message
+  given to the chain. Logged values are never used to measure.
+- **As received:** the blind estimator of V1b on the final stream, as in V1c.
+
+### 6.3 Pass rules
+| Check | Pass rule | Judged on |
+|---|---|---|
+| S1 shift, message alone | ≥ 99% of **all** messages within 200 Hz of their log, overall **and** for every background recording with at least 30 messages | main, shipped, the 3 scenarios |
+| S2 shift, as received | ≥ 99% within 200 Hz, among messages that touch no drone burst and have `overlaps_band` = False. Fewer than 100 such messages: cannot be judged, not a pass | main, shipped |
+| S3 start phase, message alone | ≥ 99% within 0.05 rad of the log, **and** KS test of the measured phases vs U(0, 2π) p > 0.01 | main, shipped |
+| S4 offsets | exactly one logged offset per (pair, sender), **and** KS test vs U(−20, +20) ppm p > 0.01, one value per (pair, sender): the median of the measured shifts, message alone. Fewer than 20 values: cannot be judged, not a pass | main, shipped (one offset per sender also in the scenarios) |
+| V4 negative controls | (a) step off, (b) sign flipped, (c) ppm × sample rate, (d) new offset per message must FAIL S1 or S4; (e) start phase always 0, (f) start phase logged but not applied must FAIL S3 | the V4 builds |
+
+The rerun passes only if every row passes. The four KS tests each fail about 1% of the time by pure luck; a failure
+still counts, and there is no second seed.
+
+**Reported, not judged:** S2 without the exclusions (the December rule); S2 and the start phase in the scenarios; the
+shares of messages excluded, with and without a known band state; the mean turn of the start phase per background
+recording next to its prediction; the real chain on the ten V4 pairs (from the main build); 95% block-bootstrap
+intervals per background recording (one block = one sender in one pair).
+
+### 6.4 What is different from December, and why
+- **S2 leaves out messages that share their frequencies with another signal.** Member 1's measurement files show a
+  band over our messages' ±2.1 MHz in INS_0010_02 / _03 (−5.74 to +3.63 MHz, on 80% / 77% of the time) and
+  MIN_0010_00 / _01 (−2.46 to −1.05 MHz, 14% / 24%). Our messages are now 20 dB over the receiver noise only, so
+  such a signal can be stronger than the message and spoil the blind estimate even when the step is right. S1 was
+  added so that these messages are still checked.
+- **S3 uses the message alone,** so no message is left out. The measured I/Q imbalance turns every message by a small
+  fixed angle, `atan2(g sin φ, 1 + g cos φ)`: at most 0.011 rad with the measured values. This was calculated before
+  the run; the limit stays at 0.05 rad.
+- **The scenarios are judged on the shift only:** fading and echoes turn the phase on purpose (B3, B4).
+- **Per recording = per background recording A** (December: both recordings of a pair).
+- The old script cannot run on today's `main`: its wrapper of `MessageChain.apply` does not accept the destination and
+  start sample that the pipeline now passes. Only that wrapper is corrected.
+
+**Known before the run (no signal data used):** the number of pairs per seed, the band values and imbalance values
+above (committed files).
+
+### 6.5 Results (frozen run, 2027-01-01)
+Rules: commit `0493d5a`. Code: commit `58d69b7`, no uncommitted changes. One run, 48 minutes with `--jobs 2`; its
+results are the ones below, and nothing was changed or repeated after it.
+
+| Check | Build | Value | Result |
+|---|---|---|---|
+| S1 shift, message alone | main | 721 of 721 messages within 200 Hz (median 0.6 Hz, worst 7.8 Hz) | PASS |
+| | shipped | 246 of 246 (median 0.6 Hz, worst 6.4 Hz) | PASS |
+| | countryside | 246 of 246 (median 1.8 Hz, worst 19.7 Hz; SNR +1.4 to +39.7 dB) | PASS |
+| | city | 246 of 246 (median 4.0 Hz, worst 51.5 Hz; SNR −1.9 to +39.8 dB) | PASS |
+| | open_field | 246 of 246 (median 0.8 Hz, worst 9.8 Hz; SNR +8.5 to +38.4 dB) | PASS |
+| S2 shift, as received | main | 633 of 633 (median 5.3 Hz, worst 28.2 Hz); left out: 51 band on, 37 band unknown, 0 burst | PASS |
+| | shipped | 220 of 220 (median 4.9 Hz, worst 28.4 Hz); left out: 23 band on, 3 band unknown, 0 burst | PASS |
+| S3 start phase | main | 100% within 0.05 rad (median 0.008, worst 0.013); spread p = 0.57 | PASS |
+| | shipped | 100% within 0.05 rad (median 0.008, worst 0.014); spread p = 0.83 | PASS |
+| S4 offsets | main | one per sender; 81 offsets, −19.9 to +20.0 ppm, KS distance 0.105, p = 0.31 | PASS |
+| | shipped | one per sender; 27 offsets, −15.3 to +19.5 ppm, KS distance 0.117, p = 0.81 | PASS |
+| | the 3 scenarios | one offset per sender | PASS |
+
+**Per background recording (S1, S3; main build, and shipped where the main build has none).** All messages are inside
+both limits. Intervals: 95% block bootstrap.
+
+| Background | Messages | Blocks | Median shift error, Hz (95%) | Phase turn measured / predicted, mrad |
+|---|---|---|---|---|
+| `AIR_0010_00` (borrowed mirror) | 164 | 18 | 0.50 (0.42 to 0.64) | 7.5 / 7.6 |
+| `AIR_0010_01` | 156 | 18 | 0.47 (0.41 to 0.60) | 7.6 / 7.6 |
+| `DIS_0010_00` | 105 | 12 | 0.50 (0.44 to 0.70) | 8.9 / 9.0 |
+| `DIS_0010_01` | 107 | 12 | 0.56 (0.48 to 0.71) | 10.6 / 10.6 |
+| `INS_0010_02` | 27 (not judged alone) | 3 | 1.24 (0.87 to 1.74) | 9.8 / 9.6 |
+| `INS_0010_03` | 28 (not judged alone) | 3 | 0.96 (0.30 to 3.20) | 9.8 / 10.1 |
+| `MA1_0010_00` | 52 | 6 | 1.14 (0.84 to 1.41) | 8.0 / 8.0 |
+| `MA1_0010_01` (shipped build) | 27 (not judged alone) | 3 | 1.37 (0.80 to 1.50) | 7.6 / 7.4 |
+| `MIN_0010_00` | 82 | 9 | 1.98 (1.39 to 2.22) | 8.4 / 8.5 |
+
+**Negative controls (V4, 266 messages, 30 offsets each).** All six were caught:
+
+| Broken version | Judged by | What failed |
+|---|---|---|
+| (a) step off | S1, S4 | spread of the offsets, p = 2e-7 |
+| (b) sign flipped | S1, S4 | 0% within 200 Hz |
+| (c) ppm × sample rate | S1, S4 | spread of the offsets, p = 4e-7 |
+| (d) new offset per message | S1, S4 | more than one offset per sender |
+| (e) start phase always 0 | S3 | spread of the start phases, p below 1e-300 |
+| (f) start phase logged, not applied | S3 | 0.8% within 0.05 rad |
+
+Reported: the real chain on the same 10 pairs passes S1, S3 and S4 (spread of the offsets p = 0.057 with 30 offsets).
+
+**Reported, not judged.**
+- **The December rule (no band exclusion) gives 100% too:** 721 of 721 (main) and 246 of 246 (shipped). The worry in
+  6.4 that another signal would spoil the blind estimate did **not** come true, so the exclusion made no difference to
+  the verdict.
+- Blind estimate in the scenarios: 100% (countryside, open_field) and 99.5% (city; one message off by 224 Hz).
+- In countryside and city the received start phase does not follow the A3 log, as expected: fading and echoes turn it.
+  In open_field (no fading, no echoes) it does, 100% within 0.05 rad.
+
+### 6.6 Verdict
+**PASS, not yet validated.** With `one_real`, the loudness step, the receiver flaws and the rounding on, every message
+still has the shift and start phase that the log says, and one fixed offset per sender per pair. The receiver flaws turn
+the start phase by 7 to 11 mrad, within 0.3 mrad of the prediction. The open point of section 4 is closed once the
+validator signs 6.8.
+
+### 6.7 Limits
+- It shows that the step does what it says. It still makes **no claim** that ±20 ppm is the right range for drones.
+- 9 of the 12 recordings were the background under messages. `MAV_0010_00` and `MAV_0010_01` never are, because of the
+  pair order; `MIN_0010_01` was not in these two builds. INS_0010_02, INS_0010_03 and MA1_0010_01 have fewer than 30
+  messages per build, so they count in the overall share but were not judged alone.
+- The 12 extra recordings of the extra test set were not used.
+- "Message alone" needs the background before insertion, which only the pipeline has. S2 is the check that uses the
+  received signal alone.
+- The shipped build repeats the final dataset's settings, seed and number of pairs (246 messages, as in
+  `final_build/build_summary_part1.json`), but the published files themselves were not read.
+
+### 6.8 Independent validation
+Validator (not the owner): Abdelhamid (Member 3)
+- Pass rules committed before the run (commit of the rules: `0493d5a`, of the run: `58d69b7`): yes / no
+- Rerun from a clean checkout with the committed script, config and seed: reproduced yes / no
+- Numbers equal to 6.5 (or the difference explained):
+- Main formula read in the code:
+- `Validated by <name>, <date>, commit <hash>, reproduced: yes / no, notes`
