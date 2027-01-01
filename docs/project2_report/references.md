@@ -5,7 +5,7 @@
 
 [1] M. S. Allahham, M. F. Al-Sa'd, A. Al-Ali, A. Mohamed, T. Khattab, and A. Erbad, "DroneRF dataset: A dataset
 of drones for RF-based detection, classification and identification," *Data in Brief*, vol. 26, Art. no. 104313,
-2019, doi: 10.1016/j.dib.2019.104313. (authors to verify)
+2019, doi: 10.1016/j.dib.2019.104313.
 
 [2] C. J. Swinney and J. C. Woods, "DroneDetect Dataset: A Radio Frequency dataset of Unmanned Aerial System (UAS)
 Signals for Machine Learning Detection & Classification," IEEE DataPort, 2021, doi: 10.21227/5jjj-1m32.
@@ -54,3 +54,11 @@ IETF RFC 5148, Feb. 2008.
 [21] Ettus Research, "USRP B200/B210 bus series," product specification sheet.
 
 [22] Analog Devices, "AD9361 RF Agile Transceiver," data sheet, Rev. G.
+
+[23] F. Pedregosa *et al.*, "Scikit-learn: Machine learning in Python," *J. Mach. Learn. Res.*, vol. 12, pp. 2825–2830, 2011.
+
+[24] N. Moraitis, K. Psychogios, and A. D. Panagopoulos, "A survey of path loss prediction and channel models for unmanned aerial systems for system-level simulations," *Sensors*, vol. 23, no. 10, Art. no. 4775, 2023, doi: 10.3390/s23104775.
+
+[25] D. Ceia, A. Athayde, and A. Moutinho, "A systematic mapping of UAV swarming strategies: From fundamentals to coordination mechanisms and algorithmic paradigms," Preprints.org, Mar. 2026, doi: 10.20944/preprints202603.2299.v1.
+
+[26] S. Xu, L. Zhang, Y. Du, Q. Yang, and S. C. Liew, "A hybrid TDMA/CSMA protocol for time-sensitive traffic in robot applications," arXiv:2509.06119, Sep. 2025.
