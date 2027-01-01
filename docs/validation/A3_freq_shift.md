@@ -1,6 +1,7 @@
 # Gate report: A3 frequency shift
 
 Owner: Mohammad Ghabboun (Member 2) · Pass rules written: 2026-12-13, before any check was run ·
+**Rerun with the shipped pipeline: section 6**, 2027-01-01, PASS, not yet validated ·
 **Result that counts: second run**, 2026-12-13 · Code: commit `b599e45` · Config and seeds: sections 1 and 1b ·
 Numbers: `A3_freq_shift_evidence.json` · Script: `scripts/validate_freq_shift.py`
 
@@ -214,6 +215,7 @@ range matches real drones.
 
 **A3 must be run again** when `one_real` (A1), loudness (A2) and the receiver flaws (A4) are built: these checks used
 the `both_real` background and the same fixed power for every message.
+*(Update 2027-01-01: done, see section 6.)*
 
 ## 5. Measured vs assumed
 - **Measured from the data:** nothing. V1a–V1c and V4 show that the step does what it says. They do **not**
@@ -304,3 +306,83 @@ intervals per background recording (one block = one sender in one pair).
 
 **Known before the run (no signal data used):** the number of pairs per seed, the band values and imbalance values
 above (committed files).
+
+### 6.5 Results (frozen run, 2027-01-01)
+Rules: commit `0493d5a`. Code: commit `58d69b7`, no uncommitted changes. One run, 48 minutes with `--jobs 2`; its
+results are the ones below, and nothing was changed or repeated after it.
+
+| Check | Build | Value | Result |
+|---|---|---|---|
+| S1 shift, message alone | main | 721 of 721 messages within 200 Hz (median 0.6 Hz, worst 7.8 Hz) | PASS |
+| | shipped | 246 of 246 (median 0.6 Hz, worst 6.4 Hz) | PASS |
+| | countryside | 246 of 246 (median 1.8 Hz, worst 19.7 Hz; SNR +1.4 to +39.7 dB) | PASS |
+| | city | 246 of 246 (median 4.0 Hz, worst 51.5 Hz; SNR −1.9 to +39.8 dB) | PASS |
+| | open_field | 246 of 246 (median 0.8 Hz, worst 9.8 Hz; SNR +8.5 to +38.4 dB) | PASS |
+| S2 shift, as received | main | 633 of 633 (median 5.3 Hz, worst 28.2 Hz); left out: 51 band on, 37 band unknown, 0 burst | PASS |
+| | shipped | 220 of 220 (median 4.9 Hz, worst 28.4 Hz); left out: 23 band on, 3 band unknown, 0 burst | PASS |
+| S3 start phase | main | 100% within 0.05 rad (median 0.008, worst 0.013); spread p = 0.57 | PASS |
+| | shipped | 100% within 0.05 rad (median 0.008, worst 0.014); spread p = 0.83 | PASS |
+| S4 offsets | main | one per sender; 81 offsets, −19.9 to +20.0 ppm, KS distance 0.105, p = 0.31 | PASS |
+| | shipped | one per sender; 27 offsets, −15.3 to +19.5 ppm, KS distance 0.117, p = 0.81 | PASS |
+| | the 3 scenarios | one offset per sender | PASS |
+
+**Per background recording (S1, S3; main build, and shipped where the main build has none).** All messages are inside
+both limits. Intervals: 95% block bootstrap.
+
+| Background | Messages | Blocks | Median shift error, Hz (95%) | Phase turn measured / predicted, mrad |
+|---|---|---|---|---|
+| `AIR_0010_00` (borrowed mirror) | 164 | 18 | 0.50 (0.42 to 0.64) | 7.5 / 7.6 |
+| `AIR_0010_01` | 156 | 18 | 0.47 (0.41 to 0.60) | 7.6 / 7.6 |
+| `DIS_0010_00` | 105 | 12 | 0.50 (0.44 to 0.70) | 8.9 / 9.0 |
+| `DIS_0010_01` | 107 | 12 | 0.56 (0.48 to 0.71) | 10.6 / 10.6 |
+| `INS_0010_02` | 27 (not judged alone) | 3 | 1.24 (0.87 to 1.74) | 9.8 / 9.6 |
+| `INS_0010_03` | 28 (not judged alone) | 3 | 0.96 (0.30 to 3.20) | 9.8 / 10.1 |
+| `MA1_0010_00` | 52 | 6 | 1.14 (0.84 to 1.41) | 8.0 / 8.0 |
+| `MA1_0010_01` (shipped build) | 27 (not judged alone) | 3 | 1.37 (0.80 to 1.50) | 7.6 / 7.4 |
+| `MIN_0010_00` | 82 | 9 | 1.98 (1.39 to 2.22) | 8.4 / 8.5 |
+
+**Negative controls (V4, 266 messages, 30 offsets each).** All six were caught:
+
+| Broken version | Judged by | What failed |
+|---|---|---|
+| (a) step off | S1, S4 | spread of the offsets, p = 2e-7 |
+| (b) sign flipped | S1, S4 | 0% within 200 Hz |
+| (c) ppm × sample rate | S1, S4 | spread of the offsets, p = 4e-7 |
+| (d) new offset per message | S1, S4 | more than one offset per sender |
+| (e) start phase always 0 | S3 | spread of the start phases, p below 1e-300 |
+| (f) start phase logged, not applied | S3 | 0.8% within 0.05 rad |
+
+Reported: the real chain on the same 10 pairs passes S1, S3 and S4 (spread of the offsets p = 0.057 with 30 offsets).
+
+**Reported, not judged.**
+- **The December rule (no band exclusion) gives 100% too:** 721 of 721 (main) and 246 of 246 (shipped). The worry in
+  6.4 that another signal would spoil the blind estimate did **not** come true, so the exclusion made no difference to
+  the verdict.
+- Blind estimate in the scenarios: 100% (countryside, open_field) and 99.5% (city; one message off by 224 Hz).
+- In countryside and city the received start phase does not follow the A3 log, as expected: fading and echoes turn it.
+  In open_field (no fading, no echoes) it does, 100% within 0.05 rad.
+
+### 6.6 Verdict
+**PASS, not yet validated.** With `one_real`, the loudness step, the receiver flaws and the rounding on, every message
+still has the shift and start phase that the log says, and one fixed offset per sender per pair. The receiver flaws turn
+the start phase by 7 to 11 mrad, within 0.3 mrad of the prediction. The open point of section 4 is closed once the
+validator signs 6.8.
+
+### 6.7 Limits
+- It shows that the step does what it says. It still makes **no claim** that ±20 ppm is the right range for drones.
+- 9 of the 12 recordings were the background under messages. `MAV_0010_00` and `MAV_0010_01` never are, because of the
+  pair order; `MIN_0010_01` was not in these two builds. INS_0010_02, INS_0010_03 and MA1_0010_01 have fewer than 30
+  messages per build, so they count in the overall share but were not judged alone.
+- The 12 extra recordings of the extra test set were not used.
+- "Message alone" needs the background before insertion, which only the pipeline has. S2 is the check that uses the
+  received signal alone.
+- The shipped build repeats the final dataset's settings, seed and number of pairs (246 messages, as in
+  `final_build/build_summary_part1.json`), but the published files themselves were not read.
+
+### 6.8 Independent validation
+Validator (not the owner): Abdelhamid (Member 3)
+- Pass rules committed before the run (commit of the rules: `0493d5a`, of the run: `58d69b7`): yes / no
+- Rerun from a clean checkout with the committed script, config and seed: reproduced yes / no
+- Numbers equal to 6.5 (or the difference explained):
+- Main formula read in the code:
+- `Validated by <name>, <date>, commit <hash>, reproduced: yes / no, notes`

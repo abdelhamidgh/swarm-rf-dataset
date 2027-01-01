@@ -1,3 +1,14 @@
+# 2027-01-01 — A3 frequency shift: rerun with the shipped pipeline (Member 2)
+
+- `docs/validation/A3_freq_shift.md`, section 6: the rerun asked for on 13 Dec, with the final build's settings
+  (`one_real`, 20 dB loudness, receiver flaws, 12-bit rounding). Rules written first (0493d5a), one frozen run
+  (58d69b7): all PASS. New seed (27 pairs), the final dataset's seed (9 pairs) and the 3 scenarios: every message is
+  within 200 Hz of its log; start phases within 0.05 rad (base builds); all six broken versions caught. Waiting for
+  the validator.
+- `scripts/validate_freq_shift_shipped.py` (new) + `tests/test_freq_shift_shipped.py` (synthetic recordings).
+- `scripts/validate_freq_shift.py`: its wrapper of `MessageChain.apply` accepts `dst_id` and `start`, which the
+  pipeline passes since Phase B (the script stopped with an error before). No change in `src/`.
+
 # 2026-12-19 — In-band SNR per recording (Member 1; team decision P1)
 
 - `scripts/inband_snr.py`: the SNR inside the message's own band (centre +-2.025 MHz with the
