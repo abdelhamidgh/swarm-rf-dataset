@@ -148,6 +148,17 @@ def dat_files(folder):
     return sorted(os.path.join(d, f) for d, _, fs in os.walk(folder) for f in fs if f.endswith(".dat"))
 
 
+def check_unique_names(paths):
+    """Recordings are looked up by file name only, so two files of the same name (in two subfolders) would
+    silently stand in for each other: stop and name them."""
+    by_name = {}
+    for p in paths:
+        by_name.setdefault(os.path.splitext(os.path.basename(p))[0].lower(), []).append(p)
+    double = [" and ".join(ps) for _, ps in sorted(by_name.items()) if len(ps) > 1]
+    if double:
+        raise SystemExit("recording file names must be unique: " + "; ".join(double))
+
+
 def write_json(path, d):
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(d, fh, indent=1, default=lambda o: o.item() if hasattr(o, "item") else str(o))
@@ -248,6 +259,7 @@ def main(argv=None):
         ap.error("measure needs --used")
     if os.path.exists(a.work):
         raise SystemExit("--work must be a new folder")
+    check_unique_names(dat_files(a.new))                 # both stages
     os.makedirs(a.work)
     use_new_recordings()
     try:

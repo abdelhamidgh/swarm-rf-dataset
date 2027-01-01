@@ -4,6 +4,7 @@
   18 unused flying recordings are usable (12 are: 2 duplicates, 3 clipped, 1 with a receiver gain change left out) and
   makes their files in `configs/realism/new_recordings/`; `run` is the frozen run of round 3's re-snap on 6 new pairs.
 - Result: 3 of 6 pairs pass. Rules, results and limits: `docs/validation/A6_rounding.md`, section 9.
+- 1 Jan 2027, after the run: the script stops when two recordings have the same file name (M3's review); results unchanged.
 - No pipeline code, setting or Phase A file changed.
 
 ---

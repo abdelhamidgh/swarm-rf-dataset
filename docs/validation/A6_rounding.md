@@ -686,4 +686,7 @@ recordings for the rerun were not available on the laptop used. The line below s
 To rerun: a clean checkout of **bdc8100** and the `FY_new` files. The script stops on later versions of `main`, because B5 added a
 function (`round_whole`) to `converter.py`, and the script only accepts round 3's exact file.
 
+Changed after the run (1 Jan 2027, asked for in M3's review): the script stops when two files in `--new` have the same name.
+The 18 files have different names, so the results above are not affected.
+
 `Validated by <name>, <date>, commit <hash>, reproduced: yes / no, notes`

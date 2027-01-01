@@ -76,3 +76,18 @@ def test_clipped_share_counts_only_inside_the_mask_and_only_real_limits(s):
     assert s.clipped_share(x, mask) == 0.0               # the largest value occurs once: no limit
     x.real[:500] = 1.0
     assert s.clipped_share(x, mask) == pytest.approx(0.01)
+
+
+@pytest.mark.parametrize("stage", ["measure", "run"])
+def test_two_files_of_the_same_name_stop_both_stages(s, stage, tmp_path):
+    for folder in ("one", "two"):
+        (tmp_path / "new" / folder).mkdir(parents=True)
+        (tmp_path / "new" / folder / "AIR_0010_02.dat").write_bytes(b"")
+    work = tmp_path / "work"
+    with pytest.raises(SystemExit, match="must be unique.*AIR_0010_02"):
+        s.main([stage, "--new", str(tmp_path / "new"), "--used", str(tmp_path), "--work", str(work)])
+    assert not work.exists()                             # stopped before anything was made
+
+
+def test_different_names_pass_the_name_check(s):
+    s.check_unique_names(["a/AIR_0010_02.dat", "b/AIR_0010_03.dat"])
