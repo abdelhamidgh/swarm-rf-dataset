@@ -447,6 +447,63 @@ def round_touched(after, before, conv, rng, stats=None, check_n=200_000):
     return out
 
 
+LOCAL_WIN = 1024         # round_whole: the signal's own spread is taken over this many samples (17 us)
+
+
+def round_whole(after, before, conv, rng, stats=None, fill="local"):
+    """Round EVERY sample on recording A's codes, for a stream in which every sample changed (B5:
+    extra noise over the whole signal; docs/validation/B5_extra_noise.md). `before` = the background
+    before messages and noise, all of it on A's codes. Per sample and per I / Q:
+      1. the background's lost fine value is filled in inside its code's box, from a cut normal with
+         the average and spread of the background AROUND it (windows of LOCAL_WIN samples:
+         _segment_prior), so it is right in quiet time and inside bursts;
+      2. everything added since (`after` - `before`) is added, and the sum is looked up in A's code
+         table and clipped at A's limits. A background sample at A's limits stays there (its real
+         value is lost).
+    Raises when the background is not on A's codes. fill="quiet" (the quiet noise's spread
+    everywhere) exists only as the broken version of the validation (B5-i)."""
+    if fill not in ("local", "quiet"):
+        raise ValueError(f"unknown fill {fill!r}")
+    after, before = np.asarray(after), np.asarray(before)
+    if after.shape != before.shape:
+        raise ValueError("quantize: the stream before and after the messages differ in length")
+    n = len(after)
+    out = np.empty(n, dtype=np.complex64)
+    st = {"touched": n, "clipped_i": 0, "clipped_q": 0, "background_on_empty_code": 0,
+          "background_at_limits": 0}
+    step = SNAP_CHUNK // LOCAL_WIN * LOCAL_WIN
+    for s in range(0, n, step):
+        sl = slice(s, min(n, s + step))
+        rid = np.arange(sl.stop - sl.start) // LOCAL_WIN
+        new = []
+        for c, b, t in zip("iq", conv.to_codes(before[sl]), conv.to_codes(after[sl])):
+            kb = np.round(b)
+            off = int(np.sum(np.abs(b - kb) > GRID_TOL))
+            if off:
+                raise ValueError(f"quantize: {off} background samples are not on recording "
+                                 f"{conv.recording!r}'s codes ({c}); rounding needs a real background "
+                                 "of recording A (background_mode one_real) and A's own converter file")
+            ch = conv.ch[c]
+            lo, hi, empty = ch.box(kb.astype(np.int64))
+            if fill == "local":
+                mu, sd = _segment_prior(ch, kb, rid, int(rid[-1]) + 1, ch.noise_sd)
+                smooth = _cut_normal(lo, hi, mu[rid], sd[rid], rng)
+            else:
+                smooth = _cut_normal(lo, hi, ch.noise_mean, ch.noise_sd, rng)
+            k = ch.code_of(smooth + (t - b))
+            r_lo, r_hi = ch.rails
+            at = (kb <= r_lo) | (kb >= r_hi)
+            k = np.where(at, kb, k)
+            st[f"clipped_{c}"] += int(np.sum((k < r_lo) | (k > r_hi)))
+            st["background_at_limits"] += int(at.sum())
+            st["background_on_empty_code"] += int(empty.sum())
+            new.append(np.clip(k, r_lo, r_hi))
+        out[sl] = conv.from_codes(new[0], new[1])
+    if stats is not None:
+        stats.update(st)
+    return out
+
+
 # ---------------------------------------------------------------------------
 # one_real: recording B's samples onto A's codes (docs/validation/A6_rounding.md, section 6)
 # ---------------------------------------------------------------------------

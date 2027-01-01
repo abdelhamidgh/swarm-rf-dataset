@@ -27,3 +27,12 @@ PASS / FAIL. If FAIL: what is changed before the next run.
 ## 5. Measured vs assumed
 - Measured from the data:
 - Assumed (with source or range):
+
+## 6. Independent validation (Phase B ring, plan section 4)
+Validator (not the owner): <name>
+- Pass rules committed before the run (commit of the rules: <hash>, of the run: <hash>): yes / no
+- Rerun from a clean checkout with the committed script, config and seed: reproduced yes / no
+- Numbers equal to section 3 (or the difference explained):
+- Main formula read in the code:
+- `Validated by <name>, <date>, commit <hash>, reproduced: yes / no, notes`
+

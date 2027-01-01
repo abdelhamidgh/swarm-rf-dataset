@@ -159,6 +159,26 @@ chapters 1–3; chapter 4 (system design) is optional and we include it because 
 | References | one shared reference list; each member adds their sources in the same style | all, compiled by M3 | — |
 | **Contribution table** | per step and chapter: built by, validated by, written by | M3, from the git history and signed lines | all |
 
+**Writing focus: the problem and the algorithms.** The report is judged on what problem we solve and how.
+Keep background short and put the weight on chapter 1's problem statement and chapter 3's algorithms.
+
+- **Ch 1, problem statement (the core of the report):** no public RF dataset has drone-to-drone (swarm)
+  messages; real swarm captures are expensive and rare; a simulated dataset is only useful if it is
+  *realistic and validated*, so detectors trained on it do not learn shortcuts. State the research questions
+  and how each one is answered (chapter 3 section and its validation).
+- **Ch 2:** only what the problem needs: what existing datasets and methods cover, and the gap (table 2.4).
+- **Every section of Ch 3 uses the same four parts:**
+  1. **Problem:** what goes wrong without this step (with a number from our data where possible).
+  2. **Algorithm:** the steps as numbered pseudocode, the equations (e.g. path loss, Rician gain, SNR
+     scaling, QPSK packet error rate), inputs and outputs.
+  3. **Parameters:** every value with its source (measured on our recordings, a standard, or a paper).
+  4. **Validation:** the checks (V1–V5) and the result, with a link to the gate report.
+- **Algorithms to write out in full** (one per step): activity mask and gap finding; overlay; message framing
+  and QPSK / RRC modulation; traffic rules (timers with RFC 5148 jitter, TDMA, ACK and resend); band finding
+  and noise floor; one-real background; loudness (`scale_to_snr`); frequency shift; receiver flaws;
+  12-bit rounding and re-snap; each Phase B layer (B1–B6, B8); the labelling rules (50% rule,
+  `overlaps_band`); the validation statistics (real-vs-real margin, block bootstrap, permutation test).
+
 **Format (handbook):** Times New Roman 12 pt (10 pt for captions, tables and footnotes); one font style; chapter
 headings centred, bold capitals, at most 14 pt; sub-headings left, 12 pt; line spacing 2.0; fully justified;
 figures and tables numbered per chapter (Figure 3.1, Table 3.1); preliminary pages in lower-case Roman numerals,

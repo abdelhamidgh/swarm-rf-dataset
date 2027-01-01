@@ -1,4 +1,4 @@
-# 2026-12-22 — A6 12-bit rounding: new-recordings test of the re-snap, FAIL (Member 2; to be validated by Member 3)
+# 2026-12-22 — A6 12-bit rounding: new-recordings test of the re-snap, FAIL (Member 2; reviewed by Member 3, no independent rerun recorded)
 
 - `scripts/validate_resnap_new_recordings.py` (+ `tests/test_resnap_new_recordings.py`): `measure` checks which of the
   18 unused flying recordings are usable (12 are: 2 duplicates, 3 clipped, 1 with a receiver gain change left out) and
@@ -7,6 +7,246 @@
 - No pipeline code, setting or Phase A file changed.
 
 ---
+
+# 2026-12-19 — In-band SNR per recording (Member 1; team decision P1)
+
+- `scripts/inband_snr.py`: the SNR inside the message's own band (centre +-2.025 MHz with the
+  defaults) per recording, from the measurement files alone (A0: `floor_power`,
+  `floor_power_no_dc`, and the noise spectrum's shape `filter_shape_db`). The pipeline's
+  `msg_snr_db` is over the receiver noise of the full 60 MHz; in-band SNR = `msg_snr_db` +
+  the "extra dB" in the table. Reported two ways: noise only (the P1 meaning) and with the DC
+  offset counted as a tone inside the band (like A2's SINR). Also reports how much a 20 ppm
+  transmitter offset changes it. Writes `docs/validation/inband_snr.md`; no pass rule (a
+  reported number, validated by rerunning the script).
+- Tests (`tests/test_inband_snr.py`, known truth): flat noise gives exactly 10 log10(span /
+  width); noise louder inside the band gives a smaller extra; part of a step counts its part;
+  the DC formula exactly; bad input refused; the script on a folder (files without a noise
+  shape left out and named, no local paths in the report).
+
+# 2026-12-24 — Whole-dataset checks v2: frozen run, and the W2b diagnosis (Member 1)
+
+- v2 frozen run (rules 3726186, before the run; 28 pairs, traffic_mode simulated, 724 of 11200
+  examples with a message): 45 of 46 rows as required. W1 0.484 PASS, G -0.008 PASS (W1's
+  placement failure is gone), W2a 0 changed samples in all 28 pairs, W3 0.493, V1 caught by W1
+  (0.990) and by G (+0.474), V4a 0.892, V4b 1.000. FAIL: W2b 0.555 (0.533-0.577) vs 0.5 +- 0.058.
+  Reported: V4c 0.855 (W3 does catch rounding without the code table); the 131 empty-code samples
+  are all A's own samples (0 in our messages, 0 in B's region); grouped by recording A: W1 0.501,
+  G -0.005, W2b 0.499, W3 0.496. Report kept as committed.
+- `scripts/diagnose_w2b.py` (exploratory, written after the FAIL; nothing judged; 4 tests). The
+  first idea (burst tails vs the quiet before a burst) is NOT supported: matching on the side of a
+  burst as well makes it larger (0.729), and grouped by recording A it is 0.563 (0.490-0.630). The
+  windows before our messages carry it (0.584; after them 0.512); 71% of them sit just after a
+  burst (far windows in v2: 19%). The near windows are outside every burst and every message, so
+  W2a shows they are recording A's samples bit for bit: W2b sees WHERE messages start (they wait
+  for the channel and start as a gap opens), not anything we added. Open for the team (see #49).
+  Results: `docs/validation/whole_dataset_w2b_diagnosis.md`.
+
+# 2026-12-22 — Whole-dataset shortcut checks v2: messages placed by time, G judged (Member 1)
+
+- Decided on #49 after v1's W1 FAIL (placement, see whole_dataset_w1_diagnosis.md): Member 3 and
+  Member 2 for option (b). v1's script, rules and report are unchanged.
+- `scripts/check_whole_dataset_v2.py` + `configs/whole_dataset_check_v2.yaml` (v1's config with
+  only `traffic_mode: simulated`). Judged: W1 quiet-matched (as v1), G = what W1's features add
+  beyond the gap structure (inside +- max(0.02, 2 x its shuffled 97.5th percentile)), W2a, W2b,
+  W3, V1 caught by W1 AND by G, V4a, V4b. W2b's far windows now come from the gap list (the
+  simulated traffic logs no record for a gap without a message).
+- Reported, from Member 2's review: V4c (our messages rounded onto A's grid without the code table),
+  the final stream's empty-code samples by region (messages, B's region, A's own), and W1, G, W2b,
+  W3 with folds grouped by recording A.
+- `tests/test_check_whole_dataset_v2.py` (8 tests, incl. the pipeline with simulated traffic on the
+  demo corpus and v1's rules fingerprint unchanged).
+
+# 2026-12-21 — Whole-dataset shortcut checks: frozen run FAIL on W1; W1 diagnosis (Member 1)
+
+- Frozen run (rules at f9efc0d, all 28 pairs): 34 of 35 rows as required. W2a 0 of 2.8 billion
+  samples differ; W2b 0.510; W3 0.483; controls caught (planted 0.5 dB 0.991, visible 0.942,
+  rounding off 1.000). FAIL: W1 quiet-matched 0.551 (0.542-0.561) vs the 0.55 limit. Report kept
+  as committed.
+- `scripts/diagnose_w1.py` (exploratory, written after the FAIL; nothing judged; 4 tests): the same
+  build, per example W1's features and the gap structure. The gap structure alone predicts the label
+  (0.644); W1's features add nothing to it (G = -0.004, -0.012 to +0.006); finer quiet groups give
+  0.535-0.538. So W1's failure is placement, not a side effect: one message per gap means examples
+  with more (shorter) gaps hold more messages (n_gaps alone 0.645, longest gap alone 0.372).
+  Results: `docs/validation/whole_dataset_w1_diagnosis.md`. Team decision needed (see #49).
+
+# 2026-12-20 — Whole-dataset shortcut checks: rules and tooling (Member 1; validated by Member 4)
+
+- `assembly.run_batch`: optional `on_pair` hook (called once per pair with the streams the
+  pipeline already holds: recording A, the masks, the stream before our messages, before and
+  after the 12-bit rounding, the insertion log, the labels) and `iq_dir=None` (labels only, no
+  example files). Both off by default: the output is unchanged (test).
+- `scripts/check_whole_dataset.py`: can a model find our messages from side effects? W1 the
+  "invisible messages" build (the stream before the messages: same examples, positions, labels)
+  -> a classifier on IQ-only features must stay at chance within quiet-time groups (plain AUC
+  reported); W2a outside B's region and our messages the final stream equals recording A bit for
+  bit; W2b windows just before / after messages vs far gap windows matched on distance to the
+  nearest activity; W3 Member 2's 12-bit check (off-grid and empty-code shares). Controls: a
+  planted 0.5 dB lift must be caught, the visible messages and the unrounded messages must be
+  found. Gradient-boosted classifier, folds and bootstrap by pair, margin 0.5 +- max(0.05,
+  2 x shuffled spread). Rules first (`--write-rules`, commit, run); `--dry-run` = one pair, time only.
+- `configs/whole_dataset_check.yaml`: the paper's Phase A settings for the check.
+- Tests (`tests/test_check_whole_dataset.py`): AUC and strata, the classifier check on noise and on
+  a real difference, the features, the exact check, the window matching, the hook changing nothing,
+  end to end (clean passes, a planted leak fails W1), rules first.
+
+# 2026-12-24 — B6 on the real interference recordings (Member 1)
+
+- Member 4's 36 BLUE / WIFI / BOTH recordings rebuilt from a separate DroneDetect download with his
+  `prepare_b6.py`: his `verify_b6_data.py` evidence is identical for all 36 (three damaged extractions
+  found by the zip CRC and redone first).
+- `measure_bursts.py` on all 48 recordings -> `configs/realism/bursts_b6/` (CLEAN rows reproduce the
+  baseline exactly); notes in `docs/validation/B6_real_interference.md`. Reported, not judged. The
+  activity mask takes in much of the interference (share 0.135 CLEAN -> 0.246 / 0.204 / 0.299), so the
+  outside-mask numbers are lower bounds. Bluetooth shows as more and longer narrow bursts (308 -> 419 /
+  507 per s, median 79 -> 127 / 148 us); Wi-Fi as wide bursts with a small duty outside the mask; the
+  fixed 98 us hops stay the same in every condition.
+
+# 2026-12-20 — The drone's own bursts, one by one, for the B3 fading check (Member 1)
+
+- Asked by Member 2 (B3): per recording, the drone's own bursts in time order with their power over
+  the floor, to compare our messages' jumps from one to the next with real bursts' jumps.
+- `realism.measure.own_burst_levels(iq, mask, fs, floor_power)`: runs of the activity mask; per
+  burst start, duration, `level_db` = (power - floor) / floor in dB (the meaning of msg_snr_db),
+  gap to the previous burst, `trimmed`, `at_edge`. The power is taken over the burst's core: the
+  activity mask reaches up to 0.1 ms past a burst's edges, so 0.1 ms is left out at each end (whole
+  runs read short strong bursts up to 1.8 dB low). `own_burst_summary`: counts, level percentiles,
+  burst-to-burst jumps (only consecutive usable bursts).
+- `scripts/measure_own_bursts.py`: per catalog, `configs/realism/own_bursts/<recording>_own_bursts.csv`
+  and summary.csv / summary.md; the floor from the A0 measurement file (floor_power).
+- `tests/test_own_bursts.py` (7 tests): planted bursts at 8-30 dB with the pipeline's own activity
+  mask come back within 0.1 dB; without the trim they read low (negative control); flags, summary,
+  bad input, the script on a folder. Reported, not judged. Note: A0's burst_db_above_floor_p10/50/90
+  use whole runs, so they read short bursts low the same way (not used by any gate; unchanged).
+
+# 2026-12-20 — B6 burst statistics: version 2 FAILED V4b; version 3 of the check (Member 1)
+
+- Version 2's known-truth check FAILED one row, V4b (9 found bursts matching no planted one in 5 s;
+  limit 1 per s). Looked at after its report (disclosed): 8 of the 9 were real planted Bluetooth hops
+  at least half inside the unjudged 0 Hz zone, which the check had left out of its truth although the
+  detector still finds them by their part outside the zone; 1 was a 3 dB fragment beside a strong
+  Wi-Fi burst. The detector is unchanged; the check was wrong to call those 8 made up.
+- `scripts/gate_b6_bursts.py` is now version 3 (`B6_burst_statistics_v3`, new seeds): V4b and V1e
+  count every planted burst as real (the 0 Hz zone included); the accuracy checks still leave out
+  bursts at least half inside the zone. Version 2's report (FAIL) is kept as it was.
+
+# 2026-12-20 — B6 burst statistics, version 2: 0 Hz not judged, own bands labelled (Member 1)
+
+- Why (disclosed): the first CLEAN baseline (not committed) showed that most "bursts" in the 12
+  CLEAN recordings were the receiver's DC offset wandering at 0 Hz (about 0.6 MHz wide, 25-57% of
+  them) and the drones' own weak band signals in the quiet time (at exactly the bands find_band
+  lists, e.g. AIR -19.8..-17.9 MHz, MAV -16.3..-14.9, MA1 +6..+15.6).
+- `burst_statistics`: +-0.5 MHz around 0 Hz is not judged (as find_band and the filter shape); a
+  burst across 0 Hz is still found whole (the 0 Hz bins filled from their neighbours, its sides
+  joined). New `bands=` (the recording's BandTimes): each burst gets `in_known_band` True / False /
+  None (unknown) and the summary `outside_known_bands`; bursts are labelled, not removed (in a
+  WIFI recording find_band may list a Wi-Fi channel as a band). The side-by-side join now runs
+  before the duplicate merge.
+- `testsignals`: `dc_wobble` (the DC offset wandering), `band_times_of` (BandTimes of a known band);
+  `planted_bursts(dc_db=...)`.
+- `scripts/gate_b6_bursts.py` is now version 2 (`B6_burst_statistics_v2`, new seeds): every made-up
+  recording holds the DC wobble; bursts at least half inside +-0.5 MHz are not expected, those within
+  1.5 MHz of 0 Hz are judged for being found only; new V4e (own-band labels). Version 1's report
+  stays as it was (it judged the earlier code).
+- `scripts/measure_bursts.py`: reads each recording's band times (`--measured`) and reports the
+  bursts outside the recording's own bands next to all of them.
+
+# 2026-12-20 — B6 measurements: burst statistics of other radios (Member 1; validated by Member 4)
+
+- `realism/measure.burst_statistics(iq, mask, fs, noise=None)` (the skeleton's stub, now built):
+  other radios' bursts (Wi-Fi, Bluetooth) in the quiet time, one row per burst (start, duration,
+  centre, bandwidth, level over the noise, power over the floor = the meaning of msg_snr_db,
+  touches_activity, at_edge) plus a summary (rate, duty cycle, occupancy, percentiles, shares
+  narrow / wide, a histogram of centres, the activity share). Method: a 4.3 us x 0.23 MHz
+  picture, coarse cells of 4 x 4 overlapping by half in frequency, thresholds set for a fixed
+  false-alarm chance in pure noise (calibrated on seeded noise, the tail fitted), the noise level
+  per frequency from the quiet time itself (measured twice, the second time without the bursts),
+  pieces of one burst joined, edges placed on the fine picture (change points in time, half
+  power in frequency). `burst_noise_level` gives one recording's noise for another (a busy WIFI
+  recording against its CLEAN twin). Not hopping-band aware on purpose: each hop is one burst.
+- `realism/testsignals`: `burst_wave`, `planted_bursts` (Wi-Fi-like 16.6 MHz on 2.4 GHz channels,
+  Bluetooth-like 1 MHz hops, known times and levels).
+- `scripts/gate_b6_bursts.py`: V1 known truth on made-up recordings (found, time, frequency,
+  level, rate / duty cycle; V4 pure noise, no made-up bursts, kinds told apart, drone activity).
+  Rules first (`--write-rules`, commit, run). The constants were tuned on other seeds (disclosed).
+- `scripts/measure_bursts.py`: the statistics of every recording of a catalog, per recording
+  (`configs/realism/bursts/<recording>_bursts.csv` / `.json`) and a summary table, with the
+  activity share next to the CLEAN twin's. Reported, not judged (Member 4's B6 gate judges).
+- Tests: `tests/test_burst_statistics.py`; `tests/test_scenario_skeleton.py` no longer expects
+  burst_statistics to be unbuilt.
+
+# 2026-12-29 — Final dataset built: results (Member 1)
+
+- `docs/validation/final_build/`: the full build at commit 08bc702 (all 4 versions and their extra test sets, 2 pairs
+  per recording, seed 20261229): both build summaries and the 8 validation reports. Every part: labels PASS, audit
+  replay PASS, check model 53.4% to 59.3%. Built in two runs (the first stopped during the audit of
+  `city_extra_test`; city was rebuilt with identical numbers). Note: val and test are 1 pair each in the core set.
+
+# 2026-12-29 — Final build fixes from the first full run (Member 3)
+
+- `scripts/build_final.py`: `--raw` / `--out` made full paths; recordings shorter than 2 s left out (INS_0010_00 / _01);
+  each recording cleaned up in its own process (memory); the 12 new CLEAN recordings (Member 2's files in
+  `configs/realism/new_recordings`, now on this branch) are an extra test set only: paired only with each other, all
+  in the test split, built into `<version>_extra_test` (plan, section 4).
+- New setting `all_recordings_split` ("" = split by `split_fracs`, as before; "test" = every recording in the test split).
+- Tests: `tests/test_build_final.py`, two new tests in `tests/test_pipeline.py`.
+
+# 2026-12-22 — B5 extra noise, whole-stream rounding (Member 2)
+
+- `scenario/extra_noise.py`: `raise_floor` built. `extra_noise_type: fitted` (now the default) gives the noise recording
+  A's own measured noise shape (`filter_shape_db`); `awgn` is flat, for comparison. New optional arguments `model`, `fs`.
+- Extra noise now works with `adc_bits: 12` (design point 1): the whole stream is rounded again on recording A's codes
+  (`realism/converter.round_whole`, `quantize(..., whole=True)`), swarm and no-swarm examples alike. Without extra noise
+  nothing changes: only the message samples are rounded, as before.
+- `extra_noise_db` needs `receiver_flaws_dir` and a real background (`one_real` / `both_real`).
+- Rules committed first: `docs/validation/B5_extra_noise.md`; check script `scripts/validate_extra_noise.py`; tests
+  `tests/test_b5_extra_noise.py`.
+
+# 2026-12-24 — Presets: B3 fading and B4 echoes on (Member 3)
+
+- `countryside`: `fading: rician`, K 15 dB (TR 36.777 B.1.3); `echoes: taps`, 10 ns (TR 36.777 Tables B.1.1-1/-2, LOS).
+- `city`: K 10 dB (TR 36.777 B.1.1, blocked) with 30 ns (Tables B.1.1-1/-2, NLOS). `open_field` keeps both off (two-ray).
+- B3-e (K inside 7-20 dB) and B4-f (delay spread inside 10-150 ns; never K 15 dB with 100-150 ns) are now checked in
+  `tests/test_b8_loss.py`, with an end-to-end run of each preset through the chain.
+
+# 2026-12-22 — B4 echoes (Member 2)
+
+- `scenario/fading.py`: `echo_taps` and `apply_echoes` built (`echoes: "taps"`): a direct path and two echoes per
+  message, new setting `echo_delay_spread_ns` (RMS, direct path included; 3GPP definition). The message keeps its own
+  power, so echoes change only its shape. `two_ray` echoes are not built (B1's `two_ray` path loss already holds the
+  ground reflection). Off by default; output with the layer off unchanged.
+- Rules committed first: `docs/validation/B4_echoes.md`; check script `scripts/validate_echoes.py`; tests
+  `tests/test_b4_echoes.py`.
+
+# 2026-12-22 — B3 fading (Member 2)
+
+- `scenario/fading.py`: `rician_gain` built (`fading: rician`): one new complex gain per message, average power 1, K factor
+  `rician_k_db`. Its power moves the message's SNR (`fade_db`), its phase turns the message. Off by default; output with
+  the layer off unchanged.
+- K per scenario: 15 dB for open land / countryside, 10 dB for city (to be set in the presets).
+- Rules committed first: `docs/validation/B3_fading.md`; check script `scripts/validate_fading.py`; tests
+  `tests/test_b3_fading.py`.
+
+# 2026-12-19 — Phase B skeleton: shared interface for parallel work (Member 3)
+
+Plan: `docs/PHASE_B_PLAN.md`. Status: `docs/PHASE_B_STATUS.md`.
+
+- New package `src/swarmrf/scenario/`, one file per layer and owner: `geometry.py`, `pathloss.py`,
+  `shadowing.py`, `loss.py`, `presets.py`, `channel.py` (M3), `fading.py`, `extra_noise.py` (M2),
+  `background.py` (M4); `realism/measure.burst_statistics` (M1). Layers that are switched on but not built
+  raise NotImplementedError naming their owner.
+- New settings, **all off by default**: `scenario`, `background_condition`, `distance_model`, `ref_distance_m`,
+  `drone_altitude_m`, `drone_horizontal_m`, `rx_height_m`, `shadow_sigma_db`, `shadow_decorr_s`, `fading`,
+  `rician_k_db`, `echoes`, `extra_noise_db`, `extra_noise_type`, `loss_model`. Extra noise with 12-bit rounding
+  is refused until design point 1 is agreed.
+- Chain: frequency shift → echoes + fading phase → receiver flaws → loudness last with
+  `msg_snr_db + distance + shadowing + fading power`. Traffic: packet loss (B8) through `ScenarioChannel.received`
+  when `loss_model` is on, the old `loss_prob` draw otherwise (unchanged).
+- New labels: `distance_m`, `shadow_db`, `fade_db` (per counted message; `none` / `off`), `scenario`.
+- Scenario presets in `configs/scenarios/` (format example only).
+- Gate-report template: independent-validation section (the validation ring).
+- Plan: report focus on the problem and the algorithms (problem → algorithm → parameters → validation).
+- Checked: default builds on the real recordings (both traffic modes) are bit-identical to main (labels
+  except the 4 new columns, insertion log, all IQ files); audit PASS; 909 existing tests + 32 new pass.
 
 # 2026-12-20 — A4 receiver flaws: AIR_0010_00 borrows its mirror in code (Member 2; validated by Member 3)
 
@@ -19,8 +259,6 @@
   `params.load_measurements` is unchanged, so V1d rule 5 and the gate scripts that load files directly are unchanged.
 - `tests/test_mirror_borrow.py` (17 tests) and `scripts/check_mirror_borrow.py` (real recordings, pair by pair,
   before vs after). Rules and results: `docs/validation/A4_receiver_flaws.md`, section 6.
-
----
 
 # 2026-12-19 — A4 receiver flaws: known-message fit with the real protocol messages (Member 1; P4.1)
 
@@ -37,8 +275,6 @@
   broken versions failing, q_gain exactly 1 still caught, a file without flaw values left out,
   rules first.
 
----
-
 # 2026-12-19 — Phase A closed; Phase B plan (Member 3)
 
 - Phase A merged into `main` (#45). Status of every step: `docs/validation/PHASE_A_STATUS.md`.
@@ -47,8 +283,6 @@
   B8 packet loss (B7 more drones moved to a later phase); one-week timeline (20–26 Dec); independent validation
   (each member's work validated by the next member in a ring, PRs merged only with the validator's approval);
   the Project-1 report (KASIT handbook, research-based: chapters 1–4) split between the four members.
-
----
 
 # 2026-12-19 — Team decisions P1 and P4.2 (Member 3)
 
@@ -59,8 +293,6 @@
   0.06 dB (AIR) and 0.96 dB (MA1).
 - **P4.2 (frequency first):** `overlaps_band` is False when no band of the recording ever shares the
   message's frequencies; `unknown` 36.5% → 0% on the extra pair. Rules (A5 section 6) committed first.
-
----
 
 # 2026-12-16 — A4 receiver flaws: the held-out checks V2-V5 (Member 1)
 
@@ -102,7 +334,6 @@ section 1c of `docs/validation/A4_receiver_flaws.md`. Report: `docs/validation/A
    comes_back_exactly` fails here (24 cases): its message has samples that are exactly 0, and
    0/0 is NaN in its angle check; the scaling itself is exact (to tell Member 3).
 
-
 # 2026-12-15 — A5 chain order + `overlaps_band` label (Member 3)
 
 - Chain order is now frequency shift → receiver flaws → **loudness last**, so the SNR the receiver sees is
@@ -114,10 +345,6 @@ section 1c of `docs/validation/A4_receiver_flaws.md`. Report: `docs/validation/A
 - Validation (pass rules committed first): `docs/validation/A5_insertion.md`, V1 all PASS, V4 controls fail
   as required; `tests/test_a5_insertion.py` (17). Default builds bit-identical (except `overlaps_band` = False
   in zero mode). 829 tests pass.
-
-
----
-
 
 # 2026-12-18 — `measure.clean_windows` made public (Member 1)
 
@@ -161,7 +388,6 @@ section 1c of `docs/validation/A4_receiver_flaws.md`. Report: `docs/validation/A
   widens the fill-in prior (+0.53 dB, measured before the run); the I/Q-link guess was not supported. Gate report
   section 8.
 
----
 # 2026-12-13 — A2 message loudness (Member 3)
 
 - `realism/loudness.scale_to_snr`: one real positive gain per message so its power is
@@ -173,7 +399,6 @@ section 1c of `docs/validation/A4_receiver_flaws.md`. Report: `docs/validation/A
   ablation); waits for Member 1's measurement files. A practice run on our 2 local recordings showed why
   the floor must be measured with the band signal off.
 
----
 # 2026-12-15 — Phase A step A6: 12-bit rounding (Member 2)
 
 - `realism.receiver.quantize` is built (`realism/converter.py`). It rounds only the samples where our messages
@@ -189,6 +414,7 @@ section 1c of `docs/validation/A4_receiver_flaws.md`. Report: `docs/validation/A
   `both_real`, another recording's file), and `Config` refuses rounding together with added noise
   (`noise_type`), whose wiring is still open. Off by default: the default output is unchanged.
 - Gate report: `docs/validation/A6_rounding.md` (pass rules written first). Tests: `tests/test_quantize.py`.
+
 # 2026-12-15 — A4 receiver flaws: pass rules after Member 1's review (Member 2)
 
 - Before any official run, at Member 1's request: the mirror must also come back within 10% of each case's own mirror
@@ -212,6 +438,7 @@ section 1c of `docs/validation/A4_receiver_flaws.md`. Report: `docs/validation/A
 - The dummy measurement file describes a perfect receiver (`q_gain` 1.0, phase 0), so it adds no mirror.
 - Gate report with the pass rules: `docs/validation/A4_receiver_flaws.md` (**official run still open**). Script:
   `scripts/validate_receiver_flaws.py`. Tests: `tests/test_receiver_flaws.py`.
+
 # 2026-12-15 — filter_shape_db: no fake bump at the centre (Member 1)
 
 1. **The problem.** In 8 of the 12 measurement files the two steps of `filter_shape_db` nearest
@@ -610,7 +837,6 @@ the model): INS 79.5% / 76.9% (71% / 78%), MA1 49.9% / 82.9% (47% / 95%), MAV 78
 Known limit: a band on (nearly) all the time cannot be found inside one recording (nothing
 switches); it is caught by comparing recordings, in the measurement step.
 
-
 # 2026-12-13 — Phase A step A3: frequency shift (Member 2)
 
 - `realism.transmit.apply_freq_shift` is built. `freq_shift_ppm: 20` gives every sender (drone or GCS) one fixed offset
@@ -728,6 +954,7 @@ switches); it is caught by comparing recordings, in the measurement step.
    unchanged; the video link is still in the real gaps. That is a team decision.
 6. **Tests.** A switching band is cut and its band reported; whole-band level changes and
    plain noise are kept.
+
 # 2026-12-11 — Phase A skeleton: shared interface for parallel work (Member 3)
 
 Plan: `docs/PHASE_A_PLAN.md` (11–19 Dec). Validation protocol: `docs/validation/README.md` (V1–V5).
@@ -750,8 +977,6 @@ Plan: `docs/PHASE_A_PLAN.md` (11–19 Dec). Validation protocol: `docs/validatio
   log except the new columns, all 400 IQ files). Member 4's audit PASSES on the demo build.
 - Tests: `tests/test_realism_skeleton.py` (23). When you build your step, remove it from `NOT_BUILT`
   there and add its V1 test. 380 pass.
-
----
 
 # 2026-12-09 — Review fixes for PR #26 (Member 1)
 
@@ -790,11 +1015,10 @@ Tests: 5 new (zero-power rounding; the data card for each of the four on/off cas
 
 Tests: 8 new (model parts, save/load, version-1 files, rounding grid, SNR with rounding,
 fit recovers known values, switches, data card). All earlier tests still pass.
+
 # 2026-11-24 — Level 1 noise: Task A write-up (Member 4)
 
 - `docs/level1_noise/noise_model_validation.md`: Task A (is the fitted noise like the real noise?) is covered by the held-out check in `scripts/fit_noise_model.py` (PR #18). No new code. The page explains the check and its limits, the results (3 of 4 per-recording models match; MA1_0010_01 misses on wobble only; the pooled model fails on all four, so per-recording models are used), the stricter packet cut that was tested and not adopted, the known gaps, and what the check cannot show.
-
----
 
 # 2026-11-21 — Level 1 noise: PR-20 review fixes (Member 4)
 
@@ -813,6 +1037,7 @@ fit recovers known values, switches, data card). All earlier tests still pass.
 
 Tests: 337 pass (1 test replaced by 2, 5 new). Each fix was undone once on purpose to check
 a test fails.
+
 # 2026-11-21 — Level 1 noise: review notes and no local paths (Member 1)
 
 1. **No local paths in shared files.** `noise_sweep.py` stores only the dataset's folder
@@ -833,7 +1058,6 @@ Tests: 4 new (summary and report keep folder names only; different labels are re
 the data card lists the limits for fitted noise only). Each fix was undone once on purpose
 and a new test failed. 325 pass.
 
----
 # 2026-11-20 — Traffic: average rate kept at the sourced rate (Member 3)
 
 Found by the SITL/MAVLink validation research: RFC 5148 jitter only shortens each
@@ -850,8 +1074,6 @@ interval (0–25%), so applied to the nominal period the AVERAGE rate was 1.14 H
   test uses the new interval. The ACK test no longer expects an ACK for a command in
   the last 50 ms of the 2 s scene (the ACK would fall after the end of the
   recording; the new timing hit this edge case). 290 pass.
-
----
 
 # 2026-11-19 — Level 1 noise: fitted background in the sweep (Member 4, step 2)
 
@@ -878,8 +1100,6 @@ interval (0–25%), so applied to the nominal period the AVERAGE rate was 1.14 H
 Tests: 12 new (6 sweep, 6 plot), 3 updated. 331 pass. Each new rule was broken on
 purpose once to check a test fails.
 
----
-
 # 2026-11-15 — Level 1 noise: labels and tests (Member 3)
 
 Member 3's tasks in the *Level 1 Noise Team Plan*.
@@ -902,8 +1122,6 @@ Member 3's tasks in the *Level 1 Noise Team Plan*.
 Checked: Member 4's audit still passes on a clean demo build with the new columns.
 It fails with noise on (`saved IQ mismatch`, it expects exact clean samples): see
 the notes for Member 4. Tests: 3 new, 1 updated. 259 pass.
-
----
 
 # 2026-11-14 — Level 1 noise sweep and plot (Member 4, Tasks B and C)
 
@@ -930,8 +1148,6 @@ the notes for Member 4. Tests: 3 new, 1 updated. 259 pass.
 
 **Tests:** 31 new (`tests/test_noise_sweep.py`, `tests/test_plot_noise_sweep.py`); 319 pass.
 
----
-
 # 2026-11-07 — Traffic review fixes (Member 3)
 
 Five review comments, all fixed:
@@ -946,8 +1162,6 @@ Five review comments, all fixed:
    result, time_boot_ms = ms since the recording start). The log adds `payload_hex`.
 
 Tests: 2 new (warning to one drone only; the on-air ACK names what it answers). 232 pass.
-
----
 
 # 2026-11-07 — Protocol v3.3: Stage A, ACK fields and addressing (Member 2)
 
@@ -970,8 +1184,6 @@ From *Protocol_Remaining_Updates* (6 Nov), Stage A, items 1 and 2.
 `swarmrf.protocol` instead of defining them, and build ACKs with `make_ack()` so
 the on-air ACK carries the `ref_*` values that are now only in the log. A test
 already checks that the two sets of ids stay equal.
-
----
 
 # 2026-11-06 — Traffic rules: simulation Stage B (Member 3)
 
@@ -1000,8 +1212,6 @@ Real data, default rates: 27 messages in 2 s, channel busy 0.30%.
 (5 ms examples rarely hold a message at realistic rates); event rates and ACK
 timings are placeholders.
 
----
-
 # 2026-11-01 — Supervisor's rule: recordings overlap, messages take turns (Member 3)
 
 - Merged `main` (Member 1's overlap mode). Assembly now uses `overlap_overlay`:
@@ -1016,8 +1226,6 @@ timings are placeholders.
 - Tests: 25 pass (2 new: messages never leave their sender's slot; `outside_slot`
   when a message can't fit the slot). Real data: 594 gaps, 225 messages
   (120 / 105), sender = slot owner for all, 190/400 pieces with both drones active.
-
----
 
 # 2026-10-30 — Clean message insertion (Member 3)
 
@@ -1058,8 +1266,6 @@ and the links label. 15/15 pass. Real Mavic Air + Mavic Pro data: 95 messages
 **Open question for the team:** QPSK vs GFSK modulation (GFSK would change the
 protocol's message lengths; decide with Member 2 after this week).
 
----
-
 # 2026-10-09 — Pipeline bug fixes (found by M. Ghabboun)
 
 Implements the 8 fixes from "Pipeline bug fixes" (Oct 9). Each has a regression test in `tests/test_pipeline.py`.
@@ -1074,8 +1280,6 @@ Implements the 8 fixes from "Pipeline bug fixes" (Oct 9). Each has a regression 
 8. **Honest scoring** — trains on `train`, scores `val`/`test`; verdict uses balanced accuracy and ROC AUC (too-easy if AUC >= 0.99); report shows plain accuracy next to always-"no"; class weighting; partial examples excluded.
 
 Also merged `src/run_all.py` + requirements (mo2325). Demo corpus now has 8 recordings so the split and cross-check run.
-
----
 
 # Phase 2 — fixes and cleanups by Member 3
 

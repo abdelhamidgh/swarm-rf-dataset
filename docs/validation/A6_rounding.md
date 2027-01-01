@@ -679,7 +679,11 @@ pass as expected; **pair 4 was expected to pass and fails**, on N4's control.
   such pairs out; make the quieter recording A; take the converter noise with a median, as the floor does.
 
 ### 9.9 Validation sign-off
-Checked by the validator (Abdelhamid, M3): rules (0cc6a13) committed before the measuring (24bb341) and the run (bdc8100); rerun
-from a clean checkout of bdc8100; numbers compared; main formula read.
+**Status (1 Jan 2027): reviewed by M3; no independent rerun recorded.** On 24 Dec Abdelhamid (M3) reviewed the order
+of the commits, the unchanged re-snap code, the tests and the three failures, and agreed with the FAIL verdict (PR 63). The
+recordings for the rerun were not available on the laptop used. The line below stays empty until it is done.
+
+To rerun: a clean checkout of **bdc8100** and the `FY_new` files. The script stops on later versions of `main`, because B5 added a
+function (`round_whole`) to `converter.py`, and the script only accepts round 3's exact file.
 
 `Validated by <name>, <date>, commit <hash>, reproduced: yes / no, notes`
