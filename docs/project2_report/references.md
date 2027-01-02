@@ -1,14 +1,13 @@
-<!-- One shared reference list (IEEE style). Add your sources at the end; the compiler renumbers them
-     in order of first citation when the report is assembled. Mark anything not yet checked with (to verify). -->
+<!-- Shared reference list (IEEE style), coordinated with PR #75. IDs [1]-[26] follow M1; [27]-[37] are M4 additions. Reconcile any concurrent additions and renumber by first citation at final compilation. Mark unverified metadata with (to verify). -->
 
 # REFERENCES
 
 [1] M. S. Allahham, M. F. Al-Sa'd, A. Al-Ali, A. Mohamed, T. Khattab, and A. Erbad, "DroneRF dataset: A dataset
 of drones for RF-based detection, classification and identification," *Data in Brief*, vol. 26, Art. no. 104313,
-2019, doi: 10.1016/j.dib.2019.104313. (authors to verify)
+2019, doi: 10.1016/j.dib.2019.104313.
 
 [2] C. J. Swinney and J. C. Woods, "DroneDetect Dataset: A Radio Frequency dataset of Unmanned Aerial System (UAS)
-Signals for Machine Learning Detection & Classification," IEEE DataPort, 2021, doi: 10.21227/5jjj-1m32.
+Signals for Machine Learning Detection & Classification," IEEE DataPort, 2022, doi: 10.21227/5JJJ-1M32. (year indexed by DBLP; publisher metadata to verify)
 
 [3] R. Geirhos, J.-H. Jacobsen, C. Michaelis, R. Zemel, W. Brendel, M. Bethge, and F. A. Wichmann, "Shortcut
 learning in deep neural networks," *Nature Machine Intelligence*, vol. 2, pp. 665–673, 2020,
@@ -54,3 +53,33 @@ IETF RFC 5148, Feb. 2008.
 [21] Ettus Research, "USRP B200/B210 bus series," product specification sheet.
 
 [22] Analog Devices, "AD9361 RF Agile Transceiver," data sheet, Rev. G.
+
+[23] F. Pedregosa *et al.*, "Scikit-learn: Machine learning in Python," *J. Mach. Learn. Res.*, vol. 12, pp. 2825–2830, 2011.
+
+[24] N. Moraitis, K. Psychogios, and A. D. Panagopoulos, "A survey of path loss prediction and channel models for unmanned aerial systems for system-level simulations," *Sensors*, vol. 23, no. 10, Art. no. 4775, 2023, doi: 10.3390/s23104775.
+
+[25] D. Ceia, A. Athayde, and A. Moutinho, "A systematic mapping of UAV swarming strategies: From fundamentals to coordination mechanisms and algorithmic paradigms," Preprints.org, Mar. 2026, doi: 10.20944/preprints202603.2299.v1.
+
+[26] S. Xu, L. Zhang, Y. Du, Q. Yang, and S. C. Liew, "A hybrid TDMA/CSMA protocol for time-sensitive traffic in robot applications," arXiv:2509.06119v2, Sep. 2025. [Online]. Available: https://arxiv.org/abs/2509.06119v2
+
+[27] M. Ezuma, F. Erden, C. K. Anjinappa, O. Ozdemir, and I. Guvenc, "Detection and classification of UAVs using RF fingerprints in the presence of Wi-Fi and Bluetooth interference," *IEEE Open Journal of the Communications Society*, vol. 1, pp. 60–76, 2020, doi: 10.1109/OJCOMS.2019.2955889.
+
+[28] M. F. Al-Sa'd, A. Al-Ali, A. Mohamed, T. Khattab, and A. Erbad, "RF-based drone detection and identification using deep learning approaches: An initiative towards a large open source drone database," *Future Generation Computer Systems*, vol. 100, pp. 86–97, 2019, doi: 10.1016/j.future.2019.05.007.
+
+[29] T. Zhao, B. W. Domae, C. Steigerwald, L. B. Paradis, T. Chabuk, and D. Cabric, "Drone RF signal detection and fingerprinting: UAVSig dataset and deep learning approach," in *Proc. IEEE MILCOM*, 2024, pp. 431–436, doi: 10.1109/MILCOM61039.2024.10773837.
+
+[30] C. J. Swinney and J. C. Woods, "The effect of real-world interference on CNN feature extraction and machine learning classification of unmanned aerial systems," *Aerospace*, vol. 8, no. 7, Art. no. 179, 2021, doi: 10.3390/aerospace8070179.
+
+[31] B. Sazdić-Jotić, I. Pokrajac, J. Bajčetić, B. Bondžulić, and D. Obradović, "Single and multiple drones detection and identification using RF based deep learning algorithm," *Expert Systems with Applications*, vol. 187, Art. no. 115928, 2022, doi: 10.1016/j.eswa.2021.115928.
+
+[32] B. Sazdic-Jotic et al., "VTI_DroneSET_FFT," Mendeley Data, ver. 3, 2021, doi: 10.17632/s6tgnnp5n2.3.
+
+[33] H. Zheng, N. Gao, Z. Zhu, Z. Huang, S. Jin, and M. Matthaiou, "A multi-scenario UAV RF dataset with real-world acquisition and signal processing benchmarking," arXiv:2603.00106v2, Oct. 2026. [Online]. Available: https://arxiv.org/abs/2603.00106v2
+
+[34] S. Mohanti, N. Soltani, K. Sankhe, D. Jaisinghani, M. Di Felice, and K. Chowdhury, "AirID: Injecting a custom RF fingerprint for enhanced UAV identification using deep learning," in *Proc. IEEE GLOBECOM*, 2020, doi: 10.1109/GLOBECOM42002.2020.9322561.
+
+[35] T. J. O'Shea and N. West, "Radio machine learning dataset generation with GNU Radio," in *Proc. 6th GNU Radio Conference*, 2016. [Online]. Available: https://pubs.gnuradio.org/index.php/grcon/article/view/11
+
+[36] DeepSig, "Datasets: RadioML 2016.10A." Accessed: Dec. 27, 2026. [Online]. Available: <https://www.deepsig.ai/datasets/>
+
+[37] L. Boegner et al., "Large scale radio frequency signal classification," arXiv:2207.09918, 2022. [Online]. Available: <https://arxiv.org/abs/2207.09918>
